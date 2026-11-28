@@ -507,10 +507,14 @@ patches:
         value: { <<: *bge-replicas, name: bge-reranker-cpu }
   # DGX-366 (24-09-2026): la app `voice` (servicio de voz fuera de `ai`). Igual que `bge`:
   # el blanket patch REEMPLAZA /spec/ignoreDifferences, asi que se re-anaden las replicas
-  # que posee compute_mode.py (nvfp4, stt-turbo), la de omnivoice-tts-cpu (apagado) y la de
-  # omnivoice-tts-trained (SC-2651: en 0 fuera de la ventana creative de dgx3 — en modo llm
-  # no deja hueco y el worker del residente paginaba, incidente 19-10 —; se sube a mano
-  # dentro de la ventana hasta que el arbitro COMPONENTS la gobierne).
+  # que posee compute_mode.py (nvfp4, stt-turbo, stt-parakeet), la de omnivoice-tts-cpu
+  # (apagado) y la de omnivoice-tts-trained (SC-2651: en 0 fuera de la ventana creative de
+  # dgx3 — en modo llm no deja hueco y el worker del residente paginaba, incidente 19-10 —;
+  # se sube a mano dentro de la ventana hasta que el arbitro COMPONENTS la gobierne).
+  # INFRA-1650 (28-11): faltaba stt-parakeet, que DGX-1966 SI metio en COMPONENTS. Estaba
+  # solo en apps/voice.yaml, que este parche pisa: sin esta linea el arbitro lo baja y
+  # selfHeal lo devuelve a 1 en cada sync (medido: crash-loop de CUDA OOM en nvidia-dgx que
+  # dejo el arbiter del perfil en phase: error).
   - target:
       group: argoproj.io
       version: v1alpha1
@@ -534,6 +538,9 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *voice-replicas, name: omnivoice-tts-trained }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: stt-parakeet }
   # The blanket Application patch above REPLACES /spec/ignoreDifferences, so it drops the two
   # target.template paths agentgateway-mcp declares in its own file. ESO defaults both on the
   # backend-tokens ExternalSecret, so without them the app is perpetually OutOfSync. Append
