@@ -34,10 +34,9 @@ spec:
   # dashboard: nvfp4, stt-turbo, stt-parakeet) las posee el arbitro; omnivoice-tts-cpu esta
   # apagado a mano en el 0 de git. Sin esto selfHeal revertiria cada escala en segundos.
   # Mismas entradas que tenia `ai`.
-  # INFRA-1650: faltaba stt-parakeet, y DGX-1966 SI lo metio en COMPONENTS. Sin esta linea
-  # el arbitro lo baja y selfHeal lo vuelve a subir a 1 en cada sync: crash-loop
-  # permanente cuando no cabe (medido el 28-11, CUDA OOM en nvidia-dgx). Regla 15-08:
-  # lo que tiene dueno de replicas no lo pone git.
+  # INFRA-1650: faltaba stt-parakeet, que DGX-1966 SI metio en COMPONENTS (regla 15-08: lo
+  # que tiene dueno de replicas no lo pone git). OJO: lo que se aplica es el parche `name:
+  # voice` del kustomization de la raiz, que REEMPLAZA esta lista — cambiar aqui no basta.
   ignoreDifferences:
     - group: apps
       kind: Deployment
