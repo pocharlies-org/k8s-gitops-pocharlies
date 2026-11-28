@@ -50,6 +50,12 @@ devicePlugin:
       # + 1 de holgura para el Recreate. La VRAM NO se reparte: la acota ComfyUI con
       # --reserve-vram 5.5 (dgx-infra deployment-rtx.yaml). Se activa con la label de
       # nodo nvidia.com/device-plugin.config=rtx-timeslice-4.
+      # DGX-1966 (28-11): 4 -> 5. Las 4 estaban las 4 pedidas (duplex speech-to-speech,
+      # hindsight-decision y los dos bge), así que stt-parakeet no cabía. El STT se va a la
+      # RTX porque no levanta en los Sparks (dgx1 rechaza contextos CUDA nuevos con el
+      # residente y el TTS; en dgx2 la primera inferencia se cuelga en torch). El nombre de
+      # la clave NO cambia: es la label del nodo, y esa label no la pone GitOps — cambiarla
+      # dejaría el nodo sin config (fail closed) hasta relabelizarlo a mano.
       rtx-timeslice-4: |-
         version: v1
         flags:
@@ -60,7 +66,7 @@ devicePlugin:
             failRequestsGreaterThanOne: true
             resources:
               - name: nvidia.com/gpu
-                replicas: 4
+                replicas: 5
     default: ""
     name: dgx-device-plugin-config
   enabled: true
