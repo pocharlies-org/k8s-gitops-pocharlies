@@ -30,9 +30,14 @@ spec:
       - ServerSideApply=true
       - RespectIgnoreDifferences=true
       - ApplyOutOfSyncOnly=true
-  # Las replicas de los residentes GPU (nvfp4, stt-turbo) las posee compute_mode.py (el
-  # selector del dashboard); omnivoice-tts-cpu esta apagado a mano en el 0 de git. Sin
-  # esto selfHeal revertiria cada escala en segundos. Mismas entradas que tenia `ai`.
+  # Las replicas de los que estan en COMPONENTS de compute_mode.py (el selector del
+  # dashboard: nvfp4, stt-turbo, stt-parakeet) las posee el arbitro; omnivoice-tts-cpu esta
+  # apagado a mano en el 0 de git. Sin esto selfHeal revertiria cada escala en segundos.
+  # Mismas entradas que tenia `ai`.
+  # INFRA-1650: faltaba stt-parakeet, y DGX-1966 SI lo metio en COMPONENTS. Sin esta linea
+  # el arbitro lo baja y selfHeal lo vuelve a subir a 1 en cada sync: crash-loop
+  # permanente cuando no cabe (medido el 28-11, CUDA OOM en nvidia-dgx). Regla 15-08:
+  # lo que tiene dueno de replicas no lo pone git.
   ignoreDifferences:
     - group: apps
       kind: Deployment
@@ -42,6 +47,11 @@ spec:
     - group: apps
       kind: Deployment
       name: stt-turbo
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: stt-parakeet
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     - group: apps
