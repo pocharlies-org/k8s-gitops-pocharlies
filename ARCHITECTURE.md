@@ -10,7 +10,7 @@
 | cliente | repositorio / ruta | versión desplegada | cómo se despliega |
 |---|---|---|---|
 | App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = f2a8ce0 (medido 2026-10-01) | ArgoCD app `root` (path `.`, `targetRevision: deploy/prod`; verificado 06-10-2026 con `kubectl get application root`) |
-| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard}.yml` | se sirven desde **`main`** y se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
+| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard,tests-en-ci}.yml` | se sirven desde **`main`** y se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
 
 Un solo «cliente» para el despliegue: ArgoCD. Los consumidores del marco de CI son ~115 repos de la org (vía
 GitHub Actions, no vía ArgoCD).
@@ -30,7 +30,7 @@ El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es 
   existen todavía.) **`ci-queue/` solo existe en `deploy/prod`**: en `main` no está el directorio.
 - **Dependen de él** — **todos los repos de la compañía**: su CI usa `reusable-ci.yml`; el chequeo de contratos es
   `scripts/check-contracts.py` (hook global y respaldo de CI); `docs/ci-cd-gitops-standard.md` es el estándar;
-  los guards `duplicados` y `alibaba-key-guard` se cablean desde `templates/ci/`.
+  los guards `duplicados`, `alibaba-key-guard` y `tests-en-ci` se cablean desde `templates/ci/`.
 - **Applications que posee este repo (15, medidas por el CTO)**: `root`, `argocd`, `cert-manager`, `descheduler`,
   `external-dns`, `external-secrets`, `gpu-operator`, `harbor`, `kyverno`, `longhorn`, `metallb`, `nfs-cold`,
   `nfs-warm`, `reflector`, `velero`. Todas **multi-source**: chart Helm externo + `values` de este repo, con
@@ -62,11 +62,12 @@ El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es 
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
 | Guard de código duplicado | `reusable-duplicados.yml` (lógica en `scripts/duplicados.py`, jscpd) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/duplicados.yml` |
 | Guard contra keys directas de Alibaba | `reusable-alibaba-key-guard.yml` (lógica en `scripts/alibaba-key-guard.py`, DGX-619/625) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/alibaba-key-guard.yml` |
+| Guard de tests fuera de la CI | `reusable-tests-en-ci.yml` (lógica en `scripts/tests_en_ci.py`, INFRA-1654): un test que toca la PR y no ejecuta ningún `run:`, o una lista de tests a mano en un workflow tocado, falla | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/tests-en-ci.yml` |
 | Guard de tamaño de imágenes | `reusable-image-guard.yml` (lógica en `scripts/image-guard.py` + `tests/test_image_guard.py`, INFRA-536 C4/INFRA-1298; hadolint y crane como imágenes fijadas por digest, `--platform` siempre; línea base `docs/images/sizes-baseline.json` de `k8s-infra-pocharlies@main` — una entrada con marcador `sin_dato` en `comprimido` se trata como sin línea base: se propone, no falla; secretos opcionales `HARBOR_USER`/`HARBOR_PASSWORD` — el consumidor los pasa y el guard hace login en el registry de la imagen antes de medir con crane, INFRA-1363) | `.github/workflows/`, `scripts/`, `tests/` | repos con imagen propia, llamado fijado por SHA (`pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-image-guard.yml@{sha}`) |
 | Regla de pins | `scripts/check-workflow-pins.py` | `scripts/` | CI de este repo y consumidores |
 | Chequeo de contratos | `scripts/check-contracts.py` | `scripts/` | hook global y CI de todos los repos |
 | Marco de `pr-review` | `reusable-pr-review.yml` + `scripts/{review-{context,distribute,health},pr-agent-auth-check}.py` y `review_http.py`, esquema `schemas/pr_review.v1.json`, `.github/actions/llm-review/review.py` (emisor del marcador v3) y la acción `.github/actions/notify-telegram` | `.github/`, `scripts/`, `schemas/` | revisión de PRs de la org (cable vía `templates/ci/pr-review.yml`; docs en `docs/ci-pr-review.md`); dos motores por `inputs.engine`, uno solo por evento: `pr-agent` y `juez` (F4a de INFRA-334 retiró el modo propio, con 0 repos usándolo, medido; SC-2182; el de por defecto, contrasta el PR con los criterios de su ticket y publica el marcador v3 `ci.llm-review-bot.marcador.v3` (`veredicto` PASA, NO_PASA, EN_ESPERA o SIN_VEREDICTO; `juez` primario, respaldo o codigo), que lee `company-aprobar` del x86; el v2 queda deprecado y el lector lo sigue leyendo; el fixture `tests/fixtures/juez/marcador-v3.json` es idéntico en los dos repos. SC-2285: puertas previas sin LLM (borrador, ticket sin criterios, criterio de otro repo), etiquetas del spec, `➖ evidencia no disponible` y verificación con el fichero completo del head antes de vetar (anota la discrepancia, nunca desbloquea); SC-2331: el juez es consultivo — el veredicto lo deciden solo los criterios (los hallazgos del modelo van a «Observaciones» y no deciden; un ❌ por ausencia cuyo criterio no nombra un fichero, test ni el CI del repo es ➖ «no demostrable en el diff»), el comentario abre con «consultivo: no bloquea el merge» y el job nunca sale rojo por un veredicto (solo si el marcador no se pudo publicar; EN_ESPERA, SIN_VEREDICTO y el NO_PASA del respaldo abren con «PENDIENTE — no es una aprobación»). [DECISION: k8s-gitops-pocharlies: el emisor del marcador v3 es .github/actions/llm-review/review.py]); `pr-agent-auth-check.py` es el ÚNICO sitio que decide credencial rota (401/403) de PR-Agent, solo sobre líneas ERROR/WARNING/CRITICAL o traceback (INFRA-620) |
-| Cable por repo | `templates/ci/*.yml` (`duplicados`, `pr-review`, `alibaba-key-guard`) | `templates/ci/` | cada repo lo copia a `.github/workflows/<job>.yml` |
+| Cable por repo | `templates/ci/*.yml` (`duplicados`, `pr-review`, `alibaba-key-guard`, `tests-en-ci`) | `templates/ci/` | cada repo lo copia a `.github/workflows/<job>.yml` |
 | Auto-instalación de ArgoCD | `argocd/values.yaml` (valores Helm que consume la Application `argocd` de `deploy/prod`), `argocd/ingressroute.yaml`, `argocd/repositories.yaml` (**generado por `argocd/gen_repositories.py`: editar el generador, no el fichero**) | `argocd/` | el `kustomization.yaml` raíz lista los dos últimos |
 | Estándar CI/CD | `docs/ci-cd-gitops-standard.md` | `docs/` | todos |
 | Verificación de runners ARC | `scripts/verify_arc_runner_render.sh` **(solo en `deploy/prod`)** | `scripts/` | CI |
@@ -81,7 +82,7 @@ Tres capas, siempre en este orden — la lógica **nunca** se copia al repo cons
 | capa | dónde | qué es |
 |---|---|---|
 | orquestación | `.github/workflows/reusable-*.yml` | `workflow_call`: runner, secrets, checkout del framework |
-| lógica | `scripts/*.py` | `check-contracts.py` (contratos `CONTRACTS.yaml`/`# CONTRACT:`), `check-workflow-pins.py` (pins), `duplicados.py` (código copiado), `alibaba-key-guard.py` (keys directas de Alibaba, DGX-619) |
+| lógica | `scripts/*.py` | `check-contracts.py` (contratos `CONTRACTS.yaml`/`# CONTRACT:`), `check-workflow-pins.py` (pins), `duplicados.py` (código copiado), `tests_en_ci.py` (tests que ninguna CI ejecuta, INFRA-1654), `alibaba-key-guard.py` (keys directas de Alibaba, DGX-619) |
 | cable por repo | `templates/ci/<job>.yml` | ~10 líneas que cada repo copia a `.github/workflows/<job>.yml` |
 
 Cada reutilizable se trae el framework con `actions/checkout` a un subdirectorio (`job.workflow_* ||` con
