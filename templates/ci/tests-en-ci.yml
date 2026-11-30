@@ -1,0 +1,39 @@
+# Check `tests-en-ci`, estándar de la org (INFRA-1654): ningún test se queda fuera de la CI.
+#
+# Copia este fichero tal cual a `.github/workflows/tests-en-ci.yml` de tu repo. No necesita secretos.
+#
+# La implementación vive en el repo del framework, no aquí:
+#   pocharlies-org/k8s-gitops-pocharlies
+#     .github/workflows/reusable-tests-en-ci.yml  <- orquestación
+#     scripts/tests_en_ci.py                      <- detector
+#
+# Falla SOLO por lo que añade o toca la PR: un fichero de test que ningún `run:` de tus workflows ejecuta, o una lista
+# de ficheros de test escrita a mano en un workflow que la PR toca (que la CI los descubra: `pytest tests/`). Lo que
+# ya estaba en el tronco no cuenta; para auditarlo entero, `workflow_dispatch` con `completo`.
+#
+# Ajustes por repo en el bloque `with:`:
+#   patrones: tests con otro nombre que los de la casa (test_*.py, *_test.py, *.test.*, *.spec.*), p. ej.
+#             "tests/messages/*-harness.mjs";
+#   excluir + motivo: tests que a propósito no corren en CI (p. ej. contra producción). Sin motivo, el check falla.
+#
+# `pull_request` a propósito, NUNCA `pull_request_target`.
+name: tests-en-ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      completo:
+        description: Revisar todo el árbol, no solo el último commit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests-en-ci:
+    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-tests-en-ci.yml@main
+    with:
+      completo: ${{ inputs.completo || false }}

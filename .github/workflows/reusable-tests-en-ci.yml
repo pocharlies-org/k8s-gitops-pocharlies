@@ -1,0 +1,85 @@
+name: Reusable tests-en-ci
+
+# INFRA-1654 (Dani, 30-11: «que esto no vuelva a pasar»): ningún test se queda fuera de la CI. dgx-messages listaba
+# sus pytest a mano en `ci.yml` y uno no corrió nunca; sus arneses de navegador no estaban en ninguna CI (DGX-1998).
+# Cada repo lo enciende copiando `templates/ci/tests-en-ci.yml`; la lógica vive en `scripts/tests_en_ci.py` y, como
+# `duplicados`, solo cuenta lo que añade o toca la PR, para que ningún repo nazca en rojo.
+#
+# Mismas decisiones que `reusable-duplicados.yml`: `pull_request`, nunca `pull_request_target`; el script se trae con
+# un checkout del framework a un subdirectorio (no `uses:`, que `check-workflow-pins.py` rechaza); los inputs entran
+# por entorno, nunca interpolados en el `run`. Solo usa el python3 del runner: sin dependencias.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: Runner ARC del cluster.
+        type: string
+        default: arc-k8s
+      patrones:
+        description: >
+          Globs extra de ficheros de test del repo, separados por comas (los de la casa: test_*.py, *_test.py,
+          *.test.*, *.spec.*). P. ej. `tests/messages/*-harness.mjs`.
+        type: string
+        default: ''
+      excluir:
+        description: Globs de tests que a propósito no ejecuta la CI, separados por comas. Exige `motivo`.
+        type: string
+        default: ''
+      motivo:
+        description: Por qué se excluyen los de `excluir`; sale en el informe del check.
+        type: string
+        default: ''
+      completo:
+        description: Revisa todo el árbol de la cabeza, no solo lo que toca la PR (adopción o auditoría).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests-en-ci:
+    name: tests-en-ci
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: tests-en-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the tests-en-ci framework
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Mismo truco que duplicados: si `job.workflow_*` no resuelve, el fallback es el framework en main.
+          repository: ${{ job.workflow_repository || 'pocharlies-org/k8s-gitops-pocharlies' }}
+          ref: ${{ job.workflow_sha || 'main' }}
+          token: ${{ github.token }}
+          persist-credentials: false
+          path: .tests-en-ci-framework
+
+      - name: Tests fuera de la CI
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TEC_PATRONES: ${{ inputs.patrones }}
+          TEC_EXCLUIR: ${{ inputs.excluir }}
+          TEC_MOTIVO: ${{ inputs.motivo }}
+          TEC_COMPLETO: ${{ inputs.completo }}
+        run: |
+          set -euo pipefail
+          # PR: su rango. workflow_dispatch: el último commit. `completo`: todo el árbol (base vacía).
+          head="${PR_HEAD_SHA:-$(git rev-parse HEAD)}"
+          base="${PR_BASE_SHA:-$(git rev-parse --verify --quiet HEAD~1 || true)}"
+          [ "$TEC_COMPLETO" = "true" ] && base=""
+          for s in $base $head; do
+            git cat-file -e "${s}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$s"
+          done
+          python3 .tests-en-ci-framework/scripts/tests_en_ci.py --base "$base" --head "$head" --workdir . \
+            --patrones "$TEC_PATRONES" --excluir "$TEC_EXCLUIR" --motivo "$TEC_MOTIVO"
