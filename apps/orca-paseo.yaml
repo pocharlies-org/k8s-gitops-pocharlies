@@ -1,5 +1,5 @@
-# Segundo servidor Orca (INFRA-1633): el que corre sobre `paseo-home` en ns `paseo`, con key propia `orca-atlantic`,
-# como paso hacia mover Paseo a Orca. El piloto `orca` (ns `orca`, home propio) sigue aparte.
+# El servidor Orca (INFRA-1633): corre sobre `paseo-home` en ns `paseo`, con key propia `orca-atlantic`, como paso
+# hacia mover Paseo a Orca. El piloto `orca` (ns `orca`, home propio) se retiró en INFRA-1658.
 # `prune: false` como las apps normales (ARCHITECTURE.md §5); el namespace `paseo` ya lo crea su Application.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
