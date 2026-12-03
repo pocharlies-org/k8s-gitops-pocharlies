@@ -175,6 +175,47 @@ patches:
             kind: Cluster
             managedFieldsManagers:
               - manager
+  # SC-7120: con RespectIgnoreDifferences=true, cualquier jq de ignoreDifferences bajo .spec.data[] de un
+  # ExternalSecret hace que el sync sustituya la lista `data` de git por la viva: una entrada nueva no se aplica
+  # aunque el sync diga Succeeded (SC-7082, frigate el 12-11; medido el 03-12 con la app de prueba sc7120-rid-test).
+  # En estas apps salen las tres entradas ESO del patch general y entra ServerSideDiff: el dry-run del apiserver
+  # aplica los defaults de ESO y no salen como diferencia. Toda app con RespectIgnoreDifferences va en esta lista
+  # (tests/test_externalsecret_ignores.py).
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ^(ai|bge|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+    patch: |-
+      - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
+      - {op: remove, path: /spec/ignoreDifferences/2}
+      - {op: test, path: /spec/ignoreDifferences/1/kind, value: PushSecret}
+      - {op: remove, path: /spec/ignoreDifferences/1}
+      - {op: test, path: /spec/ignoreDifferences/0/kind, value: ExternalSecret}
+      - {op: remove, path: /spec/ignoreDifferences/0}
+      - {op: add, path: /metadata/annotations/argocd.argoproj.io~1compare-options, value: ServerSideDiff=true}
+  # SC-7120 (antes, customización global de argocd/values.yaml, INFRA-511): apps sin RespectIgnoreDifferences que aún
+  # declaran ExternalSecrets del store SDK (secretStoreRef.name: onepassword, key: <ítem>/<campo>). Kyverno los admite
+  # en forma Connect (externalsecret-onepassword-to-connect, k8s-infra-pocharlies platform/kyverno/policies.yaml) y sin
+  # esto la app quedaría OutOfSync para siempre. Global borraba también las claves de las apps RID. Una app que migra
+  # sus ExternalSecrets a la forma Connect sale de la lista; una app RID nunca entra (mismo test).
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            # ArgoCD aplica cada expresión como del(...) en orden: el nombre de la store va el último (las otras dos
+            # seleccionan por él).
+            - '.spec | select(.secretStoreRef.name == "onepassword" or .secretStoreRef.name == "onepassword-connect") | .data[]?.remoteRef.key'
+            - '.spec | select(.secretStoreRef.name == "onepassword" or .secretStoreRef.name == "onepassword-connect") | .data[]?.remoteRef.property'
+            - '.spec.secretStoreRef | select(.name == "onepassword" or .name == "onepassword-connect") | .name'
   - target:
       group: argoproj.io
       version: v1alpha1
