@@ -1856,9 +1856,11 @@ spec:
     # pod viejo (CrashLoopBackOff) deja al arbitro en phase=error y la puerta del hook solo aceptaba ready/sync-paused,
     # asi que la sync no aplicaba y el pod viejo no se iba nunca. El commit nuevo ensena a la puerta ese error (el que
     # menciona qwen4-35b-a3b) y ArgoCD renderiza los hooks desde la revision sincronizada: por eso hace falta subirla.
+    # 04-12-2026 (k8s-ai #318): profiler de torch por config en el servidor (POST /start_profile y /stop_profile) para
+    # medir el reparto del paso de decodificacion (C11), con launch-revision qwen4-4. Rollback: 5858ef4 (sin el flag).
     # ROLLBACK de esto: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 5858ef4a89bea9329dd65e0561225de72521ba56
+    targetRevision: b2098facb17876e30af927fea9d984d5977f1e35
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
