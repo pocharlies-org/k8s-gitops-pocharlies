@@ -1852,9 +1852,13 @@ spec:
     # reintenta («Skipping auto-sync: failed previous sync attempt ... and will not retry»), y mientras dura no aplica nada
     # mas de esta Application. El fallo era el del mod roto: el pod viejo deja el Deployment en ProgressDeadlineExceeded con
     # el deadline de fabrica, que es justo el que el commit nuevo sube a 3600 s. Revision nueva = sync nuevo.
+    # 04-12-2026 (k8s-ai #317): el sync de 7ed57cc volvio a caer 5 veces, ahora en el PreSync llm-deploy-pause: el
+    # pod viejo (CrashLoopBackOff) deja al arbitro en phase=error y la puerta del hook solo aceptaba ready/sync-paused,
+    # asi que la sync no aplicaba y el pod viejo no se iba nunca. El commit nuevo ensena a la puerta ese error (el que
+    # menciona qwen4-35b-a3b) y ArgoCD renderiza los hooks desde la revision sincronizada: por eso hace falta subirla.
     # ROLLBACK de esto: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 7ed57cc200fd41078e6ee20d878772f65bb86b05
+    targetRevision: 5858ef4a89bea9329dd65e0561225de72521ba56
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
