@@ -418,13 +418,13 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: qwen38-flash-next-worker }
-      # 09-10 DGX-778 (P1c): tercer rango TP=3 en dgx3. El arbitro gobierna sus
-      # replicas (DGX-779 PR-B); sin esta entrada selfHeal las devuelve a git a
-      # los ~10 s (el fallo de stt-turbo del 18-09). Inofensiva mientras el
-      # Deployment no exista (hasta DGX-781) o ya no exista (tras la vuelta atras).
+      # 04-12 DGX-2066: el servidor de dgx3 es `llm/qwen4-35b-a3b` (un GPU, receta ganadora del lab). Sus
+      # replicas las pone dgx3_mode (0 con la ventana creative, 1 con llm); sin esta entrada selfHeal las
+      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). Fuera qwen38-flash-next-worker-dgx3:
+      # su Deployment se retiró en #830 y dgx3_mode ya no lo nombra (dgx-infra#2600).
       - op: add
         path: /spec/ignoreDifferences/-
-        value: { <<: *compute-replicas, name: qwen38-flash-next-worker-dgx3 }
+        value: { <<: *compute-replicas, name: qwen4-35b-a3b }
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: bge-m3-embedding }
