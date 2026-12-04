@@ -1835,7 +1835,15 @@ spec:
     # TP=2 queda byte a byte igual (render comparado objeto a objeto). LiteLLM ya no le mandaba sesiones
     # (k8s-litellm-pocharlies #396). El sync pasa por el PreSync llm-deploy-pause (pausa de voz de minutos).
     # ROLLBACK de esto: a12a3504e6d1702e34e8de4e9465ec4a712c6f82 con path overlays/qwen38-ursu-2mas1-20261014.
-    targetRevision: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae
+    # 04-12-2026 (DGX-2066, k8s-ai #313): entra el servidor nuevo `llm/qwen4-35b-a3b` en dgx3 (un GPU GB10): checkpoint
+    # RadixArk/Qwen4-35B-A3B-NVFP4 @ 7d83fac3 en NVMe local, NVFP4 real (modelopt_mixed), MTP de 1 token, KV FP8, 1M de
+    # contexto y el mod de abliteracion rank-1 (dial por peticion con `cache_salt: "refusal:<lambda>"`, y el dial global
+    # /admin/refusal_lambda solo existe en el frontend Python, que es el que lleva). La receta es la ganadora del barrido
+    # medido (tabla en 50-entrega.md de DGX-2066). Sus replicas las gobierna dgx3_mode (entrada qwen4-35b-a3b en el patch de
+    # kustomization.yaml), no este pin. El PreSync llm-deploy-pause baja la voz durante el arranque (~11 min de fetch del
+    # checkpoint al NVMe + ~2 min de motor).
+    # ROLLBACK de esto: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
+    targetRevision: c96b102d92b7064aede9fdaf72f88368968830d8
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc

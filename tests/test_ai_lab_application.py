@@ -36,8 +36,9 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_runs_the_qwen4_sweep_with_documented_rollback(self) -> None:
-        """DGX-2066: dgx3 sin worker de qwen38; el lab corre el barrido de recetas de Qwen4 (k8s-ai-pocharlies#310)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "40cebb7a9dbd9dbc49ae17924fba74091274fcd5")
+        """DGX-2066: el lab de Qwen4 ya hizo su barrido y esta apagado (`replicas: 0`, k8s-ai-pocharlies#314)."""
+        # Con el servidor `llm/qwen4-35b-a3b` en dgx3 no puede estar encendido: un solo GPU.
+        self.assertEqual(self.spec["source"]["targetRevision"], "5203665d3f1ba67c1b0dd4123872d53d7d35fa1f")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         # Apagar / vuelta atras: el lab de qwen38 con `replicas: 0`, citado entero en un comentario.
