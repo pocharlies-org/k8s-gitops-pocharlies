@@ -12,6 +12,8 @@
 # NVMe (/srv/ai-lab/models) y cuyo motor mide cada receta con `vllm bench serve` a C1/C4/C8 y al acabar sirve la ganadora
 # en el Service `qwen4-lab:8000`. Resultados en /srv/ai-lab/results/<launch-revision>/.
 # 04-12: 3a8e2db7 (k8s-ai-pocharlies#311) = 57f3bcf4 + `HF_HUB_DISABLE_XET=1` en los fetch-* (sin token, Xet bajaba a ~1-2 MB/s). El prune retira lo del lab de qwen38
+# 04-12: 40cebb7a (k8s-ai-pocharlies#312) = + `ensure_bench_deps()` (la imagen de vLLM no trae pandas y `vllm bench serve` moria en el
+#   primer bench de cada punto: fase 1 sin ganadora) y el stdout/err del bench a su fichero; `launch-revision` a dgx2066-sweep-2.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -45,7 +47,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 3a8e2db75f0db0be418e3fed34106976918bdbf3
+    targetRevision: 40cebb7a9dbd9dbc49ae17924fba74091274fcd5
     path: lab
   destination:
     server: https://kubernetes.default.svc

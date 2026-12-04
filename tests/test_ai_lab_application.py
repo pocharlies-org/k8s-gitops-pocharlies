@@ -37,7 +37,7 @@ class AiLabApplicationTest(unittest.TestCase):
 
     def test_lab_runs_the_qwen4_sweep_with_documented_rollback(self) -> None:
         """DGX-2066: dgx3 sin worker de qwen38; el lab corre el barrido de recetas de Qwen4 (k8s-ai-pocharlies#310)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "3a8e2db75f0db0be418e3fed34106976918bdbf3")
+        self.assertEqual(self.spec["source"]["targetRevision"], "40cebb7a9dbd9dbc49ae17924fba74091274fcd5")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         # Apagar / vuelta atras: el lab de qwen38 con `replicas: 0`, citado entero en un comentario.
