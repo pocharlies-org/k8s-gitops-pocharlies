@@ -1840,10 +1840,17 @@ spec:
     # contexto y el mod de abliteracion rank-1 (dial por peticion con `cache_salt: "refusal:<lambda>"`, y el dial global
     # /admin/refusal_lambda solo existe en el frontend Python, que es el que lleva). La receta es la ganadora del barrido
     # medido (tabla en 50-entrega.md de DGX-2066). Sus replicas las gobierna dgx3_mode (entrada qwen4-35b-a3b en el patch de
-    # kustomization.yaml), no este pin. El PreSync llm-deploy-pause baja la voz durante el arranque (~11 min de fetch del
-    # checkpoint al NVMe + ~2 min de motor).
-    # ROLLBACK de esto: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: c96b102d92b7064aede9fdaf72f88368968830d8
+    # kustomization.yaml), no este pin. El PreSync llm-deploy-pause baja la voz durante el arranque. El fetch del checkpoint
+    # al NVMe se hace una sola vez (el initContainer sale en cuanto existe el marker): medido el 04-12, 75 min la primera
+    # vez (44 GiB a ~10 MB/s) y ~3 min de motor con el peso ya en disco.
+    # 04-12-2026 (DGX-2066, k8s-ai #315): `progressDeadlineSeconds: 3600` (con el de fabrica el Deployment pasa por
+    # ProgressDeadlineExceeded durante el arranque y ArgoCD pinta `ai` Degraded en cada rollout), la torre de vision
+    # encendida (Dani quiere imagenes y video; son 333 tensores model.visual.* en BF16, 0,83 GiB) y el mod arreglado: el
+    # MoE de Qwen4 devuelve GatedSharedMoEOutput (bloque = routed + sigmoid(gate)*shared) y el project() de la abliteracion
+    # no lo conocia, con lo que el motor moria al arrancar.
+    # ROLLBACK de esto: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
+    # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
+    targetRevision: 6155130f599bce8384fbf09166ff7004bda27d08
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
