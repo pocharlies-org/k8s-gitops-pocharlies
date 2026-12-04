@@ -88,6 +88,8 @@ jobs:
       # INFRA-352: a release retry on an already published commit converges.
       - run: python3 -m unittest tests/test_release_retry_idempotence.py
       - run: python3 -m unittest tests/test_company_release_contract.py
+      # SC-7140: el gate de supresiones Trivy debe leer la clave que Trivy 0.70 escribe.
+      - run: python3 -m unittest tests/test_release_trivy_suppressed_count.py
       - run: python3 -m unittest tests/test_synapse_sre_foundation_app.py
       - run: python3 -m unittest tests/test_review_http.py
       - run: python3 -m unittest tests/test_review_context.py

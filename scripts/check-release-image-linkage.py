@@ -207,7 +207,12 @@ for label, mutated_release, mutated_manifest in [
 # dando el comando de siembra. Los valores van por env de la accion (ninguno
 # interpolado en shell); build, login, Trivy, cosign y la promocion atomica intactos.
 # El enlace digest de imagen -> manifest no cambia.
-expected_release_sha256 = "fd323d2c750c8cff3b07e0913c60cc4ff22696a38a327262a2e73b7e73188ef3"
+# Revisado (pendiente) el 04-12-2026 (SC-7140, PR #840): el bucle de conteo de
+# supresiones Trivy pasa a iterar ModifiedFindings Y ExperimentalModifiedFindings
+# (Trivy 0.70 escribe en la experimental). El enlace digest de imagen -> manifest no
+# cambia; solo cambia el conteo de supresiones. Digest actualizado junto con el de
+# check-release-supply-chain.py.
+expected_release_sha256 = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
 expected_manifest_sha256 = "9a142a56f80032cce2e50091254b88cde364795ff1a0520b1c63e96d1e61fa1a"
 release_sha256 = hashlib.sha256(release.encode()).hexdigest()
 manifest_sha256 = hashlib.sha256(manifest.encode()).hexdigest()
