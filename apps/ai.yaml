@@ -1858,9 +1858,15 @@ spec:
     # menciona qwen4-35b-a3b) y ArgoCD renderiza los hooks desde la revision sincronizada: por eso hace falta subirla.
     # 04-12-2026 (k8s-ai #318): profiler de torch por config en el servidor (POST /start_profile y /stop_profile) para
     # medir el reparto del paso de decodificacion (C11), con launch-revision qwen4-4. Rollback: 5858ef4 (sin el flag).
-    # ROLLBACK de esto: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
+    # 04-12-2026 (k8s-ai #319): tras el cuelgue de dgx3 (OOM global), el perfil de torch pasa a disco (/var/profile =
+    # /srv/qwen4/profiles) en vez de /tmp, el /dev/shm se acota a 4Gi (usa 4,0 KiB con TP=1) y la memoria del pod baja
+    # de 100Gi a 92Gi (pico visto 81,8 GiB; deja ~29 GiB para alloy, coredns y kubelet), con launch-revision qwen4-5.
+    # Entra ademas el Job qwen4-lab-limpieza-20261204, que borra los 92 GiB de pesos del lab en /srv/ai-lab.
+    # El pod se reinicia (Recreate): ~2-3 min sin el servidor qwen4-35b-a3b.
+    # ROLLBACK de esto: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
+    # ROLLBACK previo: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: b2098facb17876e30af927fea9d984d5977f1e35
+    targetRevision: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
