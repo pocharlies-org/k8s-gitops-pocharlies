@@ -10,7 +10,8 @@
 # DGX-2066 (2026-12-04): `lab/` es ahora el barrido de recetas de Qwen4-35B-A3B NVFP4 (k8s-ai-pocharlies#310, SHA de fusion
 # 57f3bcf4): Deployment `qwen4-lab` (una GPU de dgx3, `replicas: 1`) cuyos initContainers bajan los dos checkpoints NVFP4 al
 # NVMe (/srv/ai-lab/models) y cuyo motor mide cada receta con `vllm bench serve` a C1/C4/C8 y al acabar sirve la ganadora
-# en el Service `qwen4-lab:8000`. Resultados en /srv/ai-lab/results/<launch-revision>/. El prune retira lo del lab de qwen38
+# en el Service `qwen4-lab:8000`. Resultados en /srv/ai-lab/results/<launch-revision>/.
+# 04-12: 3a8e2db7 (k8s-ai-pocharlies#311) = 57f3bcf4 + `HF_HUB_DISABLE_XET=1` en los fetch-* (sin token, Xet bajaba a ~1-2 MB/s). El prune retira lo del lab de qwen38
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -44,7 +45,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 57f3bcf47fd00bd7fb08450f7b9fe88c2daa613b
+    targetRevision: 3a8e2db75f0db0be418e3fed34106976918bdbf3
     path: lab
   destination:
     server: https://kubernetes.default.svc
