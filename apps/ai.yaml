@@ -1848,9 +1848,13 @@ spec:
     # encendida (Dani quiere imagenes y video; son 333 tensores model.visual.* en BF16, 0,83 GiB) y el mod arreglado: el
     # MoE de Qwen4 devuelve GatedSharedMoEOutput (bloque = routed + sigmoid(gate)*shared) y el project() de la abliteracion
     # no lo conocia, con lo que el motor moria al arrancar.
+    # 04-12-2026 (k8s-ai #316): sube a `qwen4-3`. ArgoCD registro el sync de 6155130 como fallido 5 veces y despues no la
+    # reintenta («Skipping auto-sync: failed previous sync attempt ... and will not retry»), y mientras dura no aplica nada
+    # mas de esta Application. El fallo era el del mod roto: el pod viejo deja el Deployment en ProgressDeadlineExceeded con
+    # el deadline de fabrica, que es justo el que el commit nuevo sube a 3600 s. Revision nueva = sync nuevo.
     # ROLLBACK de esto: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 6155130f599bce8384fbf09166ff7004bda27d08
+    targetRevision: 7ed57cc200fd41078e6ee20d878772f65bb86b05
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
