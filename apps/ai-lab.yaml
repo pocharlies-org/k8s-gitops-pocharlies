@@ -14,6 +14,9 @@
 # 04-12: 3a8e2db7 (k8s-ai-pocharlies#311) = 57f3bcf4 + `HF_HUB_DISABLE_XET=1` en los fetch-* (sin token, Xet bajaba a ~1-2 MB/s). El prune retira lo del lab de qwen38
 # 04-12: 40cebb7a (k8s-ai-pocharlies#312) = + `ensure_bench_deps()` (la imagen de vLLM no trae pandas y `vllm bench serve` moria en el
 #   primer bench de cada punto: fase 1 sin ganadora) y el stdout/err del bench a su fichero; `launch-revision` a dgx2066-sweep-2.
+# 04-12: 5203665d (k8s-ai-pocharlies#314) = lab APAGADO (`replicas: 0`): el barrido termino (15 puntos en
+#   /srv/ai-lab/results/dgx2066-sweep-2/) y su ganadora sirve en `llm/qwen4-35b-a3b`; dgx3 tiene un GPU y los dos no caben.
+#   VOLVER A ENCENDERLO: un PR que devuelva `targetRevision` a 40cebb7a9dbd9dbc49ae17924fba74091274fcd5 (mismo path).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -47,7 +50,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 40cebb7a9dbd9dbc49ae17924fba74091274fcd5
+    targetRevision: 5203665d3f1ba67c1b0dd4123872d53d7d35fa1f
     path: lab
   destination:
     server: https://kubernetes.default.svc
