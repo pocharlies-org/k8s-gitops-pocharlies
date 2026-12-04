@@ -218,7 +218,14 @@ require("refs/(heads|tags)" not in workflow, "mutable certificate reference acce
 # de este repo) que falla nombrando los secrets que faltan y dando el comando de siembra.
 # Ningun valor interpolado en shell (van por env de la accion); build, login, Trivy,
 # cosign, SBOM/SLSA y promocion atomica intactos. Callers sin cambios (aditivo).
-expected_workflow_digest = "fd323d2c750c8cff3b07e0913c60cc4ff22696a38a327262a2e73b7e73188ef3"
+# SC-7140: el bucle de conteo de supresiones Trivy pasa a iterar ModifiedFindings Y
+# ExperimentalModifiedFindings. Trivy v0.70.0 (fijado en el workflow) escribe las
+# supresiones en la clave experimental, asi que antes suppressed_count salia siempre 0
+# y el throw "unapproved suppressed Trivy finding" nunca se ejecutaba: una supresion
+# fuera de la politica pasaba de largo. Conteo y throw intactos; union de claves para
+# sobrevivir a que el nombre experimental se promueva. PR #840, pendiente de veredicto
+# de security (SC-2742).
+expected_workflow_digest = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
 # La instalacion de Buildx (checksums + imagen por digest) vive ahora en la
 # accion local: se pinnea igual que el workflow, o el contrato pierde cobertura.
 expected_buildx_action_digest = "e39317a5be5b63d9d01959164ac5c0e6f809eed870c8a5e28be2999043eb9353"
