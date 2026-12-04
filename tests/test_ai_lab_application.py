@@ -35,13 +35,13 @@ class AiLabApplicationTest(unittest.TestCase):
         # Un SHA, no una rama: cambiar el laboratorio tiene que ser un PR aqui.
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
-    def test_lab_is_off_for_dgx3_third_rank_with_documented_rollback(self) -> None:
-        """DGX-778/DGX-779: dgx3 queda libre para el tercer rango del residente (TP=3): fase A (`replicas: 0`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "19a0591fb48ded74d2f116ee2b93439140247404")
+    def test_lab_runs_the_qwen4_sweep_with_documented_rollback(self) -> None:
+        """DGX-2066: dgx3 sin worker de qwen38; el lab corre el barrido de recetas de Qwen4 (k8s-ai-pocharlies#310)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "57f3bcf47fd00bd7fb08450f7b9fe88c2daa613b")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
-        self.assertIn("DGX-778", comments)
-        # Vuelta atras: el lab encendido de DGX-759, citado entero en un comentario (no solo en `targetRevision`).
-        self.assertIn("aa29a9f439b3c5209ef9a2d35c5af5f9d342a3cd", comments)
+        self.assertIn("DGX-2066", comments)
+        # Apagar / vuelta atras: el lab de qwen38 con `replicas: 0`, citado entero en un comentario.
+        self.assertIn("19a0591fb48ded74d2f116ee2b93439140247404", comments)
 
     def test_source_is_only_repo_revision_and_path(self) -> None:
         self.assertEqual(source_violations(self.spec), [])
