@@ -1901,7 +1901,23 @@ spec:
     # ROLLBACK anterior: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
     # Mas alla, c96b102 es el qwen4 sin el fix del mod: NO arranca.
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad
+    # 05-12-2026 (DGX-2072, k8s-ai #324 + #325): el Job de la tanda ejecuta el script de SU revision y la tanda
+    # cierra por grupos fusionados. Dos fallos medidos, los dos tapando al otro:
+    #  (a) GitOps — ArgoCD crea los hooks PreSync ANTES de aplicar los recursos del sync, y el ConfigMap del script
+    #      llevaba nombre fijo (`disableNameSuffixHash`): el Job montaba el ConfigMap del sync anterior y ejecutaba
+    #      el script viejo. Medido en el log del Job qwen4-tanda1b: sin las lineas de la guarda, y el config.json
+    #      derivado seguia con los 82 `input_mix_weight_down` en quantized_layers. Arreglado con el sufijo de hash
+    #      activado en ESE generador y el ConfigMap como hook PreSync en wave -3, el Job en wave -2 (#324).
+    #  (b) vLLM — un modulo de `packed_modules_mapping` es todo o nada: #323 solo FALLABA si la tanda mezclaba
+    #      precisiones; #325 la hace imposible por construccion (`cierra_grupos`: o entran todos los shards del
+    #      grupo, si existen y son cuantizables, o ninguno).
+    # NO reinicia el servidor: el Deployment sigue en el radix con launch-revision qwen4-5, igual que el pin vivo.
+    # Lo que aplica el sync es el ConfigMap nuevo con hash + el Job qwen4-tanda1c-mxfp8-20261205, que reconstruye
+    # el derivado (firma distinta -> reescribe; los 5 shards sin tanda se vuelven a enlazar). Prueba de este pin:
+    # el log del Job con `grupos fusionados leidos de ...`, `cierre de grupo ...` y `grupos fusionados: coherentes`,
+    # y 0 modulos `input_mix_weight_down` en el config.json derivado. Hasta verlo, el pin no se mueve al derivado.
+    # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (mismo servidor, sin el Job).
+    targetRevision: 8252eb75b18fa044c53777faa3ee0d0d23bf32b7
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
