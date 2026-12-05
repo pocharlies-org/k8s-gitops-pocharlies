@@ -223,14 +223,14 @@ require("refs/(heads|tags)" not in workflow, "mutable certificate reference acce
 # supresiones en la clave experimental, asi que antes suppressed_count salia siempre 0
 # y el throw "unapproved suppressed Trivy finding" nunca se ejecutaba: una supresion
 # fuera de la politica pasaba de largo. Conteo y throw intactos; union de claves para
-# sobrevivir a que el nombre experimental se promueva. PR #840, pendiente de veredicto
+# sobrevivir a que el nombre experimental se promueva. PR #840,, pendiente de veredicto
 # de security (SC-2742).
 # SC-7229: el id de la supresion se lee ahora tambien anidado bajo Finding
 # (finding.Finding.VulnerabilityID, con RuleID/ID de respaldo): Trivy v0.70.0 escribe
 # ahi y en plano no deja ninguna de las cinco claves, asi que el gate reventaba con
 # "unknown" y bloqueaba todo release con una supresion aprobada. Si ni anidado hay id,
 # falla diciendo que no la puede identificar, por PkgPath y FixedVersion. Claves planas
-# intactas. PR #841.
+# intactas. PR #847.
 expected_workflow_digest = "f711574d8ac66c7fecfc3d2d0fb368a2739ed26e771e01262f25acfa67cc9529"
 # La instalacion de Buildx (checksums + imagen por digest) vive ahora en la
 # accion local: se pinnea igual que el workflow, o el contrato pierde cobertura.
