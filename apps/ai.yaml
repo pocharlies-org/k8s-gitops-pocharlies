@@ -1936,7 +1936,7 @@ spec:
     # --seco contra el radix (misma ruta que fallaba): 380 pesos, grupos fusionados coherentes.
     # Este pin vuelve a intentar el paso al derivado (launch-revision qwen4-7, Recreate, ~3 min sin el servidor).
     # ROLLBACK: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path -> sirve el radix (qwen4-5).
-    targetRevision: ccdc658451ed2b9203063c5dddb20b036da0370d
+    targetRevision: d101374bf2279205eef8f0750dfa79b1316842b3
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
