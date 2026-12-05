@@ -1936,7 +1936,17 @@ spec:
     # --seco contra el radix (misma ruta que fallaba): 380 pesos, grupos fusionados coherentes.
     # Este pin vuelve a intentar el paso al derivado (launch-revision qwen4-7, Recreate, ~3 min sin el servidor).
     # ROLLBACK: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path -> sirve el radix (qwen4-5).
-    targetRevision: d101374bf2279205eef8f0750dfa79b1316842b3
+    # 05-12-2026 15:5xZ (DGX-2072, k8s-ai #331): el retroceso fijado a d101374 NO podia entrar — esa revision lleva el
+    # Job qwen4-tanda1c con el script del bug `get_dtype`, y su hook PreSync hace FALLAR el sync de `ai` antes de aplicar
+    # el Deployment (medido por IT 15:17Z: `Job has reached the specified backoff limit`, reintento #5; unico recurso
+    # problematico de los 57; Deployment/qwen4-35b-a3b Degraded 91 min, pod viejo CrashLoopBackOff). DisableHookExecution
+    # sobre el CR no vale (la root lo gestiona con selfHeal y revierte el parche en segundos). Ademas el derivado MXFP8 no
+    # carga en esta vLLM (hyper-connections, router y lm_head se construyen sin quant_config: no hay weight_scale donde
+    # cargar). Este pin (k8s-ai 8ea416b, launch-revision qwen4-8) vuelve al radix verificado y SACA el Job de la tanda del
+    # overlay: el sync pasa el PreSync y aplica el Deployment (radix). El derivado se queda en el NVMe, intacto y sin servir.
+    # ROLLBACK de esto: NO volver a d101374 (lleva el Job roto y vuelve a bloquear el sync). Para reintentar el derivado,
+    # k8s-ai con el script corregido (ccdc658) y los anclajes del mod que lo hagan cargable, cuando la vLLM lo soporte.
+    targetRevision: 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
