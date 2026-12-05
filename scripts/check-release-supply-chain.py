@@ -225,7 +225,13 @@ require("refs/(heads|tags)" not in workflow, "mutable certificate reference acce
 # fuera de la politica pasaba de largo. Conteo y throw intactos; union de claves para
 # sobrevivir a que el nombre experimental se promueva. PR #840, pendiente de veredicto
 # de security (SC-2742).
-expected_workflow_digest = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
+# SC-7229: el id de la supresion se lee ahora tambien anidado bajo Finding
+# (finding.Finding.VulnerabilityID, con RuleID/ID de respaldo): Trivy v0.70.0 escribe
+# ahi y en plano no deja ninguna de las cinco claves, asi que el gate reventaba con
+# "unknown" y bloqueaba todo release con una supresion aprobada. Si ni anidado hay id,
+# falla diciendo que no la puede identificar, por PkgPath y FixedVersion. Claves planas
+# intactas. PR #841.
+expected_workflow_digest = "f711574d8ac66c7fecfc3d2d0fb368a2739ed26e771e01262f25acfa67cc9529"
 # La instalacion de Buildx (checksums + imagen por digest) vive ahora en la
 # accion local: se pinnea igual que el workflow, o el contrato pierde cobertura.
 expected_buildx_action_digest = "e39317a5be5b63d9d01959164ac5c0e6f809eed870c8a5e28be2999043eb9353"

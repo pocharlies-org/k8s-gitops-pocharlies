@@ -685,8 +685,16 @@ jobs:
             // Trivy v0.70 writes suppressions to ExperimentalModifiedFindings;
             // ModifiedFindings is kept for when that key is promoted.
             for (const finding of [...(result.ModifiedFindings || []), ...(result.ExperimentalModifiedFindings || [])]) {
-              const id = finding.VulnerabilityID || finding.RuleID || finding.ID;
-              if (!id || !allowed.has(id)) throw new Error(`unapproved suppressed Trivy finding: ${id || "unknown"}`);
+              // Trivy v0.70 nests the finding under `Finding` (SC-7229); the flat
+              // keys are kept for the shape once the experimental one is promoted.
+              const inner = finding.Finding || {};
+              const id = finding.VulnerabilityID || finding.RuleID || finding.ID
+                || inner.VulnerabilityID || inner.RuleID || inner.ID;
+              if (!id) {
+                const pkg = [inner.PkgPath || finding.PkgPath, inner.FixedVersion || finding.FixedVersion].filter(Boolean).join(" ");
+                throw new Error(`cannot identify suppressed Trivy finding: ${pkg || "no id, PkgPath or FixedVersion"}`);
+              }
+              if (!allowed.has(id)) throw new Error(`unapproved suppressed Trivy finding: ${id}`);
               count += 1;
             }
           }
