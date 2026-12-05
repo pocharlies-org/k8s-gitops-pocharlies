@@ -75,74 +75,62 @@ class TrivySuppressedCountTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unapproved suppressed Trivy finding", result.stderr)
 
-    def test_no_suppressions_is_zero(self) -> None:
-        result = run_counter({"vulnerabilities": []}, {"Results": [{"Vulnerabilities": []}]})
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "0")
+    def test_counts_the_real_070_wrapper_shape(self) -> None:
+        # SKIRM-730: the flat fixtures above are not what Trivy v0.70.0 emits. In a
+        # real report (release run 47466731749) each entry is a wrapper
+        # {Type, Status, Statement, Source, Finding} and the id sits inside Finding,
+        # so the gate threw "unapproved suppressed Trivy finding: unknown" on every
+        # release whose policy suppresses anything — approved or not.
+        def wrapper(vuln_id: str) -> dict:
+            return {
+                "Type": "vulnerability",
+                "Status": "ignored",
+                "Statement": "approved in policy",
+                "Source": "trivy-policy.trivyignore.yaml",
+                "Finding": {"VulnerabilityID": vuln_id, "PkgName": "tar", "InstalledVersion": "7.5.24"},
+            }
 
-
-def trivy_070_entry(vulnerability_id: str | None) -> dict:
-    """One `ExperimentalModifiedFindings` entry in the shape Trivy v0.70.0 writes.
-
-    Measured on run 47466135551 (synapse v2026.12.04.1, INFRA-1675): the entry's
-    top-level keys are exactly Finding, Source, Statement, Status, Type — the id
-    lives nested in `Finding`, never flat.
-    """
-    finding: dict = {
-        "PkgID": "tar@7.5.24",
-        "PkgName": "tar",
-        "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
-        "InstalledVersion": "7.5.24",
-        "FixedVersion": "8.0.0",
-        "Severity": "HIGH",
-    }
-    if vulnerability_id is not None:
-        finding["VulnerabilityID"] = vulnerability_id
-    return {
-        "Type": "vulnerability",
-        "Status": "ignored",
-        "Statement": "tar 7.5.24 sin fix compatible (SC-7080)",
-        "Source": "/tmp/release-security-evidence/trivy-policy.trivyignore.yaml",
-        "Finding": finding,
-    }
-
-
-class TrivyNestedFindingShapeTest(unittest.TestCase):
-    """Regression guard for SC-7229: Trivy 0.70 nests the id under `Finding`.
-
-    The gate read `finding.VulnerabilityID || finding.RuleID || finding.ID` flat,
-    so with the real 0.70 shape the id was always empty and every release with an
-    approved suppression died on `unapproved suppressed Trivy finding: unknown`.
-    """
-
-    def test_nested_id_in_the_policy_counts(self) -> None:
         result = run_counter(
-            {"vulnerabilities": [{"id": "CVE-2026-140251"}]},
-            {"Results": [{"ExperimentalModifiedFindings": [trivy_070_entry("CVE-2026-140251")]}]},
+            {"vulnerabilities": [{"id": "CVE-A"}, {"id": "CVE-B"}]},
+            {"Results": [{"ExperimentalModifiedFindings": [wrapper("CVE-A"), wrapper("CVE-B")]}]},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "1")
+        self.assertEqual(result.stdout, "2")
 
-    def test_nested_id_outside_the_policy_names_the_id(self) -> None:
-        # Fails closed, and says WHICH id — not "unknown".
+    def test_nested_suppression_outside_the_policy_names_its_id(self) -> None:
+        # Fail closed in the wrapper shape too, and name the CVE instead of "unknown".
         result = run_counter(
-            {"vulnerabilities": [{"id": "CVE-2026-140251"}]},
-            {"Results": [{"ExperimentalModifiedFindings": [trivy_070_entry("CVE-SNEAKY")]}]},
+            {"vulnerabilities": [{"id": "CVE-A"}]},
+            {"Results": [{"ExperimentalModifiedFindings": [
+                {"Type": "vulnerability", "Status": "ignored",
+                 "Finding": {"VulnerabilityID": "CVE-SNEAKY"}}]}]},
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unapproved suppressed Trivy finding: CVE-SNEAKY", result.stderr)
 
     def test_unidentifiable_suppression_says_so(self) -> None:
-        # No id flat nor nested: the gate must say it cannot identify the
-        # suppression, pointing at PkgPath and FixedVersion, not "unknown".
+        # SC-7229: a wrapper whose Finding carries no id (flat nor nested) must not
+        # die as "unknown": the gate says it cannot identify the suppression and
+        # points at PkgPath and FixedVersion.
         result = run_counter(
-            {"vulnerabilities": [{"id": "CVE-2026-140251"}]},
-            {"Results": [{"ExperimentalModifiedFindings": [trivy_070_entry(None)]}]},
+            {"vulnerabilities": [{"id": "CVE-A"}]},
+            {"Results": [{"ExperimentalModifiedFindings": [{
+                "Type": "vulnerability", "Status": "ignored", "Statement": "sin id",
+                "Source": "trivy-policy.trivyignore.yaml",
+                "Finding": {"PkgName": "tar",
+                            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+                            "InstalledVersion": "7.5.24", "FixedVersion": "8.0.0"},
+            }]}]},
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cannot identify suppressed Trivy finding", result.stderr)
         self.assertIn("usr/local/lib/node_modules/npm/node_modules/tar/package.json", result.stderr)
         self.assertIn("8.0.0", result.stderr)
+
+    def test_no_suppressions_is_zero(self) -> None:
+        result = run_counter({"vulnerabilities": []}, {"Results": [{"Vulnerabilities": []}]})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "0")
 
 
 if __name__ == "__main__":  # pragma: no cover
