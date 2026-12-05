@@ -1928,7 +1928,7 @@ spec:
     # Comprobar en el log de arranque: VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 y la tanda y el lm_head por
     # FlashInferCutlassMxfp8LinearKernel. Medida: bench a 1 usuario contra los 46,0 tok/s del radix.
     # ROLLBACK de esto: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path (sirve el radix, qwen4-5).
-    targetRevision: d101374bf2279205eef8f0750dfa79b1316842b3
+    targetRevision: 9c9dfee2e48608d593b1d8d282b41c74b1d31d69
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
