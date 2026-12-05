@@ -326,8 +326,11 @@ def main():
     estricto = env('NOTIFY_STRICT', 'true').lower() == 'true'
 
     if not token or not chat:
-        print('::error::faltan token o chat_id', file=sys.stderr)
-        return 1
+        # INFRA-1669: en repos sin los secretos de la org (plan free) el par
+        # falta siempre; con strict=false un aviso perdido no tumba el job.
+        nivel = 'error' if estricto else 'warning'
+        print(f'::{nivel}::faltan token o chat_id', file=sys.stderr)
+        return 1 if estricto else 0
     if not texto.strip():
         print('::error::el texto del aviso esta vacio', file=sys.stderr)
         return 1
