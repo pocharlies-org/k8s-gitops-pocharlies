@@ -75,6 +75,39 @@ class TrivySuppressedCountTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unapproved suppressed Trivy finding", result.stderr)
 
+    def test_counts_the_real_070_wrapper_shape(self) -> None:
+        # SKIRM-730: the flat fixtures above are not what Trivy v0.70.0 emits. In a
+        # real report (release run 47466731749) each entry is a wrapper
+        # {Type, Status, Statement, Source, Finding} and the id sits inside Finding,
+        # so the gate threw "unapproved suppressed Trivy finding: unknown" on every
+        # release whose policy suppresses anything — approved or not.
+        def wrapper(vuln_id: str) -> dict:
+            return {
+                "Type": "vulnerability",
+                "Status": "ignored",
+                "Statement": "approved in policy",
+                "Source": "trivy-policy.trivyignore.yaml",
+                "Finding": {"VulnerabilityID": vuln_id, "PkgName": "tar", "InstalledVersion": "7.5.24"},
+            }
+
+        result = run_counter(
+            {"vulnerabilities": [{"id": "CVE-A"}, {"id": "CVE-B"}]},
+            {"Results": [{"ExperimentalModifiedFindings": [wrapper("CVE-A"), wrapper("CVE-B")]}]},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "2")
+
+    def test_nested_suppression_outside_the_policy_names_its_id(self) -> None:
+        # Fail closed in the wrapper shape too, and name the CVE instead of "unknown".
+        result = run_counter(
+            {"vulnerabilities": [{"id": "CVE-A"}]},
+            {"Results": [{"ExperimentalModifiedFindings": [
+                {"Type": "vulnerability", "Status": "ignored",
+                 "Finding": {"VulnerabilityID": "CVE-SNEAKY"}}]}]},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unapproved suppressed Trivy finding: CVE-SNEAKY", result.stderr)
+
     def test_no_suppressions_is_zero(self) -> None:
         result = run_counter({"vulnerabilities": []}, {"Results": [{"Vulnerabilities": []}]})
         self.assertEqual(result.returncode, 0, result.stderr)
