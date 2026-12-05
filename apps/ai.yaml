@@ -1883,13 +1883,25 @@ spec:
     # sacando input_mix_weight_down de la tanda), y con comprobacion de grupos fusionados antes de escribir.
     # Este pin vuelve a 6e04ef0: sirve el radix (qwen4-5) y restaura el servidor. La tanda 1 se vuelve a aplicar con
     # 35a0012 + la comprobacion, cuando el servidor este arriba.
-    # ROLLBACK de esto: 4ada504b85c43189466c05eaad432709854a45cc (el derivado roto: NO arranca).
-    # ROLLBACK previo: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (sirve el radix, qwen4-5).
+    # 05-12-2026 (k8s-ai #322 + #323, C11 tanda 1, segunda vuelta): se vuelve al derivado con el arreglo. #322 saca
+    # input_mix_weight_down de la tanda (0,164 GiB; se queda en BF16 junto a su block_inject_weight del grupo fusionado).
+    # #323 añade lo que faltaba para que esto no vuelva a tumbar el motor: (a) el Job de cuantizar lee
+    # packed_modules_mapping del modelo desde el codigo de la imagen y FALLA antes de escribir el checkpoint si algun
+    # grupo fusionado queda con dos precisiones distintas; (b) el Job pasa a hook PreSync con hook-delete-policy
+    # BeforeHookCreation, asi que el derivado queda reconstruido ANTES de que el Deployment apunte a el (orden real:
+    # llm-deploy-pause wave -1 -> Job -> apply -> llm-deploy-resume); (c) marca .tanda1-firma con la firma del script,
+    # para que el hook no reescriba 23 GiB en cada sync. launch-revision qwen4-6: reinicia el motor (~3 min sin el
+    # servidor qwen4-35b-a3b, con la pausa de voz del PreSync por delante). Disco: el derivado ya estaba en disco
+    # (42 GiB de du, 23 reales); volver `down` a BF16 son +80 MiB, sigue en 140 GiB libres (15,3 %).
+    # Comprobar en el log del arranque: VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 y el lm_head con
+    # FlashInferCutlassMxfp8LinearKernel.
+    # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (sirve el radix, qwen4-5).
+    # ROLLBACK previo: 4ada504b85c43189466c05eaad432709854a45cc (el derivado con `down` en MXFP8: NO arranca).
     # ROLLBACK previo: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec con el mismo path (sin el Job de la tanda 1).
     # ROLLBACK anterior: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
     # Mas alla, c96b102 es el qwen4 sin el fix del mod: NO arranca.
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad
+    targetRevision: c968e6683f74a85066b86611228ae21354ba3406
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
