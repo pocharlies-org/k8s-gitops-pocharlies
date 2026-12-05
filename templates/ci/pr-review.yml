@@ -12,15 +12,21 @@
 #   Runbook: docs/ci-pr-review.md.
 #
 # Secretos POR REPO (plan `free`: los de organizacion no llegan a los privados,
-# INFRA-331), repartidos con scripts/review-distribute-secrets.sh --from-op
-# k8s-pocharlies/pr-review-ci:
-#   PR_AGENT_LITELLM_KEY        key `pr-agent-ci` de LiteLLM; sin ella el motor
-#                               no se lanza y el check queda en verde con `status: skipped`.
-#   HARBOR_USER / HARBOR_PASSWORD  pull de la imagen de Harbor (por digest); sin
-#                               ellos, lo mismo.
-#   JIRA_EMAIL / JIRA_API_TOKEN  cumplimiento del ticket; sin ellos la seccion
-#                               va a «Degradaciones».
-#   HINDSIGHT_WRITER_TOKEN      escritura en Hindsight (banco `ops`); sin el, degradada.
+# INFRA-331). Cada juego lo siembra una herramienta distinta (INFRA-1673):
+#
+#   HARBOR_USER / HARBOR_PASSWORD  pull de la imagen de Harbor (por digest); los
+#   siembra `company-repo-alta <repo>` (x86-host-runtime, SC-2468; idempotente: sobre
+#   un repo que ya existe escribe solo los que faltan), NO review-distribute-secrets.sh:
+#   su lista KNOWN no los conoce y sale 2 sin escribir. Sin ellos el check queda en
+#   verde con `pull: rc=3` y PR-Agent no se lanza.
+#
+#   `scripts/review-distribute-secrets.sh --from-op k8s-pocharlies/pr-review-ci`
+#   reparte el juego del motor y del cumplimiento (los que acepta su lista KNOWN):
+#     PR_AGENT_LITELLM_KEY    key `pr-agent-ci` de LiteLLM; sin ella el motor
+#                             no se lanza y el check queda en verde con `status: skipped`.
+#     JIRA_EMAIL / JIRA_API_TOKEN  cumplimiento del ticket; sin ellos la seccion
+#                             va a «Degradaciones».
+#     HINDSIGHT_WRITER_TOKEN  escritura en Hindsight (banco `ops`); sin el, degradada.
 # TELEGRAM_CI_BOT_TOKEN y TELEGRAM_CI_CHAT_ID son de organizacion y entran con
 # `secrets: inherit` solo en repos PUBLICOS.
 #

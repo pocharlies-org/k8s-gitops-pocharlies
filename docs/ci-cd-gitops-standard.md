@@ -142,8 +142,9 @@ with a Git revert so the declared state matches what is running.
 
 Each repository using the reusable workflows needs GitHub Actions secrets:
 
-- `HARBOR_USER`
-- `HARBOR_PASSWORD`
+- `HARBOR_USER` — seeded by `company-repo-alta <repo>` (x86-host-runtime, SC-2468;
+  idempotent). Not by `review-distribute-secrets.sh`: its `KNOWN` list rejects them (INFRA-1673).
+- `HARBOR_PASSWORD` — same tool as `HARBOR_USER`
 - `OPENCLAW_GITHUB_NOTIFY_URL` or `OPENCLAW_IDENTITY_B64`
 
 The default registry for CI/CD pushes is `harbor.lan.e-dani.com/homelab`.
