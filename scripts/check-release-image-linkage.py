@@ -212,7 +212,13 @@ for label, mutated_release, mutated_manifest in [
 # (Trivy 0.70 escribe en la experimental). El enlace digest de imagen -> manifest no
 # cambia; solo cambia el conteo de supresiones. Digest actualizado junto con el de
 # check-release-supply-chain.py.
-expected_release_sha256 = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
+# Revisado (pendiente) el 05-12-2026 (SKIRM-730, commit b277ad2): aquel fix dejo el id
+# en el sitio equivocado — Trivy 0.70 escribe cada supresion como envoltorio
+# {Type, Status, Statement, Source, Finding} y el id esta dentro de Finding —, con lo
+# que el gate fallaba toda release con politica de supresiones. Se desenvuelve la
+# entrada; el enlace digest de imagen -> manifest no cambia. Digest actualizado junto
+# con el de check-release-supply-chain.py.
+expected_release_sha256 = "2989ff067e374591a5bcabdf2831eaab10cacc948847979e7ce0b923447650f6"
 expected_manifest_sha256 = "9a142a56f80032cce2e50091254b88cde364795ff1a0520b1c63e96d1e61fa1a"
 release_sha256 = hashlib.sha256(release.encode()).hexdigest()
 manifest_sha256 = hashlib.sha256(manifest.encode()).hexdigest()
