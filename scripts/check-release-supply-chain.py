@@ -225,7 +225,17 @@ require("refs/(heads|tags)" not in workflow, "mutable certificate reference acce
 # fuera de la politica pasaba de largo. Conteo y throw intactos; union de claves para
 # sobrevivir a que el nombre experimental se promueva. PR #840, pendiente de veredicto
 # de security (SC-2742).
-expected_workflow_digest = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
+# SKIRM-730 (commit b277ad2 de esta PR): ese bucle de #840 anadio la clave experimental
+# pero seguia leyendo el id en la entrada de nivel superior. Trivy 0.70 escribe cada
+# supresion como envoltorio {Type, Status, Statement, Source, Finding} y el id vive
+# dentro de Finding, asi que id salia undefined y el gate tiraba "unapproved suppressed
+# Trivy finding: unknown" sobre toda release cuya politica suprima algo, aprobado o no
+# (medido en el run 47466731749 de synapse: imagen con 0 vulnerabilidades y 36
+# supresiones todas aprobadas). Unico cambio: se desenvuelve la entrada
+# (entry.Finding || entry); la forma plana de #840 sigue valiendo. Conteo, throw y
+# severidades intactos; ningun valor interpolado en shell. Pendiente de veredicto de
+# security (SC-2742).
+expected_workflow_digest = "2989ff067e374591a5bcabdf2831eaab10cacc948847979e7ce0b923447650f6"
 # La instalacion de Buildx (checksums + imagen por digest) vive ahora en la
 # accion local: se pinnea igual que el workflow, o el contrato pierde cobertura.
 expected_buildx_action_digest = "e39317a5be5b63d9d01959164ac5c0e6f809eed870c8a5e28be2999043eb9353"
