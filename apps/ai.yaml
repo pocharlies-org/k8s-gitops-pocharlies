@@ -1917,6 +1917,17 @@ spec:
     # el log del Job con `grupos fusionados leidos de ...`, `cierre de grupo ...` y `grupos fusionados: coherentes`,
     # y 0 modulos `input_mix_weight_down` en el config.json derivado. Hasta verlo, el pin no se mueve al derivado.
     # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (mismo servidor, sin el Job).
+    # 05-12-2026 09:5xZ (DGX-2066 C11, k8s-ai #326): el servidor de dgx3 PASA AL DERIVADO de la tanda 1.
+    # /models/Qwen4-35B-A3B-NVFP4-mxfp8-tanda1 = el radix con GDN, atencion + indexers, experto compartido,
+    # hyper-connections, router, lm_head y la parte densa del MTP en MXFP8 (3,98 GiB en BF16 -> ~1,99 GiB).
+    # El perfil del paso lo justifica: 50 % del paso son GEMM BF16 (19,8 ms de 36,85) y 13 % el gemv del lm_head.
+    # VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0: con el default True vLLM devuelve el peso a BF16 al cargarlo.
+    # SI REINICIA el motor (launch-revision qwen4-7, Recreate): ~3 min sin el servidor qwen4-35b-a3b, con la pausa
+    # de voz del PreSync llm-deploy-pause por delante. El Job qwen4-tanda1c sale en ~5 s (firma 12a15c76c4d8 ya
+    # puesta) y el radix sigue intacto en disco: el derivado enlaza duros 5 de sus 11 shards.
+    # Comprobar en el log de arranque: VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 y la tanda y el lm_head por
+    # FlashInferCutlassMxfp8LinearKernel. Medida: bench a 1 usuario contra los 46,0 tok/s del radix.
+    # ROLLBACK de esto: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path (sirve el radix, qwen4-5).
     targetRevision: d101374bf2279205eef8f0750dfa79b1316842b3
     path: overlays/qwen4-dgx3-20261204
   destination:
