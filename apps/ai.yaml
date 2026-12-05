@@ -1946,7 +1946,7 @@ spec:
     # overlay: el sync pasa el PreSync y aplica el Deployment (radix). El derivado se queda en el NVMe, intacto y sin servir.
     # ROLLBACK de esto: NO volver a d101374 (lleva el Job roto y vuelve a bloquear el sync). Para reintentar el derivado,
     # k8s-ai con el script corregido (ccdc658) y los anclajes del mod que lo hagan cargable, cuando la vLLM lo soporte.
-    targetRevision: 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f
+    targetRevision: 730c3966a8ef1fdcc860cc0224dd6cc30f5fc03f
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
