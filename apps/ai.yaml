@@ -1917,7 +1917,7 @@ spec:
     # el log del Job con `grupos fusionados leidos de ...`, `cierre de grupo ...` y `grupos fusionados: coherentes`,
     # y 0 modulos `input_mix_weight_down` en el config.json derivado. Hasta verlo, el pin no se mueve al derivado.
     # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (mismo servidor, sin el Job).
-    targetRevision: 8252eb75b18fa044c53777faa3ee0d0d23bf32b7
+    targetRevision: d101374bf2279205eef8f0750dfa79b1316842b3
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
