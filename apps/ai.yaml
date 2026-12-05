@@ -1863,10 +1863,17 @@ spec:
     # de 100Gi a 92Gi (pico visto 81,8 GiB; deja ~29 GiB para alloy, coredns y kubelet), con launch-revision qwen4-5.
     # Entra ademas el Job qwen4-lab-limpieza-20261204, que borra los 92 GiB de pesos del lab en /srv/ai-lab.
     # El pod se reinicia (Recreate): ~2-3 min sin el servidor qwen4-35b-a3b.
-    # ROLLBACK de esto: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
-    # ROLLBACK previo: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
+    # 05-12-2026 (k8s-ai #320, C11 tanda 1): el Job qwen4-tanda1-mxfp8-20261205 construye el checkpoint derivado
+    # /srv/qwen4/models/Qwen4-35B-A3B-NVFP4-mxfp8-tanda1 — el radix con las capas que hoy van en BF16 (GDN, atencion
+    # con su indexador, experto compartido, hyper-connections, router, lm_head y la parte densa del MTP) pasadas a
+    # MXFP8. El perfil del paso lo justifica: el 50 % del paso son GEMM BF16 (19,8 ms de 36,85) y otro 13 % el gemv
+    # del lm_head. No pide GPU, 12Gi, y los shards sin pesos de la tanda (MoE 18 GiB, n-gram 19 GiB) se enlazan duros:
+    # ~5 GiB nuevos. NO toca el Deployment: este pin no reinicia el servidor. Se comprueba en su log (round-trip y bytes).
+    # ROLLBACK de esto: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec con el mismo path (sin el Job de la tanda 1).
+    # ROLLBACK previo: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
+    # ROLLBACK anterior: c96b102d92b7064aede9fdaf72f88368968830d8 con el mismo path (el qwen4 sin el fix del mod: NO arranca).
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec
+    targetRevision: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
