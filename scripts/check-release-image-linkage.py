@@ -212,7 +212,11 @@ for label, mutated_release, mutated_manifest in [
 # (Trivy 0.70 escribe en la experimental). El enlace digest de imagen -> manifest no
 # cambia; solo cambia el conteo de supresiones. Digest actualizado junto con el de
 # check-release-supply-chain.py.
-expected_release_sha256 = "32077dc38b4c433b8716c458650c0215a73f0be4786b607cee5e9bed6eeeb458"
+# Revisado el 05-12-2026 (SC-7229, PR #847): el id de la supresion se lee ahora tambien
+# anidado bajo Finding (Trivy 0.70 no deja las claves planas). El enlace digest de imagen
+# -> manifest no cambia; solo la identificacion de la supresion. Digest actualizado junto
+# con el de check-release-supply-chain.py.
+expected_release_sha256 = "f711574d8ac66c7fecfc3d2d0fb368a2739ed26e771e01262f25acfa67cc9529"
 expected_manifest_sha256 = "9a142a56f80032cce2e50091254b88cde364795ff1a0520b1c63e96d1e61fa1a"
 release_sha256 = hashlib.sha256(release.encode()).hexdigest()
 manifest_sha256 = hashlib.sha256(manifest.encode()).hexdigest()
