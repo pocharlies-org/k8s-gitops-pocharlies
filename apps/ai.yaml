@@ -1874,12 +1874,22 @@ spec:
     # y lleva VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 (con el default True vLLM devuelve el peso a BF16 al cargarlo y la
     # tanda no serviria de nada). launch-revision qwen4-6: reinicia el motor (~3 min sin el servidor qwen4-35b-a3b).
     # El initContainer `fetch` sigue verificando el radix contra Hugging Face; el derivado enlaza 5 de sus 11 shards.
-    # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (sirve el radix, qwen4-5).
+    # 05-12-2026 (REVERTE de la tanda 1, ops DGX-2066 com. 64270): el paso al derivado NO arranco. El motor moria al
+    # cargar pesos — AttributeError 'MergedColumnParallelLinear' object has no attribute 'data' (linear.py:1082) — y el
+    # pod quedo en CrashLoopBackOff unos 45 min. Causa: packed_modules_mapping del modelo
+    # (models/qwen4_exp/nvidia/model.py:825) fusiona input_mix_weight_down + block_inject_weight + _input_mix_padding
+    # en UN modulo; la tanda marco el primero como MXFP8 y dejo el segundo en BF16, y _resolve_layer_field
+    # (modelopt.py:2308) aplica el unico valor que encuentra al modulo entero. Arreglado en k8s-ai #322 (35a0012,
+    # sacando input_mix_weight_down de la tanda), y con comprobacion de grupos fusionados antes de escribir.
+    # Este pin vuelve a 6e04ef0: sirve el radix (qwen4-5) y restaura el servidor. La tanda 1 se vuelve a aplicar con
+    # 35a0012 + la comprobacion, cuando el servidor este arriba.
+    # ROLLBACK de esto: 4ada504b85c43189466c05eaad432709854a45cc (el derivado roto: NO arranca).
+    # ROLLBACK previo: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (sirve el radix, qwen4-5).
     # ROLLBACK previo: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec con el mismo path (sin el Job de la tanda 1).
     # ROLLBACK anterior: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
     # Mas alla, c96b102 es el qwen4 sin el fix del mod: NO arranca.
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: 4ada504b85c43189466c05eaad432709854a45cc
+    targetRevision: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
