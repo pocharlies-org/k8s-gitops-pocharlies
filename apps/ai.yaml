@@ -1901,7 +1901,7 @@ spec:
     # ROLLBACK anterior: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
     # Mas alla, c96b102 es el qwen4 sin el fix del mod: NO arranca.
     # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
-    targetRevision: c968e6683f74a85066b86611228ae21354ba3406
+    targetRevision: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
