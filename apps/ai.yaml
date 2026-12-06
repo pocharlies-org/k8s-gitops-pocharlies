@@ -2014,7 +2014,15 @@ spec:
     # pila, ahora como información. La firma del cuantizador NO cambia (no se toca `cuantiza_nvfp4.py`): el derivado ya
     # está construido, así que esta corrida no reescribe shards y va directa a la puerta.
     # ROLLBACK de esto: targetRevision 9c2b0b049582c7fc924bf3e94b66919e275ab52a con el mismo path.
-    targetRevision: adfb7db629f81997995e25566fdbaa3c662ca672
+    # 06-12-2026 ~14:50Z (k8s-ai#339 squash 140cffd): la corrida de adfb7db dejó LA PUERTA EN VERDE por primera vez
+    # («modulos declarados que no se encuentran en el modelo: 0 de 663», «modelo borrador MTP en meta: Qwen4ExpMTP, 72
+    # parametros, capas desde 40», «puerta: maquina contestada sin contexto — capacidad (12, 1), nombre 'NVIDIA GB10',
+    # total_memory 130596188160 (NVML + libcuda)», «puerta: contexto con techo — 512 MiB, fraccion 0.004111» y 275 MiB en
+    # compute-apps, por debajo del techo). Lo que tumbó el Job fue el test de resolucion, que calculaba por su cuenta — sin
+    # los args del servidor ni el borrador — y llamaba «no encontradas» a las mismas 18 claves mtp.* que la puerta ya
+    # resuelve. Fuera el test duplicado: una sola resolución, la de la puerta (siguen los 5 casos CPU de sus reglas).
+    # ROLLBACK de esto: targetRevision adfb7db629f81997995e25566fdbaa3c662ca672 con el mismo path.
+    targetRevision: 140cffda2e1fc37166ff0ffe3b24548131a5816a
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
