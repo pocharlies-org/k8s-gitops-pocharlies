@@ -1969,8 +1969,15 @@ spec:
     # plataforma y la identidad y la puerta dejarían de validar el camino CUDA. Ademas: memoria 12->16 GiB con requests ==
     # limits (pico medido ~11-12 GiB: shard de 5 GiB en RAM + ventana fp32 del lm_head ~6 GiB + `nuevos` ~1,3 GiB) y la
     # puerta imprime al final `torch.cuda.is_initialized()` y `nvidia-smi --query-compute-apps` en su propio proceso.
+    # 06-12-2026 ~05:22Z (k8s-ai#335 squash 0606211): el sync de 7a145f2 fallo ANTES de crear el Job (5 reintentos,
+    # op=Failed): `failed to create typed patch object ... .env[name="NVIDIA_DRIVER_CAPABILITIES"].utility: field not
+    # declared in schema`. Dentro de un mapa en flujo `{ }` la coma separa claves, y `value: compute,utility` se leyo como
+    # `value: compute` mas una clave suelta `utility`. Kustomize lo renderiza sin quejarse; el patch tipado de ArgoCD es
+    # el que lo rechaza. La linea equivalente del servidor ya lleva comillas (qwen4-35b-a3b.yaml:174), por eso el servidor
+    # arranca y el Job no. El fix entrecomilla el value (queda exactamente `compute,utility`); comprobado sobre el render
+    # (kubectl kustomize: 0 env con claves de mas de {name,value} o value no-string) y `apply --dry-run=server` pasa el esquema.
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: 7a145f2ba320be83f89e8e696d5522b9b0515b43
+    targetRevision: 06062114ddaac1a1fc9d29aa2704b48aacded3db
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
