@@ -1975,7 +1975,7 @@ spec:
     # `value: compute,utility` se leia `value: compute` + una clave suelta `utility`: kustomize lo renderiza y el patch
     # tipado de ArgoCD lo rechaza. Entrecomillado, y barrido de todos los env del render (0 defectos; con el bug, 1).
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: 06062114ddaac1a1fc9d29aa2704b48aacded3db
+    targetRevision: 79a0aa1bc328588bee04c4cf89fb5a672ba483dd
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
