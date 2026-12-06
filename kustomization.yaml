@@ -422,9 +422,9 @@ patches:
       # replicas las pone dgx3_mode (0 con la ventana creative, 1 con llm); sin esta entrada selfHeal las
       # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). Fuera qwen38-flash-next-worker-dgx3:
       # su Deployment se retiró en #830 y dgx3_mode ya no lo nombra (dgx-infra#2600).
-      # 06-12 DGX-2090: FUERA durante la franja de Infernix en dgx3 (qwen4-dgx3 salio de compute_mode,
+      # 06-12 DGX-2090: FUERA hasta que Infernix sustituya al vLLM de dgx3 (qwen4-dgx3 salio de compute_mode,
       # dgx-infra#2613): las replicas de qwen4-35b-a3b las pone `ai` (apps/ai.yaml, kustomize.replicas 0).
-      # El retorno devuelve esta entrada ANTES de que el revert de dgx-infra devuelva el componente.
+      # Volver al vLLM devuelve esta entrada ANTES de que el revert de dgx-infra devuelva el componente.
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: bge-m3-embedding }
