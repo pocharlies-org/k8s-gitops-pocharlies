@@ -2000,7 +2000,21 @@ spec:
     # `qkv_proj` (4 franjas) y hace `del` del modulo, y `packed_modules_mapping` no lo lista a propósito (`model.py:817`).
     # Cambia la firma del cuantizador (`e1ae5a5e19f9` -> otra): la corrida reescribe los 6 shards, ~90-106 s medidos.
     # ROLLBACK de esto: targetRevision 79a0aa1bc328588bee04c4cf89fb5a672ba483dd con el mismo path.
-    targetRevision: 9c2b0b049582c7fc924bf3e94b66919e275ab52a
+    # 06-12-2026 ~13:52Z (k8s-ai#338 squash adfb7db): la corrida de 9c2b0b0 (`tanda2-3d305761e22b.log`) fallo por dos cosas.
+    # (a) `AVISO: NVML no disponible (NVMLError_NotSupported(3))`: en el GB10 la memoria es unificada y NVML no soporta las
+    # consultas de memoria (igual que `nvidia-smi`), el parche daba NVML por caído ENTERO y las preguntas por la máquina se
+    # iban por `torch.cuda` -> contexto de 275 MiB en los pids 84/182/258/304. Ahora se contesta atributo a atributo y lo
+    # que NVML no da lo da libcuda (`cuDeviceGetAttribute` 75/76, `cuDeviceTotalMem_v2`, `cuDeviceGetName`), que tampoco
+    # crea contexto. (b) «18 de 663» sin resolver, todos `mtp.*`: los construye el borrador MTP, no el modelo principal, y
+    # solo con `--speculative-config` — la puerta ya corre con los args del servidor y instancia `Qwen4ExpMTP` en `meta`
+    # (resuelve `mtp.layers.0.…` contra el indice corrido de vLLM, `mtp.layers.69.…`). Y el contexto deja de ser el fallo
+    # duro: en el GB10 no siempre se puede evitar, así que en cuanto hay contexto el proceso nace con techo
+    # (`set_per_process_memory_fraction` de 512 MiB sobre el total) y lo que para el sync es pasarse del techo: >512 MiB en
+    # `compute-apps` de un pid del Job, o reserva del allocator por encima. Cada `_lazy_init` sigue registrado con pid y
+    # pila, ahora como información. La firma del cuantizador NO cambia (no se toca `cuantiza_nvfp4.py`): el derivado ya
+    # está construido, así que esta corrida no reescribe shards y va directa a la puerta.
+    # ROLLBACK de esto: targetRevision 9c2b0b049582c7fc924bf3e94b66919e275ab52a con el mismo path.
+    targetRevision: adfb7db629f81997995e25566fdbaa3c662ca672
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
