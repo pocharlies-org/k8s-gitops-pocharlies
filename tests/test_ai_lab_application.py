@@ -36,12 +36,13 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_runs_the_allfp4_conversion_with_documented_rollback(self) -> None:
-        """DGX-2066: el Job de CPU qwen4-lab-convert-2 repite la comprobacion offline del artefacto todo-NVFP4 (k8s-ai-pocharlies#348)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "3884d79bdf265bd78d3f52293a149215e25aa424")
+        """DGX-2066: el lab sirve el artefacto todo-NVFP4 que convirtieron los Jobs qwen4-lab-convert-* (k8s-ai-pocharlies#349)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         # Vuelta al Job -1 (k8s-ai-pocharlies#347) y al lab de Infernix con el motor encendido (#346), citados enteros.
         self.assertIn("d8ef96de531f3f8343510ad1db737d9f0ed560fc", comments)
+        self.assertIn("3884d79bdf265bd78d3f52293a149215e25aa424", comments)
         self.assertIn("6e217ba70f0a72445fe43d54dbc4d36d63a9bfa4", comments)
         # Apagar / vuelta atras: el lab de vLLM con `replicas: 0` (DGX-2066), citado entero en un comentario.
         self.assertIn("5203665d3f1ba67c1b0dd4123872d53d7d35fa1f", comments)
