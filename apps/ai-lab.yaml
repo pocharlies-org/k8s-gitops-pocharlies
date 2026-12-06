@@ -17,6 +17,10 @@
 # 04-12: 5203665d (k8s-ai-pocharlies#314) = lab APAGADO (`replicas: 0`): el barrido termino (15 puntos en
 #   /srv/ai-lab/results/dgx2066-sweep-2/) y su ganadora sirve en `llm/qwen4-35b-a3b`; dgx3 tiene un GPU y los dos no caben.
 #   VOLVER A ENCENDERLO: un PR que devuelva `targetRevision` a 40cebb7a9dbd9dbc49ae17924fba74091274fcd5 (mismo path).
+# 06-12: 2fdd5d49 (k8s-ai-pocharlies#342, DGX-2090) = el lab mide Infernix frente al vLLM de llm/qwen4-35b-a3b. Primera fase SIN GPU:
+#   los contenedores fetch-fastq y fetch-dflash2 bajan los artefactos de Infernix de HF (44 GB) a /srv/ai-lab/models y `bench` es el
+#   cliente de tools/single_query_bench.py (kubectl exec). El motor Infernix (GPU) llega con otro pin en la franja en que el vLLM de
+#   dgx3 esta a 0. APAGAR el lab de DGX-2090: volver a 5203665d3f1ba67c1b0dd4123872d53d7d35fa1f (el lab de vLLM a replicas 0).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -50,7 +54,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 5203665d3f1ba67c1b0dd4123872d53d7d35fa1f
+    targetRevision: 2fdd5d490647d8f0f0729ff53687cfe0daa45ed2
     path: lab
   destination:
     server: https://kubernetes.default.svc
