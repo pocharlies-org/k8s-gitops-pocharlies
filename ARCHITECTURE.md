@@ -67,7 +67,12 @@ Un solo «cliente»: ArgoCD.
 ## 5. Cómo se construye aquí
 
 Una app nueva = `apps/<x>.yaml` (o `infra/<x>.yaml`) con su `Application` **y** una línea en `kustomization.yaml`
-raíz; `prune: false` en las apps normales.
+raíz. Poda (SC-7216): toda Application `automated` cuyo render genere ConfigMap o Secret con sufijo de hash va con
+`automated.prune: true` y `syncOptions: PruneLast=true`, y lo que nunca debe morir (PVC, Namespace, datos) lleva en git
+la anotación `argocd.argoproj.io/sync-options: Prune=false,Delete=false` (precedente: `frigate`); lo aplica quien añade
+el primer generator con hash, en esa misma PR. Sin generators con hash (las apps normales), `prune: false`. La deriva
+deliberada en una app `automated` se marca en git con `argocd.argoproj.io/sync-options: Prune=false` y el ticket en un
+comentario al lado; sin esa marca no es deriva deliberada.
 
 Retirar un recurso en una app con `prune: false`: se quita de git por PR y se poda con una operación de sync acotada a ese recurso (`operation.sync.prune: true` + `resources`), nunca con `prune` global ni `kubectl delete`; precedente: `hermes-despliegue poda` (SC-1574). El Secret de un ExternalSecret `Owner` se borra con su ES, aunque sea `deletionPolicy: Retain`. Lo creado a mano fuera de ArgoCD no lo poda nadie: borrado nombrado y firmado por el CTO (precedente: `galan-chat-alibaba`, DGX-634). Detalle y pasos: `nota-architect-patron-retiro-sin-mano.md` en DGX-619.
 
