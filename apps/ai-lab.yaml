@@ -29,6 +29,9 @@
 #   Vuelta al build nativo: 4c9352e9f89be1e6503041dcfd9300997c09a530.
 # 06-12: 6e217ba7 (k8s-ai-pocharlies#346, DGX-2090) = + el fichero kv del lab elige --kv-dtype (int8 por defecto, nvfp4, k8v4).
 #   Vuelta: 1617ec51e5c599a2e1ca009b3ec4efe19bd43df2.
+# 06-12: d8ef96de (k8s-ai-pocharlies#347, DGX-2066) = Job qwen4-lab-convert-1 (CPU, sin GPU): borra la tanda 1, se para si no
+#   quedan 46 GiB libres y convierte el artefacto todo-NVFP4 de Infernix a /srv/ai-lab/models; el Deployment del lab a 0
+#   mientras tanto. Vuelta: 6e217ba70f0a72445fe43d54dbc4d36d63a9bfa4 (lo borrado no vuelve; el artefacto queda en el NVMe).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -62,7 +65,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 6e217ba70f0a72445fe43d54dbc4d36d63a9bfa4
+    targetRevision: d8ef96de531f3f8343510ad1db737d9f0ed560fc
     path: lab
   destination:
     server: https://kubernetes.default.svc
