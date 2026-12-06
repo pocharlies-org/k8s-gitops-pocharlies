@@ -1960,8 +1960,17 @@ spec:
     # Fuera esa copia (el sistema de ficheros del contenedor del Job es suyo y efimero: los anclajes van sobre su vLLM).
     # Y UMBRAL_L2 de 0,09 a 0,16: el 0,09 era una cifra adivinada ANTES de medir y habria hecho fallar el Job siempre;
     # medido con --muestra 60 sobre el radix, lo que da e2m1 con bloque de 16 es 0,1127 (lm_head) a 0,1293 (k_proj).
+    # 06-12-2026 ~04:15Z (k8s-ai#334 squash 7a145f2): el segundo intento ya aplicaba los anclajes (11 sitios) y dejaba el
+    # contrato del relleno en verde, y caia despues por la plataforma: sin GPU visible no entra `libcuda`, `import vllm._C`
+    # falla y ninguna plataforma de vLLM se activa -> `current_platform.device_type` queda "" y `create_engine_config()`
+    # muere con `RuntimeError: Device string must not be empty`. El Job pasa a `runtimeClassName: nvidia` con
+    # `NVIDIA_VISIBLE_DEVICES=all` y sigue SIN pedir `nvidia.com/gpu` (la tiene el servidor; pedirla dejaría el Job
+    # Pending). No asigna memoria de GPU: modelo en device meta. Descartado `VLLM_TARGET_DEVICE=cpu` porque cambia de
+    # plataforma y la identidad y la puerta dejarían de validar el camino CUDA. Ademas: memoria 12->16 GiB con requests ==
+    # limits (pico medido ~11-12 GiB: shard de 5 GiB en RAM + ventana fp32 del lm_head ~6 GiB + `nuevos` ~1,3 GiB) y la
+    # puerta imprime al final `torch.cuda.is_initialized()` y `nvidia-smi --query-compute-apps` en su propio proceso.
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: a4e636e6543bd057638ccb66eb7550eb6156eeb4
+    targetRevision: 7a145f2ba320be83f89e8e696d5522b9b0515b43
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
