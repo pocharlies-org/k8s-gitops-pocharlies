@@ -2029,8 +2029,12 @@ spec:
     # del servidor muere antes de cargar nada. El derivado NO es el problema: es el bundle de arranque. Se vuelve a la radix
     # mientras se arregla el bundle en k8s-ai (y la puerta pasa a comprobar que cada fichero que pide install.py está en el
     # bundle que monta el Deployment).
-    # RESTABLECER cuando el bundle esté arreglado: targetRevision 140cffda2e1fc37166ff0ffe3b24548131a5816a con el mismo path.
-    targetRevision: 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f
+    # 06-12-2026 ~19:20Z (k8s-ai#340 squash 75d2092 + #343 squash d249b71): el bundle arreglado. Los cuatro ficheros
+    # nvfp4 van en su ConfigMap `qwen4-mod-nvfp4` montado en /opt/qwen4-mod/nvfp4 (#340), y el Job PreSync monta los
+    # cuatro ConfigMaps del bundle en optional (#343): `qwen4-mod-nvfp4` nace con este sync y en PreSync aun no existe.
+    # Derivado sin reescribir (firma 3d305761e22b).
+    # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix) con el mismo path.
+    targetRevision: d249b711641147d5f9db8124d395c8971b315cb8
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
