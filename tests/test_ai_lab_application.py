@@ -35,14 +35,14 @@ class AiLabApplicationTest(unittest.TestCase):
         # Un SHA, no una rama: cambiar el laboratorio tiene que ser un PR aqui.
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
-    def test_lab_runs_the_qwen4_sweep_with_documented_rollback(self) -> None:
-        """DGX-2066: el lab de Qwen4 ya hizo su barrido y esta apagado (`replicas: 0`, k8s-ai-pocharlies#314)."""
-        # Con el servidor `llm/qwen4-35b-a3b` en dgx3 no puede estar encendido: un solo GPU.
-        self.assertEqual(self.spec["source"]["targetRevision"], "5203665d3f1ba67c1b0dd4123872d53d7d35fa1f")
+    def test_lab_runs_the_infernix_phase_with_documented_rollback(self) -> None:
+        """DGX-2090: el lab baja los artefactos de Infernix y monta el cliente del bench, sin GPU (k8s-ai-pocharlies#342)."""
+        # Sin GPU: convive con el servidor `llm/qwen4-35b-a3b` de dgx3.
+        self.assertEqual(self.spec["source"]["targetRevision"], "2fdd5d490647d8f0f0729ff53687cfe0daa45ed2")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
-        self.assertIn("DGX-2066", comments)
-        # Apagar / vuelta atras: el lab de qwen38 con `replicas: 0`, citado entero en un comentario.
-        self.assertIn("19a0591fb48ded74d2f116ee2b93439140247404", comments)
+        self.assertIn("DGX-2090", comments)
+        # Apagar / vuelta atras: el lab de vLLM con `replicas: 0` (DGX-2066), citado entero en un comentario.
+        self.assertIn("5203665d3f1ba67c1b0dd4123872d53d7d35fa1f", comments)
 
     def test_source_is_only_repo_revision_and_path(self) -> None:
         self.assertEqual(source_violations(self.spec), [])
