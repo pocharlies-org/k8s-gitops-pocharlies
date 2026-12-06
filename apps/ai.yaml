@@ -1950,12 +1950,18 @@ spec:
     # Son las matrices de texto que quedaban en BF16 (GDN, atencion con su indexador, experto compartido, hyper-connections
     # completas, router, mixers, lm_head y la parte densa del MTP): 622 pesos, 4,40 GiB en BF16 -> ~1,10 GiB en NVFP4.
     # No es un salto a ciegas: el overlay trae un Job PreSync de SOLO CPU (misma imagen y digest que el servidor, sin GPU)
-    # que antes de aplicar el Deployment ejecuta los anclajes sobre una copia del site, el contrato de identidad contra el
-    # radix, el cuantizador y la puerta de carga sobre el derivado (device meta, sin GPU). Si algo falla, el hook falla, el
-    # sync para y el servidor sigue en el radix. Los scripts van en un ConfigMap CON HASH como hook en wave -3 y el Job en
-    # wave -2, para que el PreSync no ejecute el script viejo (el fallo de la tanda 1, DGX-2072).
+    # que antes de aplicar el Deployment ejecuta los anclajes sobre el vLLM del propio contenedor del Job, el contrato de
+    # identidad contra el radix, el cuantizador y la puerta de carga sobre el derivado (device meta, sin GPU). Si algo
+    # falla, el hook falla, el sync para y el servidor sigue en el radix. Los scripts van en un ConfigMap CON HASH como
+    # hook en wave -3 y el Job en wave -2, para que el PreSync no ejecute el script viejo (el fallo de la tanda 1, DGX-2072).
+    # 06-12-2026 ~03:35Z (k8s-ai#333 squash a4e636e): el PRIMER sync real del Job fallo en 3 s y lo hizo bien — el hook
+    # paró el sync, el Deployment no se aplico y dgx3 siguio sirviendo el radix (1/1 Ready). Era un bug del script del Job:
+    # `mkdir -p "$(dirname "$SITE")"` creaba /tmp, no el directorio del site, y el `cp -a` del site no tenia destino.
+    # Fuera esa copia (el sistema de ficheros del contenedor del Job es suyo y efimero: los anclajes van sobre su vLLM).
+    # Y UMBRAL_L2 de 0,09 a 0,16: el 0,09 era una cifra adivinada ANTES de medir y habria hecho fallar el Job siempre;
+    # medido con --muestra 60 sobre el radix, lo que da e2m1 con bloque de 16 es 0,1127 (lm_head) a 0,1293 (k_proj).
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: 4c78aa343da21b1ad579ebb565b247c0c17c91fc
+    targetRevision: a4e636e6543bd057638ccb66eb7550eb6156eeb4
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
