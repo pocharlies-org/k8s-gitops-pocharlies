@@ -36,11 +36,13 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_runs_the_infernix_phase_with_documented_rollback(self) -> None:
-        """DGX-2090: el lab compila y sirve Infernix con una GPU de dgx3 (k8s-ai-pocharlies#344)."""
+        """DGX-2090: el lab sirve Infernix con su imagen de CI y una GPU de dgx3 (k8s-ai-pocharlies#345)."""
         # Pide 74 Gi: no se programa mientras el vLLM de `llm/qwen4-35b-a3b` (92 Gi) siga arriba.
-        self.assertEqual(self.spec["source"]["targetRevision"], "4c9352e9f89be1e6503041dcfd9300997c09a530")
+        self.assertEqual(self.spec["source"]["targetRevision"], "1617ec51e5c599a2e1ca009b3ec4efe19bd43df2")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2090", comments)
+        # Vuelta al build nativo (k8s-ai-pocharlies#344), citado entero.
+        self.assertIn("4c9352e9f89be1e6503041dcfd9300997c09a530", comments)
         # Apagar / vuelta atras: el lab de vLLM con `replicas: 0` (DGX-2066), citado entero en un comentario.
         self.assertIn("5203665d3f1ba67c1b0dd4123872d53d7d35fa1f", comments)
 
