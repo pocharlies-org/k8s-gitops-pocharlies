@@ -24,6 +24,9 @@
 # 06-12: 4c9352e9 (k8s-ai-pocharlies#344, DGX-2090) = + el motor: initContainer infernix-build compila infernix-serve en dgx3 (-j16,
 #   /srv/ai-lab/build/<commit>) y el contenedor infernix lo sirve con una GPU (FastQ-RHT16 + MTP o DFlash2). Pide 74 Gi: solo se
 #   programa con el vLLM de dgx3 a 0 (dgx-infra#2613 + k8s-gitops#873). Vuelta a la fase sin GPU: 2fdd5d490647d8f0f0729ff53687cfe0daa45ed2.
+# 06-12: 1617ec51 (k8s-ai-pocharlies#345, DGX-2090) = el motor es la imagen de CI homelab/infernix por digest (C1), sin build nativo;
+#   imagePullSecrets harbor-pull, que ESO crea en ai-lab desde k8s-infra#677 (sin el Secret el pod queda en ImagePullBackOff).
+#   Vuelta al build nativo: 4c9352e9f89be1e6503041dcfd9300997c09a530.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -57,7 +60,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 4c9352e9f89be1e6503041dcfd9300997c09a530
+    targetRevision: 1617ec51e5c599a2e1ca009b3ec4efe19bd43df2
     path: lab
   destination:
     server: https://kubernetes.default.svc
