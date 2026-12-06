@@ -1974,8 +1974,20 @@ spec:
     # field not declared in schema`. Dentro de un mapa en flujo `{ }` la coma separa claves, asi que
     # `value: compute,utility` se leia `value: compute` + una clave suelta `utility`: kustomize lo renderiza y el patch
     # tipado de ArgoCD lo rechaza. Entrecomillado, y barrido de todos los env del render (0 defectos; con el bug, 1).
+    # 06-12-2026 ~08:35Z (k8s-ai#336 squash 79a0aa1): la corrida del Job de las 06:46Z ya cuantizo el derivado (config.json
+    # y `.tanda2-firma` a las 06:42, 11 shards, 41 GiB) y la puerta fallaba contra `modulos declarados que no se encuentran
+    # en el modelo: 310`. Era falso negativo de la puerta: `modelo_en_meta()` construia el modelo sin pasar antes a la
+    # quant_config el `hf_to_vllm_mapper` y el `packed_modules_mapping` de la clase — el paso que SI da el cargador
+    # (`get_model` -> `configure_quant_config`, model_loader/utils.py:103). Con `packed_modules_mapping == {}` el paso 2 de
+    # `_resolve_layer_field` (deshacer fusiones) no corre, y ahi caen las familias de la tanda 2 (in_proj_qkv+in_proj_z ->
+    # in_proj_qkvz, in_proj_b+in_proj_a -> in_proj_ba, input_mix_weight_down+block_inject_weight ->
+    # input_mix_weight_down_block_inject). Medido en el nodo con la imagen del servidor: con esa linea los tres resuelven a
+    # W4A16_NVFP4; sin ella, a None. En la misma PR: el contexto CUDA del proceso de la puerta (`is_initialized = True`,
+    # `250, python3, 275 MiB`) pasa de aviso a FALLO DURO y el log del Job se escribe tambien en el nodo
+    # (/host/models/logs/tanda2-<firma>.log), porque el reintento del sync recrea el hook y borra el pod que estaba corriendo
+    # — con el se perdio la corrida completa. `VERSION = "2"` en la firma para que la corrida vuelva a ocurrir sola.
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: 06062114ddaac1a1fc9d29aa2704b48aacded3db
+    targetRevision: 79a0aa1bc328588bee04c4cf89fb5a672ba483dd
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
