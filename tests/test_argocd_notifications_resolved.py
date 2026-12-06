@@ -122,9 +122,10 @@ class ArgocdNotificationsSyncPausedTest(unittest.TestCase):
         # root (app-of-apps, sync manual), shopify-back-in-stock (apps-disabled) y synapse
         # (cutover operator-gated) declaran sync manual: sin excluirlas abrirían un
         # incidente PAUSA permanente y falso en cada cutover (SC-5755).
-        self.assertIn("root", when)
-        self.assertIn("shopify-back-in-stock", when)
-        self.assertIn("synapse", when)
+        # Cada exclusion se comprueba como clausula completa: assertIn("synapse", when) pasaba
+        # por substring con synapse2 escrito y sin escribir (INFRA-1679).
+        for excluida in ("root", "shopify-back-in-stock", "synapse", "synapse2"):
+            self.assertIn("app.metadata.name != '%s'" % excluida, when)
 
     def test_paused_triggers_are_subscribed_to_keep(self) -> None:
         keep = [s for s in self.notifications["subscriptions"] if s["recipients"] == ["keep"]][0]
