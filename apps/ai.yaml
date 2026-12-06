@@ -1987,7 +1987,20 @@ spec:
     # (/host/models/logs/tanda2-<firma>.log), porque el reintento del sync recrea el hook y borra el pod que estaba corriendo
     # — con el se perdio la corrida completa. `VERSION = "2"` en la firma para que la corrida vuelva a ocurrir sola.
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
-    targetRevision: 79a0aa1bc328588bee04c4cf89fb5a672ba483dd
+    # 06-12-2026 ~11:36Z (k8s-ai#337 squash 9c2b0b0): los dos llamadores que abrían contexto CUDA en el Job, y los 28
+    # `…self_attn.indexer.index_qk_proj` que la puerta llamaba «no encontrados». La pila del nodo (`tanda2-e1ae5a5e19f9.log`)
+    # salia por `arg_utils.py:3001 get_batch_defaults` -> `platforms/cuda.py:877 get_device_total_memory` ->
+    # `platform_utils.py:34 torch.cuda.get_device_properties`, DENTRO del worker del `ProcessPoolExecutor` de vLLM
+    # (`platform_utils.py:38`, `get_context("fork")`), y por `qwen_gdn_linear_attn.py:796` /
+    # `kernels/linear/nvfp4/flashinfer.py:51` -> import de flashinfer -> `jit/env.py:452 CompilationContext` ->
+    # `torch.cuda.get_device_capability`. El parche se instala ahora desde `sitecustomize.py` (PYTHONPATH=/script) en TODO
+    # proceso del Job y contesta capacidad/nombre/`total_memory` desde NVML — lo que NVML no dar lo pregunta y lo dice, nada
+    # inventado —; el envoltorio de `_lazy_init` deja pid y pila en stdout y en un marcador, y la puerta falla si hay alguno.
+    # Los 28 eran un hueco de la puerta, no del derivado: `Qwen4ExpQSAAttention` (`qsa.py:944`) fusiona `index_qk_proj` en
+    # `qkv_proj` (4 franjas) y hace `del` del modulo, y `packed_modules_mapping` no lo lista a propósito (`model.py:817`).
+    # Cambia la firma del cuantizador (`e1ae5a5e19f9` -> otra): la corrida reescribe los 6 shards, ~90-106 s medidos.
+    # ROLLBACK de esto: targetRevision 79a0aa1bc328588bee04c4cf89fb5a672ba483dd con el mismo path.
+    targetRevision: 9c2b0b049582c7fc924bf3e94b66919e275ab52a
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
