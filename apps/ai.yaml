@@ -2032,6 +2032,14 @@ spec:
     # RESTABLECER cuando el bundle esté arreglado: targetRevision 140cffda2e1fc37166ff0ffe3b24548131a5816a con el mismo path.
     targetRevision: 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f
     path: overlays/qwen4-dgx3-20261204
+    # 06-12-2026 (DGX-2090, franja de 3 h del coordinador): el vLLM de dgx3 a 0 mientras el lab (ai-lab/qwen4-lab) sirve
+    # Infernix con la GPU entera. Solo cuenta porque qwen4-dgx3 salio de compute_mode (dgx-infra#2613) y su
+    # ignoreDifferences de replicas salio de kustomization.yaml: un solo dueno. RETORNO: quitar este bloque y devolver
+    # la entrada de kustomization.yaml (las replicas se quedan en 0 hasta que el revert de dgx-infra#2613 las suba).
+    kustomize:
+      replicas:
+        - name: qwen4-35b-a3b
+          count: 0
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
