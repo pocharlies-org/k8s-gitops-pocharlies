@@ -2022,7 +2022,15 @@ spec:
     # los args del servidor ni el borrador — y llamaba «no encontradas» a las mismas 18 claves mtp.* que la puerta ya
     # resuelve. Fuera el test duplicado: una sola resolución, la de la puerta (siguen los 5 casos CPU de sus reglas).
     # ROLLBACK de esto: targetRevision adfb7db629f81997995e25566fdbaa3c662ca672 con el mismo path.
-    targetRevision: 140cffda2e1fc37166ff0ffe3b24548131a5816a
+    # 06-12-2026 ~15:02Z REVERT A LA RADIX (producción caída). El Job de 140cffd dio Complete (la puerta, en verde: 0 de 663
+    # sin resolver) y ArgoCD aplicó el Deployment, pero el pod nuevo qwen4-35b-a3b-7f78966b5f-t7hhd entró en CrashLoopBackOff
+    # con 7 reinicios: `/usr/bin/python3: can't open file '/opt/qwen4-mod/nvfp4/patch_vllm_nvfp4.py': [Errno 2] No such file
+    # or directory` (install.py:61) — el bundle qwen4-mod que monta el Deployment no lleva ese fichero, así que el arranque
+    # del servidor muere antes de cargar nada. El derivado NO es el problema: es el bundle de arranque. Se vuelve a la radix
+    # mientras se arregla el bundle en k8s-ai (y la puerta pasa a comprobar que cada fichero que pide install.py está en el
+    # bundle que monta el Deployment).
+    # RESTABLECER cuando el bundle esté arreglado: targetRevision 140cffda2e1fc37166ff0ffe3b24548131a5816a con el mismo path.
+    targetRevision: 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f
     path: overlays/qwen4-dgx3-20261204
   destination:
     server: https://kubernetes.default.svc
