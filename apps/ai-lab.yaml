@@ -73,6 +73,12 @@
 #   sha256:694a95fade3520b83092117f9dbf73d58d41a4adef5fa77ea97dea1f7d84f7f9 ya fijada por digest dentro del commit en
 #   `lab/qwen4-lab.yaml`; la receta del Job `qwen4-lab-abdir` corregida (C1).
 #   Vuelta: b17968979d65b7dbfa84ea1a19f2bb11a5844282.
+# 07-12: 2dc555bc (k8s-ai-pocharlies#362, DGX-2101) = el lab vuelve a `replicas: 1` sirviendo la cabeza de
+#   propuesta en castellano (artefacto Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-es-dgx2101-es-1, Job qwen4-lab-convert-4
+#   ya corrido: 1170 objetos, nota 65785) y el Job retirado a tools/fixtures/lab/. Lleva dentro el pin de DGX-2100
+#   (4d90f30c), asi que la imagen servida es d3fe673e9f59-cu1331-121a-p299636d6d5ae: por eso DGX-2101 re-mide su
+#   linea base antes de comparar brazos.
+#   Vuelta: 4d90f30cbc43e29a241aede923a4a5e4be4c782f.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -106,7 +112,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 4d90f30cbc43e29a241aede923a4a5e4be4c782f
+    targetRevision: 2dc555bc0868a70201acaf7f36f8b393f3b255b7
     path: lab
   destination:
     server: https://kubernetes.default.svc
