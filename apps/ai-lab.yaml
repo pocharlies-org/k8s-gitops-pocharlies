@@ -41,6 +41,9 @@
 #   disk-pressure y system-node-critical) y Job qwen4-lab-convert-3 (receta allfp4 ampliada: cabeza rg16, HC, final mixer y densas
 #   de MTP en NVFP4), que se programa cuando kubelet quite el taint. Vuelta: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c (lo borrado
 #   no vuelve).
+# 07-12: a9005815 (k8s-ai-pocharlies#354, DGX-2095) = lab a 0; Job qwen4-lab-limpieza-2 repite la limpieza idempotente del NVMe de
+#   dgx3 (ya esta en DiskPressure; kubelet borro el log de la -1 a los 7 s), deja 10 min de sleep para poder leer el inventario con
+#   kubectl logs y mantiene qwen4-lab-convert-3. Vuelta: a88cb31caf42945fc6ec69168a576120b6dd925e (lo borrado no vuelve).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -74,7 +77,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: a88cb31caf42945fc6ec69168a576120b6dd925e
+    targetRevision: a90058158dc7a3421fcdcf84828695e175c47f2f
     path: lab
   destination:
     server: https://kubernetes.default.svc
