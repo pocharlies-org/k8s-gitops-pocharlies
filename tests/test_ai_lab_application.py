@@ -36,8 +36,8 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_runs_the_allfp4_conversion_with_documented_rollback(self) -> None:
-        """DGX-2066: el lab sirve el artefacto todo-NVFP4 que convirtieron los Jobs qwen4-lab-convert-* (k8s-ai-pocharlies#349)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c")
+        """DGX-2066/DGX-2095: el lab de los Jobs qwen4-lab-convert-* y qwen4-lab-limpieza-1 (k8s-ai-pocharlies#353)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "a88cb31caf42945fc6ec69168a576120b6dd925e")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         # Vuelta al Job -1 (k8s-ai-pocharlies#347) y al lab de Infernix con el motor encendido (#346), citados enteros.

@@ -69,7 +69,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c
+    targetRevision: a88cb31caf42945fc6ec69168a576120b6dd925e
     path: lab
   destination:
     server: https://kubernetes.default.svc
