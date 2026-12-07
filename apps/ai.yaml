@@ -2049,9 +2049,13 @@ spec:
     # el incidente monitoring-degraded).
     # 07-12-2026 (DGX-2104): el vLLM de dgx3 a 0 mientras el bundle nvfp4 este roto (CrashLoop
     # ModuleNotFoundError: comprueba_carga): el pod Scheduled retiene sus 92Gi y deja Pending el lab
-    # ai-lab/qwen4-lab. Vuelve a 1 en cuanto el gate nvfp4 este arreglado (worker aparte en k8s-ai).
-    # Las replicas las pone este bloque como unico dueno.
-    targetRevision: 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f
+    # ai-lab/qwen4-lab. Vuelve a 1 cuando se resuelva DGX-2108 (decision pm, 07-12; el pin de abajo
+    # ya trae el gate arreglado). Las replicas las pone este bloque como unico dueno.
+    # 07-12-2026 (DGX-2104, k8s-ai#382 squash 2f5c639): el gate NVFP4 del mod arranca sin comprueba_carga:
+    # install.py ya no importa el modulo fuera del bundle y el pod deja de hacer CrashLoopBackOff por
+    # ModuleNotFoundError.
+    # ROLLBACK de esto: targetRevision 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f con el mismo path.
+    targetRevision: 2f5c639ce131e0cbfd379da24487b2573483b0f5
     path: overlays/qwen4-dgx3-20261204
     kustomize:
       replicas:
