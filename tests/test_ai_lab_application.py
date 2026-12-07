@@ -35,11 +35,14 @@ class AiLabApplicationTest(unittest.TestCase):
         # Un SHA, no una rama: cambiar el laboratorio tiene que ser un PR aqui.
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
-    def test_lab_runs_the_allfp4_conversion_with_documented_rollback(self) -> None:
-        """DGX-2066: el lab sirve el artefacto todo-NVFP4 que convirtieron los Jobs qwen4-lab-convert-* (k8s-ai-pocharlies#349)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c")
+    def test_lab_runs_the_dgx2095_cleanup_and_conversion_with_documented_rollback(self) -> None:
+        """DGX-2095: lab a 0 con el Job de limpieza de dgx3 y qwen4-lab-convert-3 (k8s-ai-pocharlies#351 + #353); vuelta al lab que
+        servia el todo-NVFP4 de DGX-2066 (#349)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "a88cb31caf42945fc6ec69168a576120b6dd925e")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
+        self.assertIn("DGX-2095", comments)
+        self.assertIn("ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c", comments)
         # Vuelta al Job -1 (k8s-ai-pocharlies#347) y al lab de Infernix con el motor encendido (#346), citados enteros.
         self.assertIn("d8ef96de531f3f8343510ad1db737d9f0ed560fc", comments)
         self.assertIn("3884d79bdf265bd78d3f52293a149215e25aa424", comments)
