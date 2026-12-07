@@ -2034,7 +2034,13 @@ spec:
     # cuatro ConfigMaps del bundle en optional (#343): `qwen4-mod-nvfp4` nace con este sync y en PreSync aun no existe.
     # Derivado sin reescribir (firma 3d305761e22b).
     # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix) con el mismo path.
-    targetRevision: d249b711641147d5f9db8124d395c8971b315cb8
+    # 07-12-2026 (DGX-2095, k8s-ai#352 squash b283571): fuera el Job PreSync qwen4-tanda2-nvfp4, su ConfigMap de hook y la
+    # puerta de carga. La vía vLLM de Qwen4 en dgx3 la sustituye Infernix y dgx3 está en DiskPressure: sin el PreSync ningún
+    # sync reconstruye /srv/qwen4/models/Qwen4-35B-A3B-NVFP4-nvfp4-tanda2, que borra el Job de limpieza del lab (k8s-ai#353).
+    # qwen4-35b-a3b sigue a 0 (bloque kustomize de abajo) y el par TP=2 no cambia.
+    # ROLLBACK de esto: targetRevision d249b711641147d5f9db8124d395c8971b315cb8 con el mismo path (vuelve el PreSync, que
+    # reconstruiría la tanda 2: ~22 GiB en dgx3).
+    targetRevision: b2835714e3ddb20318073a36ac400de36d54ed37
     path: overlays/qwen4-dgx3-20261204
     # 06-12-2026 (DGX-2090, Dani): el vLLM de dgx3 a 0 hasta que Infernix lo sustituya; mientras, el lab (ai-lab/qwen4-lab)
     # sirve Infernix con la GPU entera. Solo cuenta porque qwen4-dgx3 salio de compute_mode (dgx-infra#2613) y su
