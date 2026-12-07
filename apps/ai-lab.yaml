@@ -129,6 +129,21 @@
 #   valen aqui. Los manifiestos no cambian: `replicas: 1`, `--ablate` si el sidecar esta, fuerza servida leida de
 #   `/lab/results/dgx2090-infernix-1/refusal_lambda`. ATENCION: aplicar este pin reinicia el pod del lab.
 #   Vuelta: 76297d52ba261a070e543a054ce3b85266442083.
+# 07-12: ed869232 (k8s-ai-pocharlies#379, DGX-2101 PR-B) = los cinco parches NVFP4 de los frentes paralelos integrados:
+#   0003 (embeddings), 0004 (control de GDN), 0006 (router y shared_score), 0007 (expertos del borrador MTP, rg16) y
+#   0008 (cabeza de propuesta NVFP4 con cribado q4), sobre los 0001+0002 que ya estaban. Imagen
+#   `d3fe673e9f59-cu1331-121a-p98e93e447631` (digest sha256:f08df7383d90277543caa565a8445c45dc9050106ce152f5676c8b219fa6e28c),
+#   fijada en `lab/qwen4-lab.yaml` y en `INFERNIX_IMAGE` del contrato; `-p98e93e447631` es el sha256 de la concatenacion
+#   de los siete `images/infernix/patches/*.patch` (282.048 B) y build 47896698620 en verde. Entra el Job
+#   `qwen4-lab-convert-6` (CPU, `backoffLimit: 0`, `activeDeadlineSeconds: 21600`) con el brazo completo
+#   (`PROPOSAL_VOCAB=es MTP_EXPERTS=nvfp4 EMBED=nvfp4 GDN_AB=nvfp4 ROUTER=nvfp4 PROPOSAL_HEAD=nvfp4 SCREEN=q4`), que se
+#   prepara solo la radix b5e5f10 en el NVMe: 28 enlaces a lo que ya hay en dgx3 + 2 shards de `huggingface.co` (~6,4 GiB)
+#   verificados con `sha256sum --check --strict` contra el oid, con PARADA si no cuadra y sin credenciales. Con el Job
+#   vivo en `lab/`, el Deployment va a `replicas: 0` (la conversion necesita el sitio y `strategy: Recreate` baja el pod)
+#   y su bucle gana el brazo `todonv`, el artefacto que escribe convert-6. El ConfigMap `qwen4-lab-convert` sube a
+#   0,339 MiB de `data` por el blob de parches: pasa los 262144 B de `last-applied-configuration` porque esta app
+#   sincroniza con `ServerSideApply=true`. ATENCION: aplicar este pin deja el lab caido mientras dura la conversion.
+#   Vuelta: 81bc433db85166403fca5ce20dd9f789883bb737.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -162,7 +177,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 81bc433db85166403fca5ce20dd9f789883bb737
+    targetRevision: ed8692326bffc8534b151cdacc5caab349cc40ad
     path: lab
   destination:
     server: https://kubernetes.default.svc
