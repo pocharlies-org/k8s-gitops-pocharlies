@@ -93,6 +93,15 @@
 #   `allfp4es` (cabeza de propuesta ids-es-K131072) y `mtpq2es` (expertos del borrador en q2_g64_fp16), y
 #   #366 retira el Job `qwen4-lab-convert-5` ya corrido a `tools/fixtures/lab/`.
 #   Vuelta: 7ba48be548efcdab85e8cb170b53c0dc01a70162.
+# 07-12: 5e9f7da3 (k8s-ai-pocharlies#370, DGX-2101) = el envoltorio del contenedor `infernix` pasa a BUCLE: mantiene el
+#   PID 1 vivo y relanza el motor como hijo, con `trap` sobre USR1/HUP. Cambiar de brazo deja de ser `kill 1` — se
+#   escriben `{artifact,spec,kv}` y se manda `kill -USR1 1` dentro del contenedor. Motivo medido: cada `kill 1` contaba
+#   como terminacion 143 y subia restartCount, y sobre ~9 el kubelet entraba en `back-off 5m0s`, cinco minutos sin
+#   servir por brazo (la C2 de DGX-2101 acumulo 14 reinicios y cada cambio costaba ~11 min: 5 de backoff + carga).
+#   Un selector desconocido o un artefacto sin `MANIFEST.sha256` ya no hace `exit 1`: loguea y reintenta con backoff
+#   (5 s doblando hasta 300 s), el pod queda not-ready por `/health` y se recupera solo al arreglarlo. Misma imagen
+#   `d3fe673e9f59-cu1331-121a-p6cabe91977de`, mismo `replicas: 1`. ATENCION: aplicar este pin reinicia el pod del lab.
+#   Vuelta: bb59e77c0146d83a926aab106993b6d1cd3aee3b.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -126,7 +135,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: bb59e77c0146d83a926aab106993b6d1cd3aee3b
+    targetRevision: 5e9f7da3eac24950be26335551596d90628615a7
     path: lab
   destination:
     server: https://kubernetes.default.svc
