@@ -69,8 +69,10 @@ inputs:
     default: ''
   strict:
     description: >
-      true = si Telegram rechaza el mensaje el paso falla. Para que un aviso
-      perdido no redondee un job en verde. Cuando el aviso no deba tumbar el
+      true = si faltan token/chat_id o Telegram rechaza el mensaje el paso
+      falla; con false esos casos quedan en ::warning:: y el paso sale 0
+      (INFRA-1669: en repos sin los secretos de la org el par falta siempre).
+      Cuando el aviso no deba tumbar el
       job, dejalo en true y pon `continue-on-error: true` en el paso - asi se
       ve el fallo sin inventar un exito.
     required: false
