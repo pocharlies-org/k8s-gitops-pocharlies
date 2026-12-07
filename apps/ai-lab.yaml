@@ -64,6 +64,9 @@
 #   ids-es-K131072.b64 y la rama `es` de convert.sh (PROPOSAL_VOCAB=es monta el ranking castellano en la cabeza de
 #   propuesta sin parche del motor), y prompts-es.jsonl en qwen4-lab-recipe (los 24 temas del bench en castellano).
 #   No cambia lo que sirve el lab: sigue a 1 con el todo-NVFP4. Vuelta: 2d7591cf637431ccb3096a1d45111e03d771afb2.
+# 07-12: b1796897 (k8s-ai-pocharlies#361, DGX-2101) = Job qwen4-lab-convert-4 (convierte la cabeza de propuesta al
+#   castellano) y el lab a `replicas: 0` mientras el Job exista; al terminar, el lab puede volver a 1 y servirla.
+#   Vuelta: eecfb35cbc456e6572c077c45a635c317fc89045.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -97,7 +100,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: eecfb35cbc456e6572c077c45a635c317fc89045
+    targetRevision: b17968979d65b7dbfa84ea1a19f2bb11a5844282
     path: lab
   destination:
     server: https://kubernetes.default.svc
