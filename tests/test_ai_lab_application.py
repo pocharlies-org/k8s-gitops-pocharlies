@@ -40,7 +40,7 @@ class AiLabApplicationTest(unittest.TestCase):
         del motor) y el brazo `mtpq2es`; el Deployment va a `replicas: 0` mientras el Job exista, que ademas para el
         crash-loop de la imagen `p299636d6d5ae` de DGX-2100 (no arranca el servidor, nota 65817); vuelta al pin
         anterior, 2dc555bc (#362)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "7ba48be548efcdab85e8cb170b53c0dc01a70162")
+        self.assertEqual(self.spec["source"]["targetRevision"], "bb59e77c0146d83a926aab106993b6d1cd3aee3b")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)

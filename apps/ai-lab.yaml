@@ -85,6 +85,14 @@
 #   mientras el Job exista (contrato de aislamiento), lo que para ademas el crash-loop de la imagen
 #   d3fe673e9f59-cu1331-121a-p299636d6d5ae, que no levanta el servidor (nota 65817 de DGX-2100).
 #   Vuelta: 2dc555bc0868a70201acaf7f36f8b393f3b255b7.
+# 07-12: bb59e77c (k8s-ai-pocharlies#369 + #366, DGX-2100 y DGX-2101) = el lab vuelve a `replicas: 1` con la imagen
+#   `d3fe673e9f59-cu1331-121a-p6cabe91977de@sha256:009cd6c740047ca1bd3648e10151f5b062dee3725cde16f8c53c47fce2b1b545`,
+#   la del arreglo de DGX-2100 al plan de dispositivo (#369: la lambda pasa a `DeviceLayout::lambda_columns` y sus
+#   bytes entran en `bytes.io`, que es lo que hacía abortar la carga con «the Program's device allocations differ from
+#   its device plan»). Con ella el lab sirve los tres brazos de la C2 de DGX-2101: `allfp4` (la base de DGX-2095),
+#   `allfp4es` (cabeza de propuesta ids-es-K131072) y `mtpq2es` (expertos del borrador en q2_g64_fp16), y
+#   #366 retira el Job `qwen4-lab-convert-5` ya corrido a `tools/fixtures/lab/`.
+#   Vuelta: 7ba48be548efcdab85e8cb170b53c0dc01a70162.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -118,7 +126,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 7ba48be548efcdab85e8cb170b53c0dc01a70162
+    targetRevision: bb59e77c0146d83a926aab106993b6d1cd3aee3b
     path: lab
   destination:
     server: https://kubernetes.default.svc
