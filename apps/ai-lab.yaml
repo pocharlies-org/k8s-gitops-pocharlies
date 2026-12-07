@@ -119,6 +119,16 @@
 #   es bit a bit la de antes y los brazos NVFP4 de DGX-2101 no lo notan. El dial por peticion (`cache_salt "refusal:<λ>"`)
 #   queda disponible. Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
 #   Vuelta: 1c9a3bc53710416075078ef7182ff152cc58625a.
+# 07-12: 81bc433 (k8s-ai-pocharlies#380, DGX-2100) = la imagen del dial: `d3fe673e9f59-cu1331-121a-p129452b70305`
+#   (digest sha256:83d61259993065727091e15f8f3674a3ea2e73777eac798f5126d3c11f4849f8), fijada en `lab/qwen4-lab.yaml` y en
+#   `tools/test_lab_isolation_contract.py`. Mismo `INFERNIX_COMMIT` (d3fe673e9f59) y mismos parches (0001+0002): lo unico
+#   que cambia dentro de la imagen es el binario del test de ops, porque 0002 regenerado barre alfas cocidos solo por
+#   (0, 4] y deja el sello negativo (-1) pinchado por buffer. Con `p6cabe91977de` ese caso daba, tal cual:
+#   `FAIL: direction_cut: alpha must be in (0, 4], or come from a per-token buffer`. El binario del MOTOR es identico al
+#   de la imagen pineada anterior, y las medidas ya sacadas con `p6cabe91977de` (C1, el dial por `cache_salt`, C3, C4)
+#   valen aqui. Los manifiestos no cambian: `replicas: 1`, `--ablate` si el sidecar esta, fuerza servida leida de
+#   `/lab/results/dgx2090-infernix-1/refusal_lambda`. ATENCION: aplicar este pin reinicia el pod del lab.
+#   Vuelta: 76297d52ba261a070e543a054ce3b85266442083.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -152,7 +162,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 76297d52ba261a070e543a054ce3b85266442083
+    targetRevision: 81bc433db85166403fca5ce20dd9f789883bb737
     path: lab
   destination:
     server: https://kubernetes.default.svc
