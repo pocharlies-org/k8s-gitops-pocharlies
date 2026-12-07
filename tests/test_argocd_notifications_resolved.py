@@ -153,5 +153,27 @@ class ArgocdNotificationsOnDeletedTest(unittest.TestCase):
         self.assertIn("on-deleted", keep["triggers"])
 
 
+class ArgocdNotificationsDeployedTest(unittest.TestCase):
+    """(INFRA-1701) `on-deployed` tiene que esperar al Synced real. Sin la clausula de estado, el aviso
+    OutOfSync (última op Succeeded + salud Healthy) consume la clave `oncePer=revision` y el sync manual
+    a esa misma revisión queda deduplicado: el item de Orca que espera el sync no se despierta (4e58097b)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.trigger = yaml.safe_load(_notifications()["triggers"]["trigger.on-deployed"])[0]
+
+    def test_deployed_when_requires_synced(self) -> None:
+        self.assertIn("app.status.sync.status == 'Synced'", self.trigger["when"],
+                      "sin exigir Synced el OutOfSync se come la clave oncePer y el sync manual no avisa (INFRA-1701)")
+
+    def test_deployed_keeps_revision_dedup(self) -> None:
+        # oncePer sigue siendo la revisión: una por revisión y estado, sin inundar (SC-2958·D7, SC-7476).
+        self.assertIn("app.status.sync.revision", self.trigger["oncePer"])
+
+    def test_deployed_is_subscribed_to_synapse(self) -> None:
+        syn = [s for s in _notifications()["subscriptions"] if s["recipients"] == ["synapse"]][0]
+        self.assertIn("on-deployed", syn["triggers"])
+
+
 if __name__ == "__main__":
     unittest.main()
