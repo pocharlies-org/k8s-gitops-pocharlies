@@ -8,7 +8,10 @@ usan los jobs de motor. Un `if:` que use algo mas hace fallar la prueba, no la s
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -387,6 +390,63 @@ class TestInvariantesINFRA298(unittest.TestCase):
         # TestJuezAislado y TestJuezV3; aquí solo el vínculo con el marcador.
         run = "\n".join(str(p.get("run", "")) for p in JOBS["revisar_pr_juez"]["steps"])
         self.assertIn("--juez", run)
+
+
+class TestPresupuestoDelMotor(unittest.TestCase):
+    """INFRA-1699: con el motor lento o caido el paso llega a su `exit 0` dentro del presupuesto del job.
+
+    El run 47862202222 (k8s-litellm-pocharlies) salio rojo con `exit code 124`: el `timeout 420` del
+    paso se disparaba con el job de 10 min ya a 600 s, y ademas el shell del runner (`-e`) abortaba el
+    paso en ese 124 antes de su `exit 0`.
+    """
+
+    # medido en ese run: job 600 s y motor a 433 s de reloj => 167 s de setup (pull, checkouts, contexto);
+    # distribucion + subida del artefacto + veredicto en el mismo job: 9 s, redondeados a 15.
+    SETUP_MEDIDO_S = 167
+    COLA_MEDIDA_S = 15
+
+    def interno(self) -> int:
+        run = paso("revisar_pr_agent", "Run PR-Agent")["run"]
+        return int(re.search(r"^\s*timeout (\d+) docker run", run, re.M).group(1))
+
+    def test_el_presupuesto_del_job_cubre_el_motor_su_setup_y_su_cola(self):
+        presupuesto = JOBS["revisar_pr_agent"]["timeout-minutes"] * 60
+        interno = self.interno()
+        self.assertGreater(presupuesto, interno + self.SETUP_MEDIDO_S + self.COLA_MEDIDA_S,
+                           f"{presupuesto} s de job no dejan margen a {interno} s de motor "
+                           f"+ {self.SETUP_MEDIDO_S} s de setup + {self.COLA_MEDIDA_S} s de cola")
+
+    def correr(self, cuerpo: str) -> tuple[int, str]:
+        """Corre el cuerpo del paso con el shell y los flags del runner y un `timeout` que dispara (124)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            stubs = Path(tmp) / "bin"
+            stubs.mkdir()
+            for nombre, codigo in (("timeout", "exit 124"), ("docker", "exit 0"), ("python3", "exit 0")):
+                (stubs / nombre).write_text(f"#!/bin/sh\n{codigo}\n")
+                (stubs / nombre).chmod(0o755)
+            (Path(tmp) / "out").mkdir()
+            salida = Path(tmp) / "github_output"
+            salida.write_text("")
+            entorno = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(salida),
+                       "PR_AGENT_DIR": tmp, "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1",
+                       "PR_AGENT_IMAGE": "imagen", "GITHUB_TOKEN": "t", "OPENAI_KEY": "k",
+                       "OPENAI__API_BASE": "http://litellm", "JIRA__JIRA_API_EMAIL": "",
+                       "JIRA__JIRA_API_TOKEN": "", "GITHUB_EVENT_PATH": str(Path(tmp) / "event.json"),
+                       "GITHUB_WORKSPACE": tmp}
+            r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", cuerpo],
+                               env=entorno, capture_output=True, text=True)
+            return r.returncode, salida.read_text()
+
+    def test_con_el_motor_lento_el_paso_termina_en_verde(self):
+        cuerpo = paso("revisar_pr_agent", "Run PR-Agent")["run"]
+        codigo, salida = self.correr(cuerpo)
+        self.assertEqual(codigo, 0, salida)
+        self.assertIn("ran=true", salida)
+        self.assertIn("rc=124", salida)
+        # No-vacuidad: sin la guarda del pipe el mismo cuerpo sale 124, como el run medido.
+        sin_guarda = cuerpo.replace(" || rc=$?", "")
+        self.assertNotEqual(sin_guarda, cuerpo)
+        self.assertEqual(self.correr(sin_guarda)[0], 124)
 
 
 if __name__ == "__main__":

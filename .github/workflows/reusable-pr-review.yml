@@ -186,7 +186,10 @@ jobs:
     name: Review del PR (PR-Agent)
     if: ${{ github.event_name == 'pull_request' && inputs.engine == 'pr-agent' }}
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 10
+    # 15 min: el motor corta solo a 420 s y el setup medido son 167 s (run 47862202222: job de 600 s
+    # con el motor ya a 433 s de reloj) mas ~10 s de distribucion. Con 10 min son 600 s justos y no
+    # cabe el `exit 0` del paso (INFRA-1699); 15 deja ~300 s de margen.
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -470,6 +473,10 @@ jobs:
           # 0.46.0, declarado en .pr_agent.toml): la clave Jira del titulo se preserva.
           # WorkingDir /app y solo `.review/` montado: el codigo del PR (su
           # pyproject.toml incluido) no entra en el contenedor.
+          # `|| rc=$?` y no `${PIPESTATUS[0]}`: el shell del runner corre con `-e`, asi que un `timeout`
+          # que dispara abortaba el paso con 124 ANTES de su `exit 0` (INFRA-1699); en una lista `||`
+          # el fallo del pipe no tiene errexit y el codigo se decide abajo.
+          rc=0
           timeout 420 docker run --rm --name "pr-agent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -v "$PR_AGENT_DIR/host.toml:/app/pr_agent/settings_prod/.secrets.toml:ro" \
             -v "$GITHUB_EVENT_PATH:/github/event.json:ro" \
@@ -493,12 +500,11 @@ jobs:
             -e 'PUSH_OUTPUTS__CHANNELS=["file"]' \
             -e PUSH_OUTPUTS__FILE_PATH=/github/out/pr-agent-outputs.jsonl \
             -e GITHUB_ACTION_CONFIG__ENABLE_OUTPUT=true \
-            "$PR_AGENT_IMAGE" 2>&1 | tee "$PR_AGENT_DIR/pr-agent.log"
-          rc=${PIPESTATUS[0]}
+            "$PR_AGENT_IMAGE" 2>&1 | tee "$PR_AGENT_DIR/pr-agent.log" || rc=$?
           echo "ran=true" >> "$GITHUB_OUTPUT"
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           echo "seconds=$(( $(date +%s) - inicio ))" >> "$GITHUB_OUTPUT"
-          [ "$rc" = 124 ] && docker rm -f "pr-agent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > /dev/null 2>&1
+          [ "$rc" = 124 ] && docker rm -f "pr-agent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > /dev/null 2>&1 || true
           # 401/403 = credencial rota (key de LiteLLM, token de GitHub): rojo (D3).
           # Timeout, cola, 429, 5xx o conexion rechazada = modelo no disponible: verde.
           # Decide el script de abajo (INFRA-620): solo lineas ERROR/WARNING/CRITICAL
