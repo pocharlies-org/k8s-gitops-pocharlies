@@ -36,14 +36,17 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101: Job qwen4-lab-convert-4 (cabeza de propuesta al castellano) y lab a `replicas: 0`
-        mientras el Job existe (#361); vuelta al pin anterior, eecfb35c (#360)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "b17968979d65b7dbfa84ea1a19f2bb11a5844282")
+        """DGX-2100 C2: el parche de Infernix aplica el corte rank-1 de rechazo con la lambda de cada peticion
+        (`cache_salt: "refusal:<lambda>"`, imagen fijada por digest) y la receta `qwen4-lab-abdir` corregida (#363);
+        vuelta al pin anterior, b1796897 (#361)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "4d90f30cbc43e29a241aede923a4a5e4be4c782f")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
         self.assertIn("DGX-2100", comments)
         self.assertIn("DGX-2101", comments)
+        # Vuelta al pin anterior (Job qwen4-lab-convert-4 + lab a 0 mientras el Job, k8s-ai-pocharlies#361), citado entero.
+        self.assertIn("b17968979d65b7dbfa84ea1a19f2bb11a5844282", comments)
         # Vuelta al pin anterior (convert rama es + prompts-es, k8s-ai-pocharlies#360), citado entero.
         self.assertIn("eecfb35cbc456e6572c077c45a635c317fc89045", comments)
         # Vuelta al pin anterior (abdir, k8s-ai-pocharlies#359), citado entero.
