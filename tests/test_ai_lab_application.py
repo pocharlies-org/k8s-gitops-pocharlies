@@ -36,10 +36,9 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101: lab a 1 sirviendo el todo-NVFP4; entran la rama `es` del ConfigMap qwen4-lab-convert
-        (proposal_ranking.py, ids-es-K131072.b64) y prompts-es.jsonl en qwen4-lab-recipe (#360);
-        vuelta al pin anterior, 2d7591cf (#359)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "eecfb35cbc456e6572c077c45a635c317fc89045")
+        """DGX-2101: lab a 0 con el Job qwen4-lab-convert-4 (la cabeza de propuesta en castellano,
+        PROPOSAL_VOCAB=es) y la rama `allfp4es` del lanzador (#361); vuelta al pin anterior, eecfb35c (#360)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "b17968979d65b7dbfa84ea1a19f2bb11a5844282")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
@@ -47,6 +46,8 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertIn("DGX-2101", comments)
         # Vuelta al pin anterior (abdir, k8s-ai-pocharlies#359), citado entero.
         self.assertIn("2d7591cf637431ccb3096a1d45111e03d771afb2", comments)
+        # Vuelta al pin anterior (lab a 1 con el todo-NVFP4 y la rama `es` del convert, #360), citado entero.
+        self.assertIn("eecfb35cbc456e6572c077c45a635c317fc89045", comments)
         # Vuelta al pin anterior (lab a 1 con el todo-NVFP4, k8s-ai-pocharlies#350 + #358), citado entero.
         self.assertIn("e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5", comments)
         # Vuelta documentada al pin anterior (Job qwen4-lab-limpieza-3, k8s-ai-pocharlies#355 + #356), citado entero.
