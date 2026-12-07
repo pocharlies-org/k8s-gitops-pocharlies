@@ -35,13 +35,16 @@ class AiLabApplicationTest(unittest.TestCase):
         # Un SHA, no una rama: cambiar el laboratorio tiene que ser un PR aqui.
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
-    def test_lab_runs_the_dgx2095_cleanup_and_conversion_with_documented_rollback(self) -> None:
-        """DGX-2095: lab a 0; los Jobs `fetch-*` y `bench` del lab corren en python:3.12-slim por digest
-        (k8s-ai-pocharlies#357) y qwen4-lab-convert-3 sigue; vuelta al pin anterior, limpieza-3 busybox (284f1152, #355 + #356)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5")
+    def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
+        """DGX-2100: lab a 1 sirviendo el todo-NVFP4 de qwen4-lab-convert-3 y solo entra el ConfigMap
+        qwen4-lab-abdir (#359); vuelta al pin anterior, e07462ea (#350 + #358)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "2d7591cf637431ccb3096a1d45111e03d771afb2")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
+        self.assertIn("DGX-2100", comments)
+        # Vuelta al pin anterior (lab a 1 con el todo-NVFP4, k8s-ai-pocharlies#350 + #358), citado entero.
+        self.assertIn("e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5", comments)
         # Vuelta documentada al pin anterior (Job qwen4-lab-limpieza-3, k8s-ai-pocharlies#355 + #356), citado entero.
         self.assertIn("284f1152ca2a29640763891507e1f24417892c4a", comments)
         # Vuelta al Job qwen4-lab-limpieza-2 (k8s-ai-pocharlies#354), citado entero.

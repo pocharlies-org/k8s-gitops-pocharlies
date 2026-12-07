@@ -56,6 +56,10 @@
 #   (Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-dgx2095-allfp4-1: cabeza rg16, HC, final mixer y densas de MTP en NVFP4) con la imagen
 #   parcheada infernix:d3fe673e9f59-cu1331-121a-p562f5b055512@sha256:c492ca86... (run 47733490669); fuera de lab/ los Jobs
 #   qwen4-lab-convert-3 y qwen4-lab-limpieza-3 ya corridos (el prune los retira). Vuelta: a4b5e02f29083af85713618a4aa7d7be172e01af.
+# 07-12: 2d7591cf (k8s-ai-pocharlies#359, DGX-2100) = + ConfigMap qwen4-lab-abdir (receta de la direccion de rechazo
+#   rank-1 de Qwen4, por HTTP range del par BF16). El Job NO entra en lab/ (solo el fixture
+#   tools/fixtures/lab/qwen4-lab-abdir-job.yaml): corre cuando DGX-2095 libere el lab, bajando qwen4-lab a 0. lab sigue
+#   a 1 sirviendo el todo-NVFP4. Vuelta: e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -89,7 +93,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5
+    targetRevision: 2d7591cf637431ccb3096a1d45111e03d771afb2
     path: lab
   destination:
     server: https://kubernetes.default.svc
