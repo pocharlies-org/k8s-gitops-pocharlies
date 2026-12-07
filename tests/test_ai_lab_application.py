@@ -36,20 +36,25 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2100 (k8s-ai-pocharlies#378): C1 cerrada y el lab vuelve a 1. El Job `qwen4-lab-abdir-1` corrio 5m41s y
-        dejo la direccion de rechazo rank-1 en /srv/ai-lab/refusal/qwen4 (L19.self_attn.o_proj, sha256
-        5f699a29e4d5d8b5e566c50a2287d1048954055f6897016b74ad003bb70c92dc), sale de `lab/` a `tools/fixtures/lab/` y
-        `qwen4-lab` recupera `replicas: 1`: con el Job fuera, la regla de una sola carga en dgx3 ya no muerde. El motor
-        arranca con `--ablate` porque el sidecar esta en el NVMe, con la fuerza servida leida de
+        """DGX-2100 (k8s-ai-pocharlies#380): la imagen del dial. `d3fe673e9f59-cu1331-121a-p129452b70305` con su digest,
+        mismo `INFERNIX_COMMIT` (d3fe673e9f59) y mismos parches (0001+0002): lo unico que cambia dentro de la imagen es el
+        binario del test de ops, porque 0002 regenerado barre alfas cocidos solo por (0, 4] y deja el sello negativo (-1)
+        pinchado por buffer — con `p6cabe91977de` ese caso fallaba: `FAIL: direction_cut: alpha must be in (0, 4], or come
+        from a per-token buffer`. El binario del MOTOR es identico, asi que las medidas sacadas con la imagen anterior
+        valen. Los manifiestos no cambian respecto a 76297d52 (#378): C1 cerrada, `qwen4-lab` a `replicas: 1`, el motor con
+        `--ablate` porque el sidecar esta en el NVMe y la fuerza servida leida de
         `/lab/results/dgx2090-infernix-1/refusal_lambda` (ausente o vacio = 0 = corte no activo, salida identica bit a bit
-        a la de antes). Misma imagen p6cabe91977de. Los pines anteriores, citados enteros como vuelta: 1c9a3bc5 (#371, el
-        Job vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "76297d52ba261a070e543a054ce3b85266442083")
+        a la de antes). Los pines anteriores, citados enteros como vuelta: 76297d52 (#378, el lab vuelve a 1 con --ablate),
+        1c9a3bc5 (#371, el Job vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con
+        `kill -USR1 1`)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "81bc433db85166403fca5ce20dd9f789883bb737")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
         self.assertIn("DGX-2100", comments)
         self.assertIn("DGX-2101", comments)
+        # Vuelta al pin anterior (el lab vuelve a 1 con --ablate, Job a tools/fixtures/lab, k8s-ai-pocharlies#378), citado entero.
+        self.assertIn("76297d52ba261a070e543a054ce3b85266442083", comments)
         # Vuelta al pin anterior (Job qwen4-lab-abdir-1 vivo en lab/ + lab a 0, k8s-ai-pocharlies#371), citado entero.
         self.assertIn("1c9a3bc53710416075078ef7182ff152cc58625a", comments)
         # Vuelta al pin anterior (el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`, k8s-ai-pocharlies#370), citado entero.
