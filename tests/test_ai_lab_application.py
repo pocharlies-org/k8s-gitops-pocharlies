@@ -36,20 +36,20 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 PR-B (k8s-ai-pocharlies#379): los cinco parches NVFP4 de los frentes paralelos integrados sobre
-        0001+0002 — 0003 (embeddings), 0004 (control de GDN), 0006 (router y shared_score), 0007 (expertos del borrador
-        MTP) y 0008 (cabeza de propuesta NVFP4 con cribado q4). Imagen `d3fe673e9f59-cu1331-121a-p98e93e447631` con su
-        digest, fijada tambien en `INFERNIX_IMAGE` del contrato: `-p98e93e447631` es el sha256 de la concatenacion de los
-        siete parches (282.048 B) y el build 47896698620 esta en verde. Entra el Job `qwen4-lab-convert-6` con el brazo
-        completo (vocabulario es, radix b5e5f10 que el Job se prepara solo: 28 enlaces + 2 shards de huggingface.co
-        verificados por oid con PARADA) y, con el Job vivo en `lab/`, `qwen4-lab` pasa a `replicas: 0` — la conversion
-        necesita el sitio y `strategy: Recreate` baja el pod — mas el brazo `todonv` en su bucle. El ConfigMap de
-        convert sube a 0,339 MiB por el blob de parches: pasa los 262144 B de `last-applied-configuration` porque esta app
-        sincroniza con `ServerSideApply=true`. Los pines anteriores, citados enteros como vuelta: 81bc433d (#380, la
-        imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job vivo y el lab a 0) y
-        5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "ed8692326bffc8534b151cdacc5caab349cc40ad")
+        """DGX-2101 PR-C (k8s-ai-pocharlies#384, convert-7): el mismo artefacto de convert-6 — imagen
+        `d3fe673e9f59-cu1331-121a-p98e93e447631` y los siete parches NVFP4 (0001+0002 mas 0003 embeddings, 0004 control
+        de GDN, 0006 router y shared_score, 0007 expertos del borrador MTP, 0008 cabeza de propuesta NVFP4 con cribado
+        q4) — pero el Job de conversion aplica ahora los parches con `apply_patch.py` en vez de `git apply`, porque la
+        imagen del conversor no trae git: convert-6 salio PARADA a los 53 s. Sin imagen nueva, el cambio viaja en el
+        ConfigMap del Job. Entra `qwen4-lab-convert-7` en dgx3 y, con el Job vivo en `lab/`, `qwen4-lab` pasa a
+        `replicas: 0` (`strategy: Recreate` baja el pod) — una sola carga en el nodo, es lo esperado. Los pines
+        anteriores, citados enteros como vuelta: ed869232 (#379, convert-6), 81bc433d (#380, la imagen del dial),
+        76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job vivo y el lab a 0) y 5e9f7da3 (#370, el
+        envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "eae38a02d5e56b11e5d7601555001cb677a7f797")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (convert-6, imagen p98e93e447631, k8s-ai-pocharlies#379), citado entero.
+        self.assertIn("ed8692326bffc8534b151cdacc5caab349cc40ad", comments)
         # Vuelta al pin anterior (la imagen del dial, manifiestos sin cambio, k8s-ai-pocharlies#380), citado entero.
         self.assertIn("81bc433db85166403fca5ce20dd9f789883bb737", comments)
         self.assertIn("DGX-2066", comments)
