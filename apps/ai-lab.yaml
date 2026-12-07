@@ -44,6 +44,10 @@
 # 07-12: a9005815 (k8s-ai-pocharlies#354, DGX-2095) = lab a 0; Job qwen4-lab-limpieza-2 repite la limpieza idempotente del NVMe de
 #   dgx3 (ya esta en DiskPressure; kubelet borro el log de la -1 a los 7 s), deja 10 min de sleep para poder leer el inventario con
 #   kubectl logs y mantiene qwen4-lab-convert-3. Vuelta: a88cb31caf42945fc6ec69168a576120b6dd925e (lo borrado no vuelve).
+# 07-12: 284f1152 (k8s-ai-pocharlies#355 + #356, DGX-2095) = Job qwen4-lab-limpieza-3: busybox 1.36.1 (2 MB) en vez de la imagen
+#   de vLLM de la -2 (~27 GiB en disco que el GC de kubelet recoge en DiskPressure: bajarla se comia lo que se liberaba); vacia
+#   /srv/ai-lab/build y /srv/ursu-cache de dgx3 y fuera el Job -2. lab a 0 y qwen4-lab-convert-3 siguen. Vuelta:
+#   a90058158dc7a3421fcdcf84828695e175c47f2f (lo borrado no vuelve).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -77,7 +81,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: a90058158dc7a3421fcdcf84828695e175c47f2f
+    targetRevision: 284f1152ca2a29640763891507e1f24417892c4a
     path: lab
   destination:
     server: https://kubernetes.default.svc
