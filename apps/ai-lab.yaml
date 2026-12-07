@@ -69,7 +69,10 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c
+    # 07-12-2026 (DGX-2095, k8s-ai#351 + #353, main a88cb31): lab a 0; Job qwen4-lab-limpieza-1 (dgx3 en DiskPressure: inventario del
+    # NVMe y borra el .infernix allfp4 de DGX-2066 y la tanda 2) y Job qwen4-lab-convert-3 (receta allfp4 ampliada), que no se
+    # programa hasta que kubelet quite el taint. ROLLBACK: targetRevision ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c.
+    targetRevision: a88cb31caf42945fc6ec69168a576120b6dd925e
     path: lab
   destination:
     server: https://kubernetes.default.svc
