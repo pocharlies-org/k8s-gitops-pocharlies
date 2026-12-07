@@ -60,6 +60,10 @@
 #   rank-1 de Qwen4, por HTTP range del par BF16). El Job NO entra en lab/ (solo el fixture
 #   tools/fixtures/lab/qwen4-lab-abdir-job.yaml): corre cuando DGX-2095 libere el lab, bajando qwen4-lab a 0. lab sigue
 #   a 1 sirviendo el todo-NVFP4. Vuelta: e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5.
+# 07-12: eecfb35c (k8s-ai-pocharlies#360, DGX-2101) = ConfigMap qwen4-lab-convert + proposal_ranking.py,
+#   ids-es-K131072.b64 y la rama `es` de convert.sh (PROPOSAL_VOCAB=es monta el ranking castellano en la cabeza de
+#   propuesta sin parche del motor), y prompts-es.jsonl en qwen4-lab-recipe (los 24 temas del bench en castellano).
+#   No cambia lo que sirve el lab: sigue a 1 con el todo-NVFP4. Vuelta: 2d7591cf637431ccb3096a1d45111e03d771afb2.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
