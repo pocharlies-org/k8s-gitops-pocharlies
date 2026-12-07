@@ -2040,7 +2040,12 @@ spec:
     # qwen4-35b-a3b sigue a 0 (bloque kustomize de abajo) y el par TP=2 no cambia.
     # ROLLBACK de esto: targetRevision d249b711641147d5f9db8124d395c8971b315cb8 con el mismo path (vuelve el PreSync, que
     # reconstruiría la tanda 2: ~22 GiB en dgx3).
-    targetRevision: b2835714e3ddb20318073a36ac400de36d54ed37
+    # 07-12-2026 (SC-7361, k8s-ai#367 squash 68ec7b6b): fuera stt-parakeet del scrape llm-apps (VMServiceScrape). Su
+    # selector vacío reclama todo Service de llm y scrapea /metrics, que el envoltorio FastAPI de parakeet no sirve (404):
+    # TargetDown, TooManyScrapeErrors y TooManyLogs alimentaban Keep monitoring-degraded (MON-21848). El STT está sano; es un
+    # falso positivo de monitorización. Sin imagen nueva.
+    # ROLLBACK de esto: targetRevision b2835714e3ddb20318073a36ac400de36d54ed37 con el mismo path.
+    targetRevision: 68ec7b6b12c5d2a31c28d2f67b0f6089ee992367
     path: overlays/qwen4-dgx3-20261204
     # 06-12-2026 (DGX-2090, Dani): el vLLM de dgx3 a 0 hasta que Infernix lo sustituya; mientras, el lab (ai-lab/qwen4-lab)
     # sirve Infernix con la GPU entera. Solo cuenta porque qwen4-dgx3 salio de compute_mode (dgx-infra#2613) y su
