@@ -36,11 +36,12 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101: el Job `qwen4-lab-convert-5` (expertos del borrador MTP a q2_g64_fp16, 427,8 -> 214,0 MB, sin parche
-        del motor) y el brazo `mtpq2es`; el Deployment va a `replicas: 0` mientras el Job exista, que ademas para el
-        crash-loop de la imagen `p299636d6d5ae` de DGX-2100 (no arranca el servidor, nota 65817); vuelta al pin
-        anterior, 2dc555bc (#362)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "bb59e77c0146d83a926aab106993b6d1cd3aee3b")
+        """DGX-2101 (k8s-ai-pocharlies#370): el envoltorio de `lab/qwen4-lab.yaml` relanza infernix dentro del
+        contenedor (bucle con trap sobre USR1/HUP) en vez de morir con `kill 1`, para que cambiar de brazo no sume
+        terminaciones 143 ni dispare el `back-off 5m0s` del kubelet; misma imagen p6cabe91977de y mismo `replicas: 1`.
+        El pin anterior, bb59e77c (#369 + #366: el lab vuelve a 1 con la imagen que arranca y el brazo mtpq2es), queda
+        citado abajo como vuelta; antes de ese, 2dc555bc (#362)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "5e9f7da3eac24950be26335551596d90628615a7")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
