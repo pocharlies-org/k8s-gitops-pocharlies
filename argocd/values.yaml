@@ -365,8 +365,20 @@ notifications:
         when: app.status.sync.status == 'Synced' or app.spec.syncPolicy.automated != nil
         oncePer: app.status.sync.revision ?? ""
         send: [keep-sync-paused-resolved]
+    trigger.on-deleted: |
+      # (SC-7124) Al borrar una app no hay quien emita el resolved: los otros dos triggers piden
+      # app Synced, automated restaurado o un Succeeded, y una app borrada no cumple ninguno. La
+      # alerta queda firing en Keep para siempre (medido con sc7120-rid-test, Request SC-7124).
+      # Un resolved sobre una fingerprint que nunca disparó es un no-op en Keep, así que se envían
+      # los tres sin mirar qué llegó a arder.
+      # LIMITACION: solo dispara si la app lleva resources-finalizer.argocd.argoproj.io; sin él
+      # desaparece del informer antes de que el controller la vea (notifications-engine controller.go:298).
+      - description: "App borrada del cluster: resuelve en Keep sus alertas de ArgoCD"
+        when: app.metadata.deletionTimestamp != nil
+        oncePer: app.metadata.name
+        send: [keep-sync-failed-resolved, keep-health-degraded-resolved, keep-sync-paused-resolved]
   subscriptions:
     - recipients: [keep]
-      triggers: [on-sync-failed, on-health-degraded, on-sync-resolved, on-sync-paused, on-sync-paused-resolved]
+      triggers: [on-sync-failed, on-health-degraded, on-sync-resolved, on-sync-paused, on-sync-paused-resolved, on-deleted]
     - recipients: [synapse]
       triggers: [on-deployed]

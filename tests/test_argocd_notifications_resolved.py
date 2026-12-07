@@ -133,5 +133,25 @@ class ArgocdNotificationsSyncPausedTest(unittest.TestCase):
         self.assertIn("on-sync-paused-resolved", keep["triggers"])
 
 
+class ArgocdNotificationsOnDeletedTest(unittest.TestCase):
+    """(SC-7124) Borrar una app debe resolver en Keep sus alertas: sin este trigger nadie emite el
+    resolved (sc7120-rid-test dejó un PAUSA colgado desde el 03-12)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.trigger = yaml.safe_load(_notifications()["triggers"]["trigger.on-deleted"])[0]
+
+    def test_on_deleted_fires_on_deletion_timestamp(self) -> None:
+        self.assertEqual(self.trigger["when"], "app.metadata.deletionTimestamp != nil")
+
+    def test_on_deleted_sends_every_resolved(self) -> None:
+        self.assertEqual(set(self.trigger["send"]), {
+            "keep-sync-failed-resolved", "keep-health-degraded-resolved", "keep-sync-paused-resolved"})
+
+    def test_on_deleted_is_subscribed_to_keep(self) -> None:
+        keep = [s for s in _notifications()["subscriptions"] if s["recipients"] == ["keep"]][0]
+        self.assertIn("on-deleted", keep["triggers"])
+
+
 if __name__ == "__main__":
     unittest.main()
