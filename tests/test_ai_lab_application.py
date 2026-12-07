@@ -39,7 +39,7 @@ class AiLabApplicationTest(unittest.TestCase):
         """DGX-2100 C2: el parche de Infernix aplica el corte rank-1 de rechazo con la lambda de cada peticion
         (`cache_salt: "refusal:<lambda>"`, imagen fijada por digest) y la receta `qwen4-lab-abdir` corregida (#363);
         vuelta al pin anterior, b1796897 (#361)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "4d90f30cbc43e29a241aede923a4a5e4be4c782f")
+        self.assertEqual(self.spec["source"]["targetRevision"], "2dc555bc0868a70201acaf7f36f8b393f3b255b7")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
