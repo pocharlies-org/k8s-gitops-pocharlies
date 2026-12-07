@@ -85,6 +85,11 @@
 #   mientras el Job exista (contrato de aislamiento), lo que para ademas el crash-loop de la imagen
 #   d3fe673e9f59-cu1331-121a-p299636d6d5ae, que no levanta el servidor (nota 65817 de DGX-2100).
 #   Vuelta: 2dc555bc0868a70201acaf7f36f8b393f3b255b7.
+# 07-12: 657ebe8f (k8s-ai-pocharlies#369, DGX-2100) = el plan de dispositivo cuenta los bytes de la lambda y se va el
+#   crash-loop del lab: la imagen p299636d6d5ae abortaba al arrancar ("the Program's device allocations differ from its
+#   device plan", program_impl.h:1451); el tamaño vive en DeviceLayout::lambda_columns y 4·lambda_columns entra en io. La
+#   imagen pasa a d3fe673e9f59-cu1331-121a-p6cabe91977de, por digest sha256:009cd6c740047ca1bd3648e10151f5b062dee3725cde16f8c53c47fce2b1b545,
+#   fijada en lab/qwen4-lab.yaml del commit pineado. Lab sigue a 0 (convert-5). Vuelta: 7ba48be548efcdab85e8cb170b53c0dc01a70162.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -118,7 +123,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 7ba48be548efcdab85e8cb170b53c0dc01a70162
+    targetRevision: 657ebe8fb62274c66b538362629dfe907e19d372
     path: lab
   destination:
     server: https://kubernetes.default.svc

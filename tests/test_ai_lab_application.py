@@ -36,16 +36,17 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101: el Job `qwen4-lab-convert-5` (expertos del borrador MTP a q2_g64_fp16, 427,8 -> 214,0 MB, sin parche
-        del motor) y el brazo `mtpq2es`; el Deployment va a `replicas: 0` mientras el Job exista, que ademas para el
-        crash-loop de la imagen `p299636d6d5ae` de DGX-2100 (no arranca el servidor, nota 65817); vuelta al pin
-        anterior, 2dc555bc (#362)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "7ba48be548efcdab85e8cb170b53c0dc01a70162")
+        """DGX-2100 (k8s-ai#369): el plan de dispositivo cuenta los bytes de la lambda y se va el crash-loop de la
+        imagen `p299636d6d5ae`; el lab queda con la imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de` por digest en
+        `lab/qwen4-lab.yaml` y sigue a `replicas: 0` (convert-5); vuelta al pin anterior, 7ba48be5 (#364)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "657ebe8fb62274c66b538362629dfe907e19d372")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
         self.assertIn("DGX-2100", comments)
         self.assertIn("DGX-2101", comments)
+        # Vuelta al pin anterior (Job qwen4-lab-convert-5 y brazo mtpq2es, k8s-ai-pocharlies#364), citado entero.
+        self.assertIn("7ba48be548efcdab85e8cb170b53c0dc01a70162", comments)
         # Vuelta al pin anterior (Job qwen4-lab-convert-4 + lab a 0 mientras el Job, k8s-ai-pocharlies#361), citado entero.
         self.assertIn("b17968979d65b7dbfa84ea1a19f2bb11a5844282", comments)
         # Vuelta al pin anterior (convert rama es + prompts-es, k8s-ai-pocharlies#360), citado entero.
