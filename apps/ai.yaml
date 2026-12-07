@@ -2047,16 +2047,16 @@ spec:
     # dio una serie de aplicación (scrape_samples_scraped=0). Mismo patrón que video-lipsync (SC-6640/SC-6648).
     # ROLLBACK de esto: targetRevision b2835714e3ddb20318073a36ac400de36d54ed37 con el mismo path (vuelve el 404 y con él
     # el incidente monitoring-degraded).
-    targetRevision: 68ec7b6b12c5d2a31c28d2f67b0f6089ee992367
+    # 07-12-2026 (DGX-2104): el vLLM de dgx3 vuelve a 1 replica y sirve con el radix (k8s-ai#381: el derivado
+    # tanda2 se habia borrado del NVMe con DGX-2095). Las replicas las pone este bloque como unico dueno.
+    # OJO memoria: el pod pide 92Gi y con el lab ai-lab/qwen4-lab arriba (74Gi de requests) no cabe en el nodo,
+    # asi que quedaria Pending. Mergear solo cuando la GPU/memoria este libre (lab a 0 o con margen).
+    targetRevision: 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f
     path: overlays/qwen4-dgx3-20261204
-    # 06-12-2026 (DGX-2090, Dani): el vLLM de dgx3 a 0 hasta que Infernix lo sustituya; mientras, el lab (ai-lab/qwen4-lab)
-    # sirve Infernix con la GPU entera. Solo cuenta porque qwen4-dgx3 salio de compute_mode (dgx-infra#2613) y su
-    # ignoreDifferences de replicas salio de kustomization.yaml: un solo dueno. VOLVER AL vLLM: quitar este bloque y devolver
-    # la entrada de kustomization.yaml (las replicas se quedan en 0 hasta que el revert de dgx-infra#2613 las suba).
     kustomize:
       replicas:
         - name: qwen4-35b-a3b
-          count: 0
+          count: 1
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
