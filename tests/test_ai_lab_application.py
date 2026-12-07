@@ -36,19 +36,22 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2100 (k8s-ai-pocharlies#371): turno de lab. Entra vivo el Job `qwen4-lab-abdir-1` (la direccion de
-        rechazo rank-1, sin GPU, a /srv/ai-lab/refusal/qwen4) y, porque el contrato no admite dos cargas en dgx3,
-        `qwen4-lab` pasa a `replicas: 0` mientras el Job exista: aplicar este pin apaga el lab. El mismo commit monta el
-        subPath `refusal` en solo lectura en `infernix` y le pasa `--ablate`/`--refusal-lambda` solo si el sidecar esta
-        en el NVMe, con la fuerza servida leida de `$out/refusal_lambda`. Misma imagen p6cabe91977de. El pin anterior,
-        5e9f7da3 (#370: el envoltorio en bucle, cambiar de brazo con `kill -USR1 1` sin back-off), queda citado como
-        vuelta; antes de ese, bb59e77c (#369 + #366: el lab vuelve a 1 con la imagen que arranca y el brazo mtpq2es)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "1c9a3bc53710416075078ef7182ff152cc58625a")
+        """DGX-2100 (k8s-ai-pocharlies#378): C1 cerrada y el lab vuelve a 1. El Job `qwen4-lab-abdir-1` corrio 5m41s y
+        dejo la direccion de rechazo rank-1 en /srv/ai-lab/refusal/qwen4 (L19.self_attn.o_proj, sha256
+        5f699a29e4d5d8b5e566c50a2287d1048954055f6897016b74ad003bb70c92dc), sale de `lab/` a `tools/fixtures/lab/` y
+        `qwen4-lab` recupera `replicas: 1`: con el Job fuera, la regla de una sola carga en dgx3 ya no muerde. El motor
+        arranca con `--ablate` porque el sidecar esta en el NVMe, con la fuerza servida leida de
+        `/lab/results/dgx2090-infernix-1/refusal_lambda` (ausente o vacio = 0 = corte no activo, salida identica bit a bit
+        a la de antes). Misma imagen p6cabe91977de. Los pines anteriores, citados enteros como vuelta: 1c9a3bc5 (#371, el
+        Job vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "76297d52ba261a070e543a054ce3b85266442083")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
         self.assertIn("DGX-2100", comments)
         self.assertIn("DGX-2101", comments)
+        # Vuelta al pin anterior (Job qwen4-lab-abdir-1 vivo en lab/ + lab a 0, k8s-ai-pocharlies#371), citado entero.
+        self.assertIn("1c9a3bc53710416075078ef7182ff152cc58625a", comments)
         # Vuelta al pin anterior (el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`, k8s-ai-pocharlies#370), citado entero.
         self.assertIn("5e9f7da3eac24950be26335551596d90628615a7", comments)
         # Vuelta al pin anterior (Job qwen4-lab-convert-4 + lab a 0 mientras el Job, k8s-ai-pocharlies#361), citado entero.

@@ -110,6 +110,15 @@
 #   `--ablate`/`--refusal-lambda` SOLO si el sidecar esta en el NVMe, con la fuerza servida en `$out/refusal_lambda`
 #   (cambiarla es `kill -USR1 1`, sin rollout). Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
 #   Vuelta: 5e9f7da3eac24950be26335551596d90628615a7.
+# 07-12: 76297d52 (k8s-ai-pocharlies#378, DGX-2100) = C1 cerrada y el lab vuelve: el Job `qwen4-lab-abdir-1` corrio 5m41s
+#   (Complete, exit 0) y dejo la direccion en /srv/ai-lab/refusal/qwen4 (L19.self_attn.o_proj, R^2048, norma 1,0, sha256
+#   5f699a29e4d5d8b5e566c50a2287d1048954055f6897016b74ad003bb70c92dc, el mismo del pre-run en x86), sale de `lab/` a
+#   `tools/fixtures/lab/` y `qwen4-lab` vuelve a `replicas: 1` (una sola carga en dgx3: ya no hay Job). El motor arranca con
+#   `--ablate /lab/refusal/qwen4/sidecar.json` porque el sidecar esta, y la fuerza servida leida de
+#   `/lab/results/dgx2090-infernix-1/refusal_lambda` (ausente o vacio = 0): con 0 el corte NO esta activo, asi que la salida
+#   es bit a bit la de antes y los brazos NVFP4 de DGX-2101 no lo notan. El dial por peticion (`cache_salt "refusal:<λ>"`)
+#   queda disponible. Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
+#   Vuelta: 1c9a3bc53710416075078ef7182ff152cc58625a.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -143,7 +152,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 1c9a3bc53710416075078ef7182ff152cc58625a
+    targetRevision: 76297d52ba261a070e543a054ce3b85266442083
     path: lab
   destination:
     server: https://kubernetes.default.svc
