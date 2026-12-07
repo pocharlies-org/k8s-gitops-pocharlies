@@ -177,7 +177,12 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: ed8692326bffc8534b151cdacc5caab349cc40ad
+# DGX-2101 PR-C (k8s-ai-pocharlies#384, convert-7): el Job de conversion aplica los parches del motor con
+#   apply_patch.py en vez de git apply, porque la imagen del conversor no trae git (convert-6 salio PARADA a los 53 s).
+#   Misma imagen, sin build nuevo: el cambio viaja en el ConfigMap del Job. Aplicar este pin deja `qwen4-lab` a
+#   `replicas: 0` (strategy Recreate) mientras corre `qwen4-lab-convert-7` en dgx3: una sola carga en el nodo, esperado.
+# VUELTA: un PR que devuelva targetRevision a ed8692326bffc8534b151cdacc5caab349cc40ad (k8s-ai#379, convert-6).
+    targetRevision: eae38a02d5e56b11e5d7601555001cb677a7f797
     path: lab
   destination:
     server: https://kubernetes.default.svc
