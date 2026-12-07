@@ -105,7 +105,7 @@
 # 07-12: 1c9a3bc5 (k8s-ai-pocharlies#371, DGX-2100) = turno de DGX-2100: el Job `qwen4-lab-abdir-1` entra vivo en `lab/` y
 #   saca la direccion de rechazo rank-1 de Qwen4 del par BF16 (por HTTP range de Hugging Face, sin GPU) a
 #   /srv/ai-lab/refusal/qwen4, con su sha256 y su log (prueba de C1). El contrato no admite dos cargas en dgx3, asi que
-#   `qwen4-lab` va a `replicas: 0` mientras el Job exista: **aplicar este pin apaga el lab** (aviso en DGX-2101, nota
+#   el Deployment `qwen4-lab` queda a `replicas: 0` mientras el Job corre: **aplicar este pin apaga el lab** (aviso en DGX-2101, nota
 #   66049; ETA 1,5-3 h). El mismo commit monta el subPath `refusal` en solo lectura en el contenedor `infernix` y le pasa
 #   `--ablate`/`--refusal-lambda` SOLO si el sidecar esta en el NVMe, con la fuerza servida en `$out/refusal_lambda`
 #   (cambiarla es `kill -USR1 1`, sin rollout). Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
