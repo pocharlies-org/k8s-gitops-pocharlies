@@ -48,6 +48,10 @@
 #   de vLLM de la -2 (~27 GiB en disco que el GC de kubelet recoge en DiskPressure: bajarla se comia lo que se liberaba); vacia
 #   /srv/ai-lab/build y /srv/ursu-cache de dgx3 y fuera el Job -2. lab a 0 y qwen4-lab-convert-3 siguen. Vuelta:
 #   a90058158dc7a3421fcdcf84828695e175c47f2f (lo borrado no vuelve).
+# 07-12: a4b5e02f (k8s-ai-pocharlies#357, DGX-2095) = los Jobs `fetch-*` y `bench` del lab corren en
+#   docker.io/library/python:3.12-slim por digest en vez de la imagen de vLLM; el `fetch_checkpoint.py` del ConfigMap
+#   `qwen4-lab-recipe` pasa a stdlib por HTTP. La conversion sigue en la imagen de vLLM. Vuelta:
+#   284f1152ca2a29640763891507e1f24417892c4a.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -81,7 +85,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 284f1152ca2a29640763891507e1f24417892c4a
+    targetRevision: a4b5e02f29083af85713618a4aa7d7be172e01af
     path: lab
   destination:
     server: https://kubernetes.default.svc
