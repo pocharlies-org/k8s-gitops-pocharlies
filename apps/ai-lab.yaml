@@ -36,6 +36,11 @@
 #   solo la comprobacion offline, que mide la diferencia CPU frente a CUDA; lab a 0. Vuelta: d8ef96de531f3f8343510ad1db737d9f0ed560fc.
 # 06-12: ae4a9f6a (k8s-ai-pocharlies#349, DGX-2066) = el lab vuelve a 1 y sirve el artefacto todo-NVFP4 (fichero artifact: allfp4
 #   por defecto, fastq el publicado); el Job ya corrido sale de lab/. Vuelta: 3884d79bdf265bd78d3f52293a149215e25aa424.
+# 07-12: a88cb31c (k8s-ai-pocharlies#351 + #353, DGX-2095) = lab a 0; Job qwen4-lab-limpieza-1 (dgx3 en DiskPressure: inventario
+#   del NVMe y de los PVs de local-path, borra el .infernix allfp4 de DGX-2066 y la tanda 2; unico pod con la toleration de
+#   disk-pressure y system-node-critical) y Job qwen4-lab-convert-3 (receta allfp4 ampliada: cabeza rg16, HC, final mixer y densas
+#   de MTP en NVFP4), que se programa cuando kubelet quite el taint. Vuelta: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c (lo borrado
+#   no vuelve).
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -69,7 +74,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c
+    targetRevision: a88cb31caf42945fc6ec69168a576120b6dd925e
     path: lab
   destination:
     server: https://kubernetes.default.svc
