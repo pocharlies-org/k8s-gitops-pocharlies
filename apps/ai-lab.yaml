@@ -67,6 +67,12 @@
 # 07-12: b1796897 (k8s-ai-pocharlies#361, DGX-2101) = Job qwen4-lab-convert-4 (convierte la cabeza de propuesta al
 #   castellano) y el lab a `replicas: 0` mientras el Job exista; al terminar, el lab puede volver a 1 y servirla.
 #   Vuelta: eecfb35cbc456e6572c077c45a635c317fc89045.
+# 07-12: 4d90f30c (k8s-ai-pocharlies#363, DGX-2100 C2) = el parche de Infernix que aplica el corte rank-1 de rechazo con
+#   la lambda de cada peticion (`cache_salt: "refusal:<lambda>"`, mismo campo y default que qwen38); la imagen
+#   `d3fe673e9f59-cu1331-121a-p299636d6d5ae` digest
+#   sha256:694a95fade3520b83092117f9dbf73d58d41a4adef5fa77ea97dea1f7d84f7f9 ya fijada por digest dentro del commit en
+#   `lab/qwen4-lab.yaml`; la receta del Job `qwen4-lab-abdir` corregida (C1).
+#   Vuelta: b17968979d65b7dbfa84ea1a19f2bb11a5844282.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -100,7 +106,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: b17968979d65b7dbfa84ea1a19f2bb11a5844282
+    targetRevision: 4d90f30cbc43e29a241aede923a4a5e4be4c782f
     path: lab
   destination:
     server: https://kubernetes.default.svc
