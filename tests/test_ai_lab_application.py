@@ -36,10 +36,11 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2100 C2: el parche de Infernix aplica el corte rank-1 de rechazo con la lambda de cada peticion
-        (`cache_salt: "refusal:<lambda>"`, imagen fijada por digest) y la receta `qwen4-lab-abdir` corregida (#363);
-        vuelta al pin anterior, b1796897 (#361)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "2dc555bc0868a70201acaf7f36f8b393f3b255b7")
+        """DGX-2101: el Job `qwen4-lab-convert-5` (expertos del borrador MTP a q2_g64_fp16, 427,8 -> 214,0 MB, sin parche
+        del motor) y el brazo `mtpq2es`; el Deployment va a `replicas: 0` mientras el Job exista, que ademas para el
+        crash-loop de la imagen `p299636d6d5ae` de DGX-2100 (no arranca el servidor, nota 65817); vuelta al pin
+        anterior, 2dc555bc (#362)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "7ba48be548efcdab85e8cb170b53c0dc01a70162")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
