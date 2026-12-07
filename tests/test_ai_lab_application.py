@@ -36,13 +36,15 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_runs_the_dgx2095_cleanup_and_conversion_with_documented_rollback(self) -> None:
-        """DGX-2095: lab a 0 con el Job qwen4-lab-limpieza-3 (busybox, vacía build y ursu-cache, k8s-ai-pocharlies#355 + #356) y
-        qwen4-lab-convert-3; vuelta al pin anterior, el Job qwen4-lab-limpieza-2 (a9005815, #354)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "284f1152ca2a29640763891507e1f24417892c4a")
+        """DGX-2095: lab a 0; los Jobs `fetch-*` y `bench` del lab corren en python:3.12-slim por digest
+        (k8s-ai-pocharlies#357) y qwen4-lab-convert-3 sigue; vuelta al pin anterior, limpieza-3 busybox (284f1152, #355 + #356)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "a4b5e02f29083af85713618a4aa7d7be172e01af")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
-        # Vuelta documentada al pin anterior (Job qwen4-lab-limpieza-2, k8s-ai-pocharlies#354), citado entero.
+        # Vuelta documentada al pin anterior (Job qwen4-lab-limpieza-3, k8s-ai-pocharlies#355 + #356), citado entero.
+        self.assertIn("284f1152ca2a29640763891507e1f24417892c4a", comments)
+        # Vuelta al Job qwen4-lab-limpieza-2 (k8s-ai-pocharlies#354), citado entero.
         self.assertIn("a90058158dc7a3421fcdcf84828695e175c47f2f", comments)
         # Vuelta al Job qwen4-lab-limpieza-1 (k8s-ai-pocharlies#351 + #353), citado entero.
         self.assertIn("a88cb31caf42945fc6ec69168a576120b6dd925e", comments)
