@@ -49,6 +49,8 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertIn("DGX-2095", comments)
         self.assertIn("DGX-2100", comments)
         self.assertIn("DGX-2101", comments)
+        # Vuelta al pin anterior (el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`, k8s-ai-pocharlies#370), citado entero.
+        self.assertIn("5e9f7da3eac24950be26335551596d90628615a7", comments)
         # Vuelta al pin anterior (Job qwen4-lab-convert-4 + lab a 0 mientras el Job, k8s-ai-pocharlies#361), citado entero.
         self.assertIn("b17968979d65b7dbfa84ea1a19f2bb11a5844282", comments)
         # Vuelta al pin anterior (convert rama es + prompts-es, k8s-ai-pocharlies#360), citado entero.
