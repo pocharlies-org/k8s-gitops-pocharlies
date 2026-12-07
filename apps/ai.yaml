@@ -2047,16 +2047,16 @@ spec:
     # dio una serie de aplicación (scrape_samples_scraped=0). Mismo patrón que video-lipsync (SC-6640/SC-6648).
     # ROLLBACK de esto: targetRevision b2835714e3ddb20318073a36ac400de36d54ed37 con el mismo path (vuelve el 404 y con él
     # el incidente monitoring-degraded).
-    # 07-12-2026 (DGX-2104): el vLLM de dgx3 vuelve a 1 replica y sirve con el radix (k8s-ai#381: el derivado
-    # tanda2 se habia borrado del NVMe con DGX-2095). Las replicas las pone este bloque como unico dueno.
-    # OJO memoria: el pod pide 92Gi y con el lab ai-lab/qwen4-lab arriba (74Gi de requests) no cabe en el nodo,
-    # asi que quedaria Pending. Mergear solo cuando la GPU/memoria este libre (lab a 0 o con margen).
+    # 07-12-2026 (DGX-2104): el vLLM de dgx3 a 0 mientras el bundle nvfp4 este roto (CrashLoop
+    # ModuleNotFoundError: comprueba_carga): el pod Scheduled retiene sus 92Gi y deja Pending el lab
+    # ai-lab/qwen4-lab. Vuelve a 1 en cuanto el gate nvfp4 este arreglado (worker aparte en k8s-ai).
+    # Las replicas las pone este bloque como unico dueno.
     targetRevision: 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f
     path: overlays/qwen4-dgx3-20261204
     kustomize:
       replicas:
         - name: qwen4-35b-a3b
-          count: 1
+          count: 0
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
