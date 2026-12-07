@@ -38,7 +38,7 @@ class AiLabApplicationTest(unittest.TestCase):
     def test_lab_runs_the_dgx2095_cleanup_and_conversion_with_documented_rollback(self) -> None:
         """DGX-2095: lab a 0; los Jobs `fetch-*` y `bench` del lab corren en python:3.12-slim por digest
         (k8s-ai-pocharlies#357) y qwen4-lab-convert-3 sigue; vuelta al pin anterior, limpieza-3 busybox (284f1152, #355 + #356)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "a4b5e02f29083af85713618a4aa7d7be172e01af")
+        self.assertEqual(self.spec["source"]["targetRevision"], "e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)

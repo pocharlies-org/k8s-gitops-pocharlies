@@ -52,6 +52,10 @@
 #   docker.io/library/python:3.12-slim por digest en vez de la imagen de vLLM; el `fetch_checkpoint.py` del ConfigMap
 #   `qwen4-lab-recipe` pasa a stdlib por HTTP. La conversion sigue en la imagen de vLLM. Vuelta:
 #   284f1152ca2a29640763891507e1f24417892c4a.
+# 07-12: e07462ea (k8s-ai-pocharlies#350 + #358, DGX-2095) = lab a 1 sirviendo el todo-NVFP4 de qwen4-lab-convert-3
+#   (Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-dgx2095-allfp4-1: cabeza rg16, HC, final mixer y densas de MTP en NVFP4) con la imagen
+#   parcheada infernix:d3fe673e9f59-cu1331-121a-p562f5b055512@sha256:c492ca86... (run 47733490669); fuera de lab/ los Jobs
+#   qwen4-lab-convert-3 y qwen4-lab-limpieza-3 ya corridos (el prune los retira). Vuelta: a4b5e02f29083af85713618a4aa7d7be172e01af.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -85,7 +89,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: a4b5e02f29083af85713618a4aa7d7be172e01af
+    targetRevision: e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5
     path: lab
   destination:
     server: https://kubernetes.default.svc
