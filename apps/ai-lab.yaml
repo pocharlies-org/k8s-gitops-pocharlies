@@ -102,6 +102,14 @@
 #   (5 s doblando hasta 300 s), el pod queda not-ready por `/health` y se recupera solo al arreglarlo. Misma imagen
 #   `d3fe673e9f59-cu1331-121a-p6cabe91977de`, mismo `replicas: 1`. ATENCION: aplicar este pin reinicia el pod del lab.
 #   Vuelta: bb59e77c0146d83a926aab106993b6d1cd3aee3b.
+# 07-12: 1c9a3bc5 (k8s-ai-pocharlies#371, DGX-2100) = turno de DGX-2100: el Job `qwen4-lab-abdir-1` entra vivo en `lab/` y
+#   saca la direccion de rechazo rank-1 de Qwen4 del par BF16 (por HTTP range de Hugging Face, sin GPU) a
+#   /srv/ai-lab/refusal/qwen4, con su sha256 y su log (prueba de C1). El contrato no admite dos cargas en dgx3, asi que
+#   `qwen4-lab` va a `replicas: 0` mientras el Job exista: **aplicar este pin apaga el lab** (aviso en DGX-2101, nota
+#   66049; ETA 1,5-3 h). El mismo commit monta el subPath `refusal` en solo lectura en el contenedor `infernix` y le pasa
+#   `--ablate`/`--refusal-lambda` SOLO si el sidecar esta en el NVMe, con la fuerza servida en `$out/refusal_lambda`
+#   (cambiarla es `kill -USR1 1`, sin rollout). Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
+#   Vuelta: 5e9f7da3eac24950be26335551596d90628615a7.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -135,7 +143,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    targetRevision: 5e9f7da3eac24950be26335551596d90628615a7
+    targetRevision: 1c9a3bc53710416075078ef7182ff152cc58625a
     path: lab
   destination:
     server: https://kubernetes.default.svc

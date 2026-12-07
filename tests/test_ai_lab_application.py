@@ -36,12 +36,14 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 (k8s-ai-pocharlies#370): el envoltorio de `lab/qwen4-lab.yaml` relanza infernix dentro del
-        contenedor (bucle con trap sobre USR1/HUP) en vez de morir con `kill 1`, para que cambiar de brazo no sume
-        terminaciones 143 ni dispare el `back-off 5m0s` del kubelet; misma imagen p6cabe91977de y mismo `replicas: 1`.
-        El pin anterior, bb59e77c (#369 + #366: el lab vuelve a 1 con la imagen que arranca y el brazo mtpq2es), queda
-        citado abajo como vuelta; antes de ese, 2dc555bc (#362)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "5e9f7da3eac24950be26335551596d90628615a7")
+        """DGX-2100 (k8s-ai-pocharlies#371): turno de lab. Entra vivo el Job `qwen4-lab-abdir-1` (la direccion de
+        rechazo rank-1, sin GPU, a /srv/ai-lab/refusal/qwen4) y, porque el contrato no admite dos cargas en dgx3,
+        `qwen4-lab` pasa a `replicas: 0` mientras el Job exista: aplicar este pin apaga el lab. El mismo commit monta el
+        subPath `refusal` en solo lectura en `infernix` y le pasa `--ablate`/`--refusal-lambda` solo si el sidecar esta
+        en el NVMe, con la fuerza servida leida de `$out/refusal_lambda`. Misma imagen p6cabe91977de. El pin anterior,
+        5e9f7da3 (#370: el envoltorio en bucle, cambiar de brazo con `kill -USR1 1` sin back-off), queda citado como
+        vuelta; antes de ese, bb59e77c (#369 + #366: el lab vuelve a 1 con la imagen que arranca y el brazo mtpq2es)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "1c9a3bc53710416075078ef7182ff152cc58625a")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         self.assertIn("DGX-2066", comments)
         self.assertIn("DGX-2095", comments)
