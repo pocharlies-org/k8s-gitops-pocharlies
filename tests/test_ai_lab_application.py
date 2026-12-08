@@ -36,7 +36,13 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el pin avanza a `67d68365` (imagen
+        """SC-7461 (08-12): el pin avanza a `f766077f` (k8s-ai-pocharlies#390). Unico cambio: el Deployment del lab
+        lleva la label `dgx-infra/dgx3-window: "true"` en `metadata.labels`, que lo excluye de la regla vmalert
+        `KubernetesDeploymentUnavailable` (el lab repliega a menudo y cada rollout disparaba su Request IT; causa
+        SC-7357). El pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab (cargar Infernix pasa
+        de 15 min). Vuelta: `67d68365bd13c559ed868d5f4a9f843cdfd9291e`.
+
+        DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el pin avanza a `67d68365` (imagen
         `d3fe673e9f59-cu1331-121a-pc582dfa40f5b`, pineada por tag y digest dentro de `lab/qwen4-lab.yaml` de k8s-ai),
         que integra el 0006 del router NVFP4: el `offloaded_sparse_moe` recibe sus logits FP32 contiguos y el motor
         arranca con el brazo `todonv`. Se retira la marcha atras de k8s-gitops#916, provocada por el `route requires
@@ -62,8 +68,10 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "67d68365bd13c559ed868d5f4a9f843cdfd9291e")
+        self.assertEqual(self.spec["source"]["targetRevision"], "f766077f652ad863db1361b33698b087e03f0edc")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (la label dgx3-window del lab, k8s-ai-pocharlies#390, SC-7461), citado entero.
+        self.assertIn("67d68365bd13c559ed868d5f4a9f843cdfd9291e", comments)
         # Vuelta adelante al pin retirado (PR-E, brazo todonv e imagen p98e93e447631), citado entero.
         self.assertIn("ecd7f14886540405c8b41523a5fa76589bbdd200", comments)
         # Vuelta al pin anterior (convert-8, nueve norms del MTP en el expect-diff, k8s-ai-pocharlies#386), citado entero.

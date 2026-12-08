@@ -223,7 +223,13 @@ spec:
 #   `route requires contiguous FP32 logits and I32/FP32 outputs` que la provoco.
 # VUELTA: un PR que devuelva targetRevision a 81bc433db85166403fca5ce20dd9f789883bb737 (k8s-ai#380, la ultima imagen
 #   que arrancaba el motor antes del 0006).
-    targetRevision: 67d68365bd13c559ed868d5f4a9f843cdfd9291e
+# 08-12: f766077f (k8s-ai-pocharlies#390, SC-7461) = el Deployment del lab lleva la label
+#   `dgx-infra/dgx3-window: "true"` en `metadata.labels`, que lo excluye de la regla vmalert
+#   `KubernetesDeploymentUnavailable` (el lab repliega a menudo y cada rollout disparaba su Request IT; causa SC-7357).
+#   Solo `metadata.labels`: el pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab
+#   (cargar Infernix pasa de 15 min).
+# Vuelta: 67d68365bd13c559ed868d5f4a9f843cdfd9291e.
+    targetRevision: f766077f652ad863db1361b33698b087e03f0edc
     path: lab
   destination:
     server: https://kubernetes.default.svc
