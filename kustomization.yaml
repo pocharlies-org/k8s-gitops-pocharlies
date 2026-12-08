@@ -327,6 +327,24 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
+      name: ai-lab
+    patch: |-
+      # DGX-2131/DGX-2132 (08-12-2026, decision de la mesa): las replicas de qwen4-lab las pone el eje de dgx3 (dgx3_mode,
+      # estado de lab `llm_model=qwen4-lab`: ningun servidor de produccion en dgx3 y el lab arriba). En git sigue a 0; sin
+      # esta entrada selfHeal lo devolveria a 0 a los ~10 s de subirlo. Encender o apagar el lab ya no es un PR que mueve
+      # el pin de ai-lab: es el eje (POST /api/llm/dgx3/mode {mode: llm, model: qwen4-lab}).
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: qwen4-lab
+          namespace: ai-lab
+          jsonPointers: [/spec/replicas]
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
       name: ai
     patch: |-
       - op: add

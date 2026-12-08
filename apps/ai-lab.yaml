@@ -259,3 +259,5 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      # DGX-2131/DGX-2132 (08-12-2026): sin esto un sync aplicaria las replicas de git encima de las del eje.
+      - RespectIgnoreDifferences=true
