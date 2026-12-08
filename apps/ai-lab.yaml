@@ -229,7 +229,13 @@ spec:
 #   Solo `metadata.labels`: el pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab
 #   (cargar Infernix pasa de 15 min).
 # Vuelta: 67d68365bd13c559ed868d5f4a9f843cdfd9291e.
-    targetRevision: f766077f652ad863db1361b33698b087e03f0edc
+# 08-12: 2b6ddb96 (k8s-ai-pocharlies#389, DGX-2101 F4) = el Job `qwen4-lab-convert-9` convierte en dgx3, sin GPU,
+#   la gema del todonv con ROUTER vacio (router y shared_score en su padre BF16; revision `dgx2101-prf-1`), la mitad
+#   bf16 de la pareja que traza el run_window frente al todonv. El Deployment del lab baja a `replicas: 0` (una carga en
+#   dgx3) y pierde la label `dgx-infra/dgx3-window` de SC-7461: es el selector con el que el eje dgx3_mode de
+#   dgx-infra sube a 1 los Deployments de la ventana creative. Aplicar este pin BAJA el pod del lab.
+# Vuelta: f766077f652ad863db1361b33698b087e03f0edc.
+    targetRevision: 2b6ddb967c3eb32ac35b980400d7438a8f08481c
     path: lab
   destination:
     server: https://kubernetes.default.svc

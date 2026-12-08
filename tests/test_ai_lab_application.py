@@ -36,7 +36,14 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """SC-7461 (08-12): el pin avanza a `f766077f` (k8s-ai-pocharlies#390). Unico cambio: el Deployment del lab
+        """08-12: 2b6ddb96 (k8s-ai-pocharlies#389, DGX-2101 F4) = el Job `qwen4-lab-convert-9` convierte en dgx3, sin GPU,
+        la gema del todonv con ROUTER vacio (router y shared_score en su padre BF16; revision `dgx2101-prf-1`), la mitad
+        bf16 de la pareja que traza el run_window frente al todonv. El Deployment del lab baja a `replicas: 0` (una
+        carga en dgx3) y pierde la label `dgx-infra/dgx3-window` de SC-7461: es el selector con el que el eje dgx3_mode
+        de dgx-infra sube a 1 los Deployments de la ventana creative. Aplicar este pin BAJA el pod del lab. Vuelta:
+        `f766077f652ad863db1361b33698b087e03f0edc`.
+
+        SC-7461 (08-12): el pin avanza a `f766077f` (k8s-ai-pocharlies#390). Unico cambio: el Deployment del lab
         lleva la label `dgx-infra/dgx3-window: "true"` en `metadata.labels`, que lo excluye de la regla vmalert
         `KubernetesDeploymentUnavailable` (el lab repliega a menudo y cada rollout disparaba su Request IT; causa
         SC-7357). El pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab (cargar Infernix pasa
@@ -68,8 +75,10 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "f766077f652ad863db1361b33698b087e03f0edc")
+        self.assertEqual(self.spec["source"]["targetRevision"], "2b6ddb967c3eb32ac35b980400d7438a8f08481c")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (SC-7461, la label dgx3-window del lab, k8s-ai-pocharlies#390), citado entero.
+        self.assertIn("f766077f652ad863db1361b33698b087e03f0edc", comments)
         # Vuelta al pin anterior (la label dgx3-window del lab, k8s-ai-pocharlies#390, SC-7461), citado entero.
         self.assertIn("67d68365bd13c559ed868d5f4a9f843cdfd9291e", comments)
         # Vuelta adelante al pin retirado (PR-E, brazo todonv e imagen p98e93e447631), citado entero.
