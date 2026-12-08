@@ -217,7 +217,26 @@ spec:
 #   sus artefactos no se tocan, el todonv convertido queda en /srv/ai-lab/models esperando una imagen que lo sirva.
 # VUELTA: un PR que devuelva targetRevision a ecd7f14886540405c8b41523a5fa76589bbdd200 (k8s-ai#387, PR-E: convert-8 a
 #   su fixture y el brazo todonv), que es lo que hay que volver a intentar cuando el set de parches este arreglado.
-    targetRevision: 81bc433db85166403fca5ce20dd9f789883bb737
+# 08-12: 67d68365 (k8s-ai-pocharlies#388, DGX-2101 PR-F) = el set de parches conjunto, ya arreglado: absorbido en main fb41502 (k8s-ai#385, DGX-2100: el sello del test de ops perdona el signo de un cero), asi que esta imagen lleva DENTRO
+#   el 0002 de DGX-2100 y el 0006 corregido. Imagen `d3fe673e9f59-cu1331-121a-pc582dfa40f5b`
+#   (digest sha256:4f25a0b7caed456857cdcb42052c7e2c64eed42a61c8a1efae61c2563b49ebca, run 47992842248 en verde), fijada en
+#   `lab/qwen4-lab.yaml` y en `INFERNIX_IMAGE` del contrato. `-pc582dfa40f5b` es el sha256 de la concatenacion de los
+#   siete `images/infernix/patches/*.patch` (283.729 B).
+#   Que arregla el 0006: `route_logits` devolvia `padded.slice(0, 0, experts + 1)`, y `Tensor::slice` (src/core/tensor.cpp)
+#   solo recorta `ne[dim]` y deja `nb` -> una vista de filas NO es contigua, y `moe_route_dispatch`
+#   (src/ops/offloaded_sparse_moe/cuda/moe_layer.cu) la rechaza: de ahi el `route requires contiguous FP32 logits` que
+#   tumbo el motor con el brazo `todonv`, y el `projection_fp32: out must be FP32 [sum N, T]` con `allfp4`. Ahora la rama
+#   nvfp4 de `projection_fp32` escribe en un buffer FP32 contiguo [E + 1, T] y lanza el kernel alto con `out.ne[0]` filas;
+#   `router_logits_rows` desaparece y el plan de dispositivo vuelve a `(experts + 1) * t * 4`.
+#   SIN conversion nueva: el 0006 no toca el conversor, asi que el artefacto `Qwen4-35B-A3B-…-es-nvfp4-q4-dgx2101-prb-1`
+#   y su `conversion.json` del convert-8 siguen valiendo (los 41 padres router nvfp4 [384, 2048] se sirven igual; lo que
+#   cambia es como los lee el motor). Manifiestos: `replicas: 1` y brazo `todonv`, como PR-E (ecd7f148).
+#   ATENCION: aplicar este pin REINICIA el pod del lab (`strategy: Recreate`, 64 Gi de RAM de host) con el llm de
+#   produccion a `replicas: 0`; el lab queda caido mientras carga. La prueba de que sirve es la linea `engine ready` del
+#   contenedor `infernix`, no el `check.json`.
+# VUELTA: un PR que devuelva targetRevision a 81bc433db85166403fca5ce20dd9f789883bb737 (k8s-ai#380, la marcha atras:
+#   imagen sana p129452b70305, brazo allfp4/dflash2/nvfp4).
+    targetRevision: 67d68365bd13c559ed868d5f4a9f843cdfd9291e
     path: lab
   destination:
     server: https://kubernetes.default.svc
