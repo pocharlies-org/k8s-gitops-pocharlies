@@ -36,7 +36,13 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 (marcha atras, 08-12): el pin vuelve a `81bc433d` (k8s-ai#380, imagen
+        """DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el pin avanza a `67d68365` (imagen
+        `d3fe673e9f59-cu1331-121a-pc582dfa40f5b`, pineada por tag y digest dentro de `lab/qwen4-lab.yaml` de k8s-ai),
+        que integra el 0006 del router NVFP4: el `offloaded_sparse_moe` recibe sus logits FP32 contiguos y el motor
+        arranca con el brazo `todonv`. Se retira la marcha atras de k8s-gitops#916, provocada por el `route requires
+        contiguous FP32 logits and I32/FP32 outputs` que el 0006 arregla. Vuelta: `81bc433d` (k8s-ai#380).
+
+        DGX-2101 (marcha atras, 08-12): el pin vuelve a `81bc433d` (k8s-ai#380, imagen
         `d3fe673e9f59-cu1331-121a-p129452b70305`), la ultima que arrancaba el motor, porque la imagen
         `p98e93e447631` del set de parches fusionado no sirve NINGUN brazo: con el `todonv` de PR-E el motor sale con
         `offloaded_sparse_moe: route requires contiguous FP32 logits and I32/FP32 outputs` (igual con `spec mtp` que con
@@ -56,7 +62,7 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "81bc433db85166403fca5ce20dd9f789883bb737")
+        self.assertEqual(self.spec["source"]["targetRevision"], "67d68365bd13c559ed868d5f4a9f843cdfd9291e")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
         # Vuelta adelante al pin retirado (PR-E, brazo todonv e imagen p98e93e447631), citado entero.
         self.assertIn("ecd7f14886540405c8b41523a5fa76589bbdd200", comments)
