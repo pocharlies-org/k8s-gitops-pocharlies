@@ -321,9 +321,14 @@ notifications:
         send: [keep-health-degraded]
     # SC-2958·D7: sync correcto con salud Healthy. `oncePer` cubre `revision` y `revisions`: en multi-source `revision` sale vacía
     # y el dedup de notifications-engine (state.go:27) usaría una clave vacía. `?? ""` evita el "<nil>" de fmt (service.go:99).
+    # INFRA-1701: pide además `sync.status == 'Synced'`. Sin esa clausula el trigger se cumple también en el
+    # OutOfSync (la última operación sigue en Succeeded y la salud en Healthy), así que en una app de sync manual
+    # (synapse, synapse2) el merge consume la clave `oncePer=revision` con un aviso OutOfSync y el sync de IT a esa
+    # misma revisión queda deduplicado: el item de Orca que espera el sync nunca se despierta (medido 07-12, 4e58097b).
+    # Añadir la clausula solo estrecha el `when`, nunca lo ensancha: el número de avisos por revisión no sube (SC-5223/SC-7476).
     trigger.on-deployed: |
       - description: Sincronización correcta y app Healthy
-        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy'
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy' and app.status.sync.status == 'Synced'
         oncePer: (app.status.sync.revision ?? "") + join(app.status.sync.revisions ?? [], ",")
         send: [synapse-deployed]
     # (SC-5223) Resuelve en Keep las dos alertas de fallo (mismas fingerprints) en cada sync correcto con
