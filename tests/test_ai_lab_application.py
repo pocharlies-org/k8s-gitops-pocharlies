@@ -36,21 +36,20 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 PR-D (k8s-ai-pocharlies#386, convert-8): el mismo artefacto de convert-7 — imagen
-        `d3fe673e9f59-cu1331-121a-p98e93e447631` y los siete parches NVFP4 (0001+0002 mas 0003 embeddings, 0004 control
-        de GDN, 0006 router y shared_score, 0007 expertos del borrador MTP, 0008 cabeza de propuesta NVFP4 con cribado
-        q4) — pero el Job pasa a `qwen4-lab-convert-8` porque `spec.template` de un Job es inmutable y `backoffLimit: 0`
-        no reintenta. Sin imagen nueva, el cambio viaja en el ConfigMap `qwen4-lab-convert`, cuyo `expect-diff` declara
-        ahora los nueve norms bf16 del MTP que cambio la radix b5e5f10 (embedding_norm, final_mixer/norm, hidden_norm,
-        las cuatro norms de attention de la capa 0, attn_hc/norm y mlp_hc/norm). La conversion NO se repite (el
-        artefacto y la n-gram ya estan en el NVMe de dgx3): el relanzamiento va recto al paso de comprobacion. Con el
-        Job vivo en `lab/`, `qwen4-lab` pasa a `replicas: 0` (`strategy: Recreate` baja el pod) — una sola carga en el
-        nodo, esperado por contrato. Los pines anteriores, citados enteros como vuelta: eae38a02 (#384, convert-7),
-        ed869232 (#379, convert-6), 81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con
-        --ablate), 1c9a3bc5 (#371, el Job vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo
-        con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "0b525b43fc295bfc49e67c1d25c596aa26fcefc2")
+        """DGX-2101 PR-E (k8s-ai-pocharlies#387, convert-8 cerrado): el mismo artefacto y la misma imagen
+        `d3fe673e9f59-cu1331-121a-p98e93e447631` de convert-8, pero el Job `qwen4-lab-convert-8` ya corrio (Complete en
+        90 s, reanuda: reusa el artefacto del convert-7, `check_artifact.py` con `failures: []`) y sale de `lab/` a
+        `tools/fixtures/lab/qwen4-lab-convert-8-job.yaml`; `lab/qwen4-lab.yaml` vuelve a `replicas: 1` con el brazo
+        `todonv` (el artefacto `…-es-nvfp4-q4-dgx2101-prb-1`). Sin build nuevo: el cambio es retirar el Job y subir las
+        replicas. Aplicar este pin sube el pod del lab (`strategy: Recreate`, 64 Gi de RAM de host) con el llm de
+        produccion a `replicas: 0` — una sola carga en dgx3, esperado por contrato. Los pines anteriores, citados
+        enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
+        81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
+        vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
+        self.assertEqual(self.spec["source"]["targetRevision"], "ecd7f14886540405c8b41523a5fa76589bbdd200")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (convert-8, nueve norms del MTP en el expect-diff, k8s-ai-pocharlies#386), citado entero.
+        self.assertIn("0b525b43fc295bfc49e67c1d25c596aa26fcefc2", comments)
         # Vuelta al pin anterior (convert-7, parches con apply_patch.py, k8s-ai-pocharlies#384), citado entero.
         self.assertIn("eae38a02d5e56b11e5d7601555001cb677a7f797", comments)
         # Vuelta al pin anterior (convert-6, imagen p98e93e447631, k8s-ai-pocharlies#379), citado entero.
