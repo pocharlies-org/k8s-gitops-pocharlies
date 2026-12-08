@@ -190,7 +190,21 @@ spec:
 #   relanzamiento va recto al paso de comprobacion. Aplicar este pin deja `qwen4-lab` a `replicas: 0` (strategy
 #   Recreate) mientras corre `qwen4-lab-convert-8` en dgx3: una sola carga en el nodo, esperado por contrato.
 # VUELTA: un PR que devuelva targetRevision a eae38a02d5e56b11e5d7601555001cb677a7f797 (k8s-ai#384, convert-7).
-    targetRevision: 0b525b43fc295bfc49e67c1d25c596aa26fcefc2
+# DGX-2101 PR-E (k8s-ai-pocharlies#387, retirada): el `qwen4-lab-convert-8` ya corro sale de `lab/` a
+#   `tools/fixtures/lab/qwen4-lab-convert-8-job.yaml` (precedente: `qwen4-lab-abdir-1` y convert-5) y `lab/` se queda solo
+#   con el ConfigMap de la receta, que es lo que lee el contrato de k8s-ai. `kubectl kustomize lab` renderiza 439.460 B
+#   con 0 Jobs. El Deployment vuelve a `replicas: 1` y sirve el brazo `todonv`
+#   (Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-es-nvfp4-q4, artefacto del convert-8, MANIFEST.sha256 escrito y check offline
+#   con «failures»: []). Misma imagen `d3fe673e9f59-cu1331-121a-p98e93e447631`: no hay build ni conversion nueva.
+#   CABIDA: el pod pide 64 Gi de RAM de host y el `llm/qwen4-35b-a3b` de produccion 92 Gi sobre 121 Gi de dgx3, pero el
+#   llm esta a `replicas: 0` desde el Job `llm-deploy-pause` de las 18:09:38Z (nodo con 0 GPUs pedidas y 2.672 Mi
+#   asignados). Si volviera a subir y el lab no cupiera, se deja UNA sola carga en pie —el lab, que es lo que dan las
+#   medidas de DGX-2101— y se apaga la otra por GitOps (el `replicas` de la rama `overlays/qwen4-dgx3-20261204` que lee
+#   la app `ai`, o el propio `llm-deploy-pause` del arbitro), nunca `kubectl scale`. Decidido por la mesa, no es
+#   pregunta para Dani: dgx3 es ventana de desarrollo (DGX-2066) y el qwen4 de produccion no lo usa nadie, el alias
+#   sirve del lab.
+# VUELTA: un PR que devuelva targetRevision a 0b525b43fc295bfc49e67c1d25c596aa26fcefc2 (k8s-ai#386, convert-8, lab a 0).
+    targetRevision: ecd7f14886540405c8b41523a5fa76589bbdd200
     path: lab
   destination:
     server: https://kubernetes.default.svc

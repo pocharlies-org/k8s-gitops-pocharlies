@@ -36,7 +36,15 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 PR-D (k8s-ai-pocharlies#386, convert-8): el mismo artefacto de convert-7 — imagen
+        """DGX-2101 PR-E (k8s-ai-pocharlies#387, retirada): el Job `qwen4-lab-convert-8`, ya corrido, sale de `lab/` a
+        `tools/fixtures/lab/qwen4-lab-convert-8-job.yaml` y `lab/` conserva solo el ConfigMap de la receta, asi que
+        `kubectl kustomize lab` renderiza 439.460 B con 0 Jobs y `qwen4-lab` vuelve a `replicas: 1` sirviendo el brazo
+        `todonv` (artefacto del convert-8, con su MANIFEST.sha256 y su check offline sin fallos). Misma imagen que
+        PR-D, sin build ni conversion nueva. La cabida va documentada en el fichero: 64 Gi del lab frente a los 92 Gi
+        del `llm/qwen4-35b-a3b`, hoy a `replicas: 0`; si no cupiera, una sola carga en pie (el lab) y la otra apagada
+        por GitOps.
+
+        Lo que trajo PR-D (k8s-ai-pocharlies#386, convert-8): el mismo artefacto de convert-7 — imagen
         `d3fe673e9f59-cu1331-121a-p98e93e447631` y los siete parches NVFP4 (0001+0002 mas 0003 embeddings, 0004 control
         de GDN, 0006 router y shared_score, 0007 expertos del borrador MTP, 0008 cabeza de propuesta NVFP4 con cribado
         q4) — pero el Job pasa a `qwen4-lab-convert-8` porque `spec.template` de un Job es inmutable y `backoffLimit: 0`
@@ -45,12 +53,15 @@ class AiLabApplicationTest(unittest.TestCase):
         las cuatro norms de attention de la capa 0, attn_hc/norm y mlp_hc/norm). La conversion NO se repite (el
         artefacto y la n-gram ya estan en el NVMe de dgx3): el relanzamiento va recto al paso de comprobacion. Con el
         Job vivo en `lab/`, `qwen4-lab` pasa a `replicas: 0` (`strategy: Recreate` baja el pod) — una sola carga en el
-        nodo, esperado por contrato. Los pines anteriores, citados enteros como vuelta: eae38a02 (#384, convert-7),
+        nodo, esperado por contrato. Los pines anteriores, citados enteros como vuelta: 0b525b43 (#386, convert-8),
+        eae38a02 (#384, convert-7),
         ed869232 (#379, convert-6), 81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con
         --ablate), 1c9a3bc5 (#371, el Job vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo
         con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "0b525b43fc295bfc49e67c1d25c596aa26fcefc2")
+        self.assertEqual(self.spec["source"]["targetRevision"], "ecd7f14886540405c8b41523a5fa76589bbdd200")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (convert-8 con el Job vivo y el lab a 0, k8s-ai-pocharlies#386), citado entero.
+        self.assertIn("0b525b43fc295bfc49e67c1d25c596aa26fcefc2", comments)
         # Vuelta al pin anterior (convert-7, parches con apply_patch.py, k8s-ai-pocharlies#384), citado entero.
         self.assertIn("eae38a02d5e56b11e5d7601555001cb677a7f797", comments)
         # Vuelta al pin anterior (convert-6, imagen p98e93e447631, k8s-ai-pocharlies#379), citado entero.
