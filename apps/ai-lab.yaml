@@ -149,6 +149,13 @@
 #   53 s). Misma imagen `d3fe673e9f59-cu1331-121a-p98e93e447631`, sin build nuevo: el cambio viaja en el ConfigMap del
 #   Job. `qwen4-lab` a `replicas: 0` (strategy Recreate) mientras corre `qwen4-lab-convert-7` en dgx3.
 #   Vuelta: ed8692326bffc8534b151cdacc5caab349cc40ad.
+# 08-12: 0b525b43 (k8s-ai-pocharlies#386, DGX-2101 PR-D) = convert-8: el `expect-diff` del convert declara los nueve
+#   norms bf16 del MTP que cambio la radix b5e5f10 (embedding_norm, final_mixer/norm, hidden_norm, las cuatro norms de
+#   attention de la capa 0, attn_hc/norm y mlp_hc/norm); el Job pasa a `qwen4-lab-convert-8` porque `spec.template` de un
+#   Job es inmutable y `backoffLimit: 0` no reintenta. Misma imagen, sin build nuevo: el cambio viaja en el ConfigMap
+#   `qwen4-lab-convert`. La conversion NO se repite (el artefacto y la n-gram ya estan en el NVMe). Aplicar este pin
+#   deja `qwen4-lab` a `replicas: 0` (strategy Recreate) mientras corre convert-8 en dgx3.
+#   Vuelta: eae38a02d5e56b11e5d7601555001cb677a7f797.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -182,15 +189,15 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-# DGX-2101 PR-D (k8s-ai-pocharlies#386, convert-8): el expect-diff del convert declara los nueve norms bf16 del MTP
-#   que cambio la radix b5e5f10 (embedding_norm, final_mixer/norm, hidden_norm, las cuatro norms de attention de la
-#   capa 0, attn_hc/norm y mlp_hc/norm); el Job pasa a qwen4-lab-convert-8 porque spec.template de un Job es inmutable
-#   y backoffLimit 0 no reintenta. Misma imagen infernix, sin build nuevo: el cambio viaja en el ConfigMap
-#   qwen4-lab-convert. La conversion NO se repite (el artefacto y la n-gram ya estan en el NVMe de dgx3): el
-#   relanzamiento va recto al paso de comprobacion. Aplicar este pin deja `qwen4-lab` a `replicas: 0` (strategy
-#   Recreate) mientras corre `qwen4-lab-convert-8` en dgx3: una sola carga en el nodo, esperado por contrato.
-# VUELTA: un PR que devuelva targetRevision a eae38a02d5e56b11e5d7601555001cb677a7f797 (k8s-ai#384, convert-7).
-    targetRevision: 0b525b43fc295bfc49e67c1d25c596aa26fcefc2
+# DGX-2101 PR-E (k8s-ai-pocharlies#387, convert-8 cerrado): el Job `qwen4-lab-convert-8` corrio (Complete en 90 s,
+#   reanuda: reusa el artefacto del convert-7, `check_artifact.py` con `failures: []`) y sale de `lab/` a
+#   `tools/fixtures/lab/qwen4-lab-convert-8-job.yaml`; `lab/qwen4-lab.yaml` vuelve a `replicas: 1` con el brazo `todonv`
+#   (el artefacto `…-es-nvfp4-q4-dgx2101-prb-1` que escribio convert-8). Misma imagen infernix
+#   `d3fe673e9f59-cu1331-121a-p98e93e447631`, sin build nuevo: el cambio es retirar el Job y subir las replicas.
+#   Aplicar este pin sube el pod del lab (`strategy: Recreate`, 64 Gi de RAM de host) con el llm de produccion a
+#   `replicas: 0`: una sola carga en dgx3, esperado por contrato (decidido por la mesa en DGX-2101).
+# VUELTA: un PR que devuelva targetRevision a 0b525b43fc295bfc49e67c1d25c596aa26fcefc2 (k8s-ai#386, convert-8).
+    targetRevision: ecd7f14886540405c8b41523a5fa76589bbdd200
     path: lab
   destination:
     server: https://kubernetes.default.svc
