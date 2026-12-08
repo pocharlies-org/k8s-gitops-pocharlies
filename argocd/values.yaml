@@ -315,9 +315,15 @@ notifications:
       - description: El sync de la app ha fallado
         when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
         send: [keep-sync-failed]
+    # SC-7272: `e-dani.com/compute-paused` la escribe compute_mode.py (dgx-infra) mientras el árbitro de
+    # compute no está ready: anotación presente = Degraded de ventana de pausa, no se avisa. El env del
+    # motor es el Application SIN tipar (`"app": obj`, un map[string]any: argo-cd
+    # util/notification/settings/settings.go), donde una clave ausente vale nil y una app sin ninguna
+    # anotación panica al indexar — de ahí las dos clausulas nil. Lo guarda
+    # tests/test_argocd_notifications_resolved.py.
     trigger.on-health-degraded: |
       - description: La app está Degraded
-        when: app.status.health.status == 'Degraded'
+        when: app.status.health.status == 'Degraded' and (app.metadata.annotations == nil or app.metadata.annotations["e-dani.com/compute-paused"] == nil or app.metadata.annotations["e-dani.com/compute-paused"] == "")
         send: [keep-health-degraded]
     # SC-2958·D7: sync correcto con salud Healthy. `oncePer` cubre `revision` y `revisions`: en multi-source `revision` sale vacía
     # y el dedup de notifications-engine (state.go:27) usaría una clave vacía. `?? ""` evita el "<nil>" de fmt (service.go:99).

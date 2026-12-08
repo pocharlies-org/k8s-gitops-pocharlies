@@ -126,6 +126,8 @@ resources:
   # SC-2958·D7: token del notificador synapse (forma Connect, Merge sobre el mismo Secret).
   - argocd/notifications-synapse-externalsecret.yaml
   - argocd/repo-creds-dashboard-ro-externalsecret.yaml
+  # SC-7272: get/patch de las Applications ai y voice para el anotador de la pausa (compute_mode.py).
+  - argocd/dgx-dashboard-compute-paused-rbac.yaml
   - argocd/repo-helm-harbor-homelab-charts-externalsecret.yaml
 patches:
   - target:
