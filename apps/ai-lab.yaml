@@ -239,7 +239,12 @@ spec:
 #   revision `dgx2101-prf-1`: no reconvierte (el artefacto ya esta), repite la comprobacion offline con el router y el
 #   shared_score del MTP declarados (la radix b5e5f10 los cambia) y escribe check.json y MANIFEST.sha256. El lab sigue a 0.
 # Vuelta: 2b6ddb967c3eb32ac35b980400d7438a8f08481c.
-    targetRevision: e3776a63c9a92402e94d458c14afff67f216ad33
+# 08-12: a21334ca (k8s-ai-pocharlies#392, DGX-2101 F4) = la ventana del router: el Job `qwen4-lab-window-1` (motor
+#   Infernix con una GPU + driver python, emptyDir compartido) traza la gema con el router bf16 (dgx2101-prf-1) y el
+#   todonv con el router NVFP4 (dgx2101-prb-1) con `--route-trace` y compara el top-k. Plazo 2 h; el lab sigue a 0.
+#   convert-10 sale por prune (ya corrió). Tras la ventana, otro pin retira el Job antes de su TTL de 24 h.
+# Vuelta: e3776a63c9a92402e94d458c14afff67f216ad33.
+    targetRevision: a21334caeaf6002c163a5a515c1b62f61de4cab5
     path: lab
   destination:
     server: https://kubernetes.default.svc
