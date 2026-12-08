@@ -2,8 +2,9 @@
 # Es una Application aparte de `ai` a proposito: las de `ai` llevan los hooks que pausan el arbitro
 # (llm-deploy-pause/resume) y renderizan `k8s/`; esta no lleva hooks y renderiza solo `lab/`.
 #
-# Se enciende y se apaga SOLO por PR de gitops (opcion (b)): sin `ignoreDifferences` de /spec/replicas, asi que
-# selfHeal revierte cualquier `kubectl scale`, y el panel rechaza POST /api/activity/{id}/power sobre `ai-lab`.
+# DGX-2132 (08-12-2026): las replicas de `qwen4-lab` las pone el eje `dgx3_mode` de dgx-infra (estado lab), no git:
+# `ignoreDifferences` de /spec/replicas (patch en kustomization.yaml) + RespectIgnoreDifferences. Lo demas del lab
+# (imagen, Jobs, receta) sigue entrando solo por PR de gitops, y el panel rechaza POST /api/activity/{id}/power aqui.
 # El SHA es el de FUSION del PR de k8s-ai-pocharlies que cambia `lab/`: un cambio del laboratorio es un PR AQUI,
 # nunca solo un merge alli (no sigue `main`).
 #
@@ -259,3 +260,5 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      # DGX-2131/DGX-2132 (08-12-2026): sin esto un sync aplicaria las replicas de git encima de las del eje.
+      - RespectIgnoreDifferences=true

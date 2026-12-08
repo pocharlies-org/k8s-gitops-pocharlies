@@ -2064,7 +2064,13 @@ spec:
     # El init `artefacto` copia del lab a /srv/qwen4/models los tres ficheros que lee el motor y los verifica por sha256.
     # ROLLBACK de esto: targetRevision 2f5c639ce131e0cbfd379da24487b2573483b0f5 con path overlays/qwen4-dgx3-20261204 (el vLLM
     # con el radix, que sigue en /srv/qwen4) y el bloque kustomize.replicas de qwen4-35b-a3b a count 0 de vuelta.
-    targetRevision: 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2
+    # 08-12-2026 (DGX-2131, k8s-ai#396 squash e56b223): vuelve el servidor TP=1 de qwen38 en dgx3
+    # (`qwen38-flash-next-worker-dgx3`, Service `qwen38-flash-next-tp1`, env `qwen38fn-b12x-env-1x`) con el render de antes
+    # de DGX-2066 y a 0 replicas: es uno de los tres modos de dgx3_mode (qwen38-flash-next | Qwen4-35B-A3B | creative) y sus
+    # replicas las pone el eje (entra en el ignoreDifferences de kustomization.yaml en este mismo PR). Qwen4 y el par TP=2 no
+    # cambian: render contra 79a2e07 con 3 objetos nuevos y ninguno cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2 con el mismo path.
+    targetRevision: e56b22336a6673394476d467bdf01026b7f9d62d
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
