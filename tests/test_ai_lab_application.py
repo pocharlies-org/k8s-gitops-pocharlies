@@ -168,9 +168,16 @@ class AiLabApplicationTest(unittest.TestCase):
     def test_lives_outside_the_arbiter_namespace(self) -> None:
         self.assertEqual(self.spec["destination"]["namespace"], "ai-lab")
 
-    def test_option_b_replicas_are_owned_by_git_only(self) -> None:
+    def test_qwen4_lab_replicas_belong_to_the_dgx3_axis(self) -> None:
+        """DGX-2132: las replicas de qwen4-lab las pone dgx3_mode; el ignore va por el patch raiz (reemplaza el del fichero)."""
         self.assertNotIn("ignoreDifferences", self.spec)
         self.assertTrue(self.spec["syncPolicy"]["automated"]["selfHeal"])
+        self.assertIn("RespectIgnoreDifferences=true", self.spec["syncPolicy"]["syncOptions"])
+        root = yaml.safe_load((ROOT / "kustomization.yaml").read_text(encoding="utf-8"))
+        ops = [op for p in root["patches"] if p["target"].get("name") == "ai-lab" for op in yaml.safe_load(p["patch"])]
+        self.assertIn({"op": "add", "path": "/spec/ignoreDifferences/-", "value": {
+            "group": "apps", "kind": "Deployment", "name": "qwen4-lab", "namespace": "ai-lab",
+            "jsonPointers": ["/spec/replicas"]}}, ops)
 
     def test_no_arbiter_hooks_or_pause_flags(self) -> None:
         self.assertNotIn("argocd.argoproj.io/hook", self.source_text)
