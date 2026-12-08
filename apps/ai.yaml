@@ -2055,12 +2055,17 @@ spec:
     # install.py ya no importa el modulo fuera del bundle y el pod deja de hacer CrashLoopBackOff por
     # ModuleNotFoundError.
     # ROLLBACK de esto: targetRevision 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f con el mismo path.
-    targetRevision: 2f5c639ce131e0cbfd379da24487b2573483b0f5
-    path: overlays/qwen4-dgx3-20261204
-    kustomize:
-      replicas:
-        - name: qwen4-35b-a3b
-          count: 0
+    # 08-12-2026 (DGX-2066, k8s-ai#391 squash 79a2e07): el servidor de dgx3 `llm/qwen4-35b-a3b` pasa del vLLM a
+    # Infernix, el motor que gano en el lab (DGX-2090/DGX-2101): overlay qwen4-infernix-dgx3-20261208, imagen conjunta
+    # pc582dfa40f5b@sha256:4f25a0b7 por digest, todonv (todo-NVFP4, cabeza de propuesta es) con DFlash2 y KV nvfp4, abliteracion
+    # rank-1 por peticion (cache_salt refusal:<lambda>, defecto 0). Fuera el bloque kustomize.replicas: las replicas vuelven
+    # a ser de dgx3_mode (qwen4-35b-a3b vuelve al ignoreDifferences de kustomization.yaml en este mismo PR), asi que este
+    # sync deja el Deployment a 0 con la plantilla nueva y lo sube dgx-infra#2643 (compute_mode) con dgx3_mode en llm.
+    # El init `artefacto` copia del lab a /srv/qwen4/models los tres ficheros que lee el motor y los verifica por sha256.
+    # ROLLBACK de esto: targetRevision 2f5c639ce131e0cbfd379da24487b2573483b0f5 con path overlays/qwen4-dgx3-20261204 (el vLLM
+    # con el radix, que sigue en /srv/qwen4) y el bloque kustomize.replicas de qwen4-35b-a3b a count 0 de vuelta.
+    targetRevision: 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2
+    path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
