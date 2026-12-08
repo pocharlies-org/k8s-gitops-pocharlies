@@ -73,6 +73,10 @@ Equivalencias con los nombres del encargo: «output_language» es `config.respon
     scripts/review-distribute-secrets.sh --dry-run --repos k8s-litellm-pocharlies,skirmshop-labels
     scripts/review-distribute-secrets.sh --repos <r1,r2> --from-op k8s-pocharlies/pr-review-ci [--rotate]
 
+Cada juego lo siembra una herramienta (INFRA-1673): `HARBOR_USER` y `HARBOR_PASSWORD` los escribe
+`company-repo-alta <repo>` (x86-host-runtime, SC-2468; idempotente: sobre un repo que ya existe solo
+escribe los que faltan). No se los pidas al distribuidor: su lista `KNOWN` no los conoce y sale 2 sin
+escribir nada — un repo nuevo se quedaba sin review (`pull: rc=3`, check verde).
 Reparte `PR_AGENT_LITELLM_KEY`, `JIRA_EMAIL` y `JIRA_API_TOKEN`. `BRAIN_CI_KEY` dejó de repartirse en SC-4304
 fase 2 (la review ya no escribe al Brain; ver «Memoria de las reviews en Hindsight»).
 `--secrets A,B` elige el juego (los de PR-Agent de arriba o los del juez); el del juez (SC-2182) es

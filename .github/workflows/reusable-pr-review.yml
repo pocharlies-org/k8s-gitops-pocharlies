@@ -378,7 +378,7 @@ jobs:
           echo "pull: rc=$rc en $(cat "$PR_AGENT_DIR/pull.seconds" 2>/dev/null || echo '?') s"
           case "$rc" in
             0) echo "ok=true" >> "$GITHUB_OUTPUT" ;;
-            3) echo "::warning::sin HARBOR_USER/HARBOR_PASSWORD en este repo: PR-Agent no se lanza"
+            3) echo "::warning::sin HARBOR_USER/HARBOR_PASSWORD en este repo: PR-Agent no se lanza; siembralos con company-repo-alta <repo> (x86-host-runtime, SC-2468; NO con review-distribute-secrets.sh, que no los conoce)"
                echo "ok=false" >> "$GITHUB_OUTPUT" ;;
             4) echo "::error::Harbor rechazo las credenciales (401/403): HARBOR_USER/HARBOR_PASSWORD de este repo"
                # La salida de docker login no lleva la contraseña (va por stdin).
