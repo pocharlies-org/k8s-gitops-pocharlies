@@ -244,7 +244,11 @@ spec:
 #   todonv con el router NVFP4 (dgx2101-prb-1) con `--route-trace` y compara el top-k. Plazo 2 h; el lab sigue a 0.
 #   convert-10 sale por prune (ya corrió). Tras la ventana, otro pin retira el Job antes de su TTL de 24 h.
 # Vuelta: e3776a63c9a92402e94d458c14afff67f216ad33.
-    targetRevision: a21334caeaf6002c163a5a515c1b62f61de4cab5
+# 08-12: 1d4a6aab (k8s-ai-pocharlies#394, DGX-2101 F4) = la ventana del router corrió (qwen4-lab-window-1, trazas en
+#   /srv/ai-lab/results/dgx2101-f4-1/) y se retira a tools/fixtures/lab/: ningún Job en lab/, el lab sigue a 0 y dgx3
+#   queda libre para el despliegue de producción (DGX-2066). El prune borra el Job antes de su TTL.
+# Vuelta: a21334caeaf6002c163a5a515c1b62f61de4cab5.
+    targetRevision: 1d4a6aabca78265c4a365de545fe407c80fa4d0e
     path: lab
   destination:
     server: https://kubernetes.default.svc
