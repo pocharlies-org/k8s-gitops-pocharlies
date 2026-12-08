@@ -197,7 +197,27 @@ spec:
 #   Aplicar este pin sube el pod del lab (`strategy: Recreate`, 64 Gi de RAM de host) con el llm de produccion a
 #   `replicas: 0`: una sola carga en dgx3, esperado por contrato (decidido por la mesa en DGX-2101).
 # VUELTA: un PR que devuelva targetRevision a 0b525b43fc295bfc49e67c1d25c596aa26fcefc2 (k8s-ai#386, convert-8).
-    targetRevision: ecd7f14886540405c8b41523a5fa76589bbdd200
+# DGX-2101 (marcha atras, 08-12): la imagen `d3fe673e9f59-cu1331-121a-p98e93e447631` del set de parches fusionado en
+#   k8s-ai#379/#384/#386/#387 NO arranca el motor, y no solo con el brazo nuevo. Medido en el log del contenedor
+#   `infernix` del pod `qwen4-lab-594fd58484-bpjf6` (selectores escritos en `/srv/ai-lab/results/dgx2090-infernix-1`,
+#   cambio de brazo con `kill -USR1 1`, sin rollout):
+#     - `todonv` + `spec mtp` + `kv int8` y `todonv` + `spec dflash2` + `kv int8`, los dos:
+#       `FATAL server failed during startup | qwen4_exp/layers/0: offloaded_sparse_moe: route requires contiguous
+#        FP32 logits and I32/FP32 outputs` (cuatro veces, backoff del envoltorio 40 s -> 320 s). No es el borrador MTP:
+#       falla igual con el drafter DFlash2 cargado.
+#     - `allfp4` + `spec dflash2` + `kv nvfp4`, el brazo que servia antes de PR-B:
+#       `FATAL server failed during startup | qwen4_exp/layers/0: projection_fp32: out must be FP32 [sum N, T]`.
+#   El `check_artifact.py` offline no lo ve: comprueba formas, formatos y registros del padre, no la carga del motor.
+#   Devolvemos el lab a la ultima imagen que servia (p129452b70305) para que DGX-2100 y su 385 tengan nodo, mientras el
+#   set de parches se biseca por frente (candidato: el 0006 del router NVFP4, que es el que cambia la projection del
+#   router a un padre [384, 2048]). La regla que sale de aqui, escrita en DGX-2101: si el verificador del
+#   `offloaded_sparse_moe` exige logits FP32 contiguos y el NVFP4 no los da limpio, ROUTER se queda vacio (router en
+#   BF16) y los demas frentes siguen NVFP4, igual que se decidio para el HC inject.
+#   Los selectores del host vuelven a `artifact=allfp4`, `spec=dflash2`, `kv=nvfp4` (los que dejo DGX-2100): el NVMe y
+#   sus artefactos no se tocan, el todonv convertido queda en /srv/ai-lab/models esperando una imagen que lo sirva.
+# VUELTA: un PR que devuelva targetRevision a ecd7f14886540405c8b41523a5fa76589bbdd200 (k8s-ai#387, PR-E: convert-8 a
+#   su fixture y el brazo todonv), que es lo que hay que volver a intentar cuando el set de parches este arreglado.
+    targetRevision: 81bc433db85166403fca5ce20dd9f789883bb737
     path: lab
   destination:
     server: https://kubernetes.default.svc
