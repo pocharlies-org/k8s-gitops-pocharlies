@@ -440,8 +440,8 @@ patches:
         value: { <<: *compute-replicas, name: qwen38-flash-next-worker }
       # 04-12 DGX-2066: el servidor de dgx3 es `llm/qwen4-35b-a3b` (un GPU, receta ganadora del lab). Sus
       # replicas las pone dgx3_mode (0 con la ventana creative, 1 con llm); sin esta entrada selfHeal las
-      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). Fuera qwen38-flash-next-worker-dgx3:
-      # su Deployment se retiró en #830 y dgx3_mode ya no lo nombra (dgx-infra#2600).
+      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). qwen38-flash-next-worker-dgx3 estuvo fuera
+      # (Deployment retirado en #830, dgx-infra#2600) y vuelve abajo, 08-12 DGX-2131.
       # 08-12 DGX-2066: VUELVE con Infernix en qwen4-35b-a3b (k8s-ai#391). Entra antes de que dgx-infra#2643 devuelva
       # `qwen4-dgx3` a compute_mode: dos duenos de /spec/replicas nunca a la vez.
       - op: add
