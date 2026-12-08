@@ -144,6 +144,11 @@
 #   0,339 MiB de `data` por el blob de parches: pasa los 262144 B de `last-applied-configuration` porque esta app
 #   sincroniza con `ServerSideApply=true`. ATENCION: aplicar este pin deja el lab caido mientras dura la conversion.
 #   Vuelta: 81bc433db85166403fca5ce20dd9f789883bb737.
+# 07-12: eae38a02 (k8s-ai-pocharlies#384, DGX-2101 PR-C) = convert-7: el Job de conversion aplica los parches del motor
+#   con `apply_patch.py` en vez de `git apply`, porque la imagen del conversor no trae git (convert-6 salio PARADA a los
+#   53 s). Misma imagen `d3fe673e9f59-cu1331-121a-p98e93e447631`, sin build nuevo: el cambio viaja en el ConfigMap del
+#   Job. `qwen4-lab` a `replicas: 0` (strategy Recreate) mientras corre `qwen4-lab-convert-7` en dgx3.
+#   Vuelta: ed8692326bffc8534b151cdacc5caab349cc40ad.
 # (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
 # (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
 # Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
@@ -177,12 +182,15 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-# DGX-2101 PR-C (k8s-ai-pocharlies#384, convert-7): el Job de conversion aplica los parches del motor con
-#   apply_patch.py en vez de git apply, porque la imagen del conversor no trae git (convert-6 salio PARADA a los 53 s).
-#   Misma imagen, sin build nuevo: el cambio viaja en el ConfigMap del Job. Aplicar este pin deja `qwen4-lab` a
-#   `replicas: 0` (strategy Recreate) mientras corre `qwen4-lab-convert-7` en dgx3: una sola carga en el nodo, esperado.
-# VUELTA: un PR que devuelva targetRevision a ed8692326bffc8534b151cdacc5caab349cc40ad (k8s-ai#379, convert-6).
-    targetRevision: eae38a02d5e56b11e5d7601555001cb677a7f797
+# DGX-2101 PR-D (k8s-ai-pocharlies#386, convert-8): el expect-diff del convert declara los nueve norms bf16 del MTP
+#   que cambio la radix b5e5f10 (embedding_norm, final_mixer/norm, hidden_norm, las cuatro norms de attention de la
+#   capa 0, attn_hc/norm y mlp_hc/norm); el Job pasa a qwen4-lab-convert-8 porque spec.template de un Job es inmutable
+#   y backoffLimit 0 no reintenta. Misma imagen infernix, sin build nuevo: el cambio viaja en el ConfigMap
+#   qwen4-lab-convert. La conversion NO se repite (el artefacto y la n-gram ya estan en el NVMe de dgx3): el
+#   relanzamiento va recto al paso de comprobacion. Aplicar este pin deja `qwen4-lab` a `replicas: 0` (strategy
+#   Recreate) mientras corre `qwen4-lab-convert-8` en dgx3: una sola carga en el nodo, esperado por contrato.
+# VUELTA: un PR que devuelva targetRevision a eae38a02d5e56b11e5d7601555001cb677a7f797 (k8s-ai#384, convert-7).
+    targetRevision: 0b525b43fc295bfc49e67c1d25c596aa26fcefc2
     path: lab
   destination:
     server: https://kubernetes.default.svc
