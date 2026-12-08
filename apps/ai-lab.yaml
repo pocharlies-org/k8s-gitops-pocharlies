@@ -235,7 +235,11 @@ spec:
 #   dgx3) y pierde la label `dgx-infra/dgx3-window` de SC-7461: es el selector con el que el eje dgx3_mode de
 #   dgx-infra sube a 1 los Deployments de la ventana creative. Aplicar este pin BAJA el pod del lab.
 # Vuelta: f766077f652ad863db1361b33698b087e03f0edc.
-    targetRevision: 2b6ddb967c3eb32ac35b980400d7438a8f08481c
+# 08-12: e3776a63 (k8s-ai-pocharlies#393, DGX-2101 F4) = `qwen4-lab-convert-10` reanuda la gema de convert-9 con la misma
+#   revision `dgx2101-prf-1`: no reconvierte (el artefacto ya esta), repite la comprobacion offline con el router y el
+#   shared_score del MTP declarados (la radix b5e5f10 los cambia) y escribe check.json y MANIFEST.sha256. El lab sigue a 0.
+# Vuelta: 2b6ddb967c3eb32ac35b980400d7438a8f08481c.
+    targetRevision: e3776a63c9a92402e94d458c14afff67f216ad33
     path: lab
   destination:
     server: https://kubernetes.default.svc
