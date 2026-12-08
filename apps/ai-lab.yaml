@@ -249,7 +249,14 @@ spec:
 #   /srv/ai-lab/results/dgx2101-f4-1/) y se retira a tools/fixtures/lab/: ningún Job en lab/, el lab sigue a 0 y dgx3
 #   queda libre para el despliegue de producción (DGX-2066). El prune borra el Job antes de su TTL.
 # Vuelta: a21334caeaf6002c163a5a515c1b62f61de4cab5.
-    targetRevision: 1d4a6aabca78265c4a365de545fe407c80fa4d0e
+# 08-12: 834d9706 (k8s-ai-pocharlies#397, DGX-2132) = el motor del lab pasa a Infernix upstream 89497340 con los parches
+#   0001-0009 (imagen `89497340add5-cu1331-121a-p9ba53c58ee24@sha256:1d0f49e5…1eb0`, run 48143231850, por tag y digest en
+#   `lab/qwen4-lab.yaml` de k8s-ai); el envoltorio gana los selectores env/flags/prefix/tag y deja sus resultados en
+#   /lab/results/dgx2132-1. Salen fetch-fastq y el FastQ-RHT16 publicado (40 GiB del NVMe) y los brazos allfp4, allfp4es,
+#   mtpq2es y gdnab, cuyos artefactos se borran: sin fichero `artifact` sirve todonv. El Deployment sigue a `replicas: 0`:
+#   aplicar este pin cambia el pod template pero no arranca nada en dgx3; lo sube el eje dgx3_mode en la ventana del lab.
+# Vuelta: 1d4a6aabca78265c4a365de545fe407c80fa4d0e.
+    targetRevision: 834d97068e51e0b9cdef14c8ee19316d7003bcb5
     path: lab
   destination:
     server: https://kubernetes.default.svc
