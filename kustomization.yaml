@@ -429,6 +429,12 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: qwen4-35b-a3b }
+      # 08-12 DGX-2131: VUELVE qwen38-flash-next-worker-dgx3 (k8s-ai#396), el otro servidor de dgx3: Dani elige en Fleet
+      # entre qwen38-flash-next, Qwen4 y creative, y sus replicas las pone dgx3_mode (nace a 0 en git). Entra en el mismo
+      # PR que el pin que lo crea: sin esto selfHeal lo devolveria a 0 a los ~10 s de subirlo.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen38-flash-next-worker-dgx3 }
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: bge-m3-embedding }
