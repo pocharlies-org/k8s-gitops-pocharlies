@@ -2082,7 +2082,11 @@ spec:
     # ROLLBACK de esto: targetRevision 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6 con el mismo path.
     # DGX-2142: visión permanente con offload en RAM (k8s-ai#400); reinicia Qwen4.
     # ROLLBACK: 99563893ff864d33b2390b8a89b04468ddb2af26.
-    targetRevision: 9b5e26cc92210f76e81419ce716f4c1b254aa9a4
+    # 09-12-2026 (DGX-2131, k8s-ai#401 squash 94eff4e, Dani en Jira 67424): KV del tp1 de qwen38 en dgx3 de 18 a 10 GiB
+    # (serve-1x.sh) y su launch-revision. Render contra 9b5e26c: cambian el ConfigMap qwen38fn-b12x-recipe (solo serve-1x.sh)
+    # y la anotación del Deployment del tp1, que está a 0 réplicas. El sync no reinicia nada: ni Qwen4 ni el par TP=2.
+    # ROLLBACK de esto: targetRevision 9b5e26cc92210f76e81419ce716f4c1b254aa9a4 con el mismo path.
+    targetRevision: 94eff4ec62ba7103d7b0f85173349372731b794e
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
