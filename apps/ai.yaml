@@ -2080,7 +2080,9 @@ spec:
     # los dos servidores (Infernix y vLLM de qwen38) para que el GC del kubelet no borre la del que el modo tiene parado.
     # Render contra 96446b4: 1 objeto nuevo (la cache) y 1 cambiado (qwen4-35b-a3b): el sync REINICIA Qwen4 si esta arriba.
     # ROLLBACK de esto: targetRevision 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6 con el mismo path.
-    targetRevision: 99563893ff864d33b2390b8a89b04468ddb2af26
+    # DGX-2142: visión permanente con offload en RAM (k8s-ai#400); reinicia Qwen4.
+    # ROLLBACK: 99563893ff864d33b2390b8a89b04468ddb2af26.
+    targetRevision: 9b5e26cc92210f76e81419ce716f4c1b254aa9a4
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
