@@ -2075,7 +2075,12 @@ spec:
     # DGX-2134); lo demas recibe REJECT. No selecciona los pods de qwen38. Render contra e56b223: 1 objeto nuevo y ninguno
     # cambiado (el sync no reinicia nada).
     # ROLLBACK de esto: targetRevision e56b22336a6673394476d467bdf01026b7f9d62d con el mismo path.
-    targetRevision: 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6
+    # 09-12-2026 (DGX-2131, k8s-ai#398 squash 9956389): Qwen4 en 50 GB (Dani 08-12), `--host-context-mib` 4096 -> 1792 para
+    # caber con la ventana creative de dgx3; y `llm/dgx3-llm-image-cache`, un pod sin GPU que guarda en dgx3 las imagenes de
+    # los dos servidores (Infernix y vLLM de qwen38) para que el GC del kubelet no borre la del que el modo tiene parado.
+    # Render contra 96446b4: 1 objeto nuevo (la cache) y 1 cambiado (qwen4-35b-a3b): el sync REINICIA Qwen4 si esta arriba.
+    # ROLLBACK de esto: targetRevision 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6 con el mismo path.
+    targetRevision: 99563893ff864d33b2390b8a89b04468ddb2af26
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
