@@ -2070,7 +2070,12 @@ spec:
     # replicas las pone el eje (entra en el ignoreDifferences de kustomization.yaml en este mismo PR). Qwen4 y el par TP=2 no
     # cambian: render contra 79a2e07 con 3 objetos nuevos y ninguno cambiado (el sync no reinicia nada).
     # ROLLBACK de esto: targetRevision 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2 con el mismo path.
-    targetRevision: e56b22336a6673394476d467bdf01026b7f9d62d
+    # 09-12-2026 (DGX-2134, k8s-ai#399 squash 96446b4): NetworkPolicy `llm/qwen4-35b-a3b`. Al 8000 del motor Qwen4 (sin
+    # api-key) solo entran el pod de LiteLLM y vmagent, cada uno por namespace y pod (veredicto de security en DGX-2092 y
+    # DGX-2134); lo demas recibe REJECT. No selecciona los pods de qwen38. Render contra e56b223: 1 objeto nuevo y ninguno
+    # cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision e56b22336a6673394476d467bdf01026b7f9d62d con el mismo path.
+    targetRevision: 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
