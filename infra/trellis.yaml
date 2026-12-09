@@ -3,7 +3,7 @@
 #
 # Mismo patrón que ofimatica/voicelab: los manifiestos viven en dgx-infra (k8s/apps/trellis/) y aquí solo
 # se declara la Application. Los Deployments trellis/trellis-multiview los escala el árbitro GPU del
-# dashboard (0<->1 por lease) y trellis-image-cache el eje dgx3 al abrir la ventana: /spec/replicas es suyo.
+# dashboard (0<->1 por lease): /spec/replicas es suyo. trellis-image-cache está siempre a 1 (DGX-2131): manda el manifiesto.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -49,10 +49,5 @@ spec:
     - group: apps
       kind: Deployment
       name: trellis-multiview
-      namespace: trellis
-      jsonPointers: [/spec/replicas]
-    - group: apps
-      kind: Deployment
-      name: trellis-image-cache
       namespace: trellis
       jsonPointers: [/spec/replicas]

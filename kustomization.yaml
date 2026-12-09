@@ -777,9 +777,9 @@ patches:
           namespace: nova
           jsonPointers:
             - /spec/replicas
-  # DGX-1653: el árbitro escala trellis/trellis-multiview (0<->1 por lease) y el eje dgx3 trellis-image-cache al abrir
-  # la ventana creative; el replace general de arriba borraba el ignoreDifferences de infra/trellis.yaml y selfHeal
-  # devolvía la caché a 0 en el mismo segundo: la ventana no abría nunca y el LLM de dgx3 se quedaba parado (17-11).
+  # DGX-1653: el árbitro escala trellis/trellis-multiview (0<->1 por lease); el replace general de arriba borraba el
+  # ignoreDifferences de infra/trellis.yaml y selfHeal devolvía los lanes a 0 en el mismo segundo (17-11). La caché
+  # trellis-image-cache ya no está aquí: desde DGX-2131 va siempre a 1 y sus réplicas son del manifiesto.
   - target:
       group: argoproj.io
       version: v1alpha1
@@ -801,15 +801,6 @@ patches:
           group: apps
           kind: Deployment
           name: trellis-multiview
-          namespace: trellis
-          jsonPointers:
-            - /spec/replicas
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value:
-          group: apps
-          kind: Deployment
-          name: trellis-image-cache
           namespace: trellis
           jsonPointers:
             - /spec/replicas
