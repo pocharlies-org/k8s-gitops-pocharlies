@@ -256,7 +256,13 @@ spec:
 #   mtpq2es y gdnab, cuyos artefactos se borran: sin fichero `artifact` sirve todonv. El Deployment sigue a `replicas: 0`:
 #   aplicar este pin cambia el pod template pero no arranca nada en dgx3; lo sube el eje dgx3_mode en la ventana del lab.
 # Vuelta: 1d4a6aabca78265c4a365de545fe407c80fa4d0e.
-    targetRevision: 834d97068e51e0b9cdef14c8ee19316d7003bcb5
+# 10-12: 93675d4c (k8s-ai-pocharlies#402, DGX-2132) = la imagen del lab gana el parche 0010 (rutas de decode de las
+#   hyper-connections tras INFERNIX_TMP_HC_DOWN_ROUTE / _HC_INJECT_ROUTE; sin ellas, el motor de 0001-0009) y
+#   infernix_linear_bench: `89497340add5-cu1331-121a-p91bfdffa2089@sha256:9c1e9520…7156f`, run 48437307153. El envoltorio
+#   mata el motor y el nsys huerfanos y espera al :8000 libre antes de cada arranque. Cambian el ConfigMap
+#   qwen4-lab-convert (los parches) y el pod template de qwen4-lab, que sigue a `replicas: 0`: no arranca nada en dgx3.
+# Vuelta: 834d97068e51e0b9cdef14c8ee19316d7003bcb5.
+    targetRevision: 93675d4ce56cfca4f4fef121f5b156b3292b74b8
     path: lab
   destination:
     server: https://kubernetes.default.svc
