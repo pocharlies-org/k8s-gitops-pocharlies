@@ -262,7 +262,12 @@ spec:
 #   mata el motor y el nsys huerfanos y espera al :8000 libre antes de cada arranque. Cambian el ConfigMap
 #   qwen4-lab-convert (los parches) y el pod template de qwen4-lab, que sigue a `replicas: 0`: no arranca nada en dgx3.
 # Vuelta: 834d97068e51e0b9cdef14c8ee19316d7003bcb5.
-    targetRevision: 93675d4ce56cfca4f4fef121f5b156b3292b74b8
+# 10-12: 0fe162ad (k8s-ai-pocharlies#405, DGX-2132) = el 0010 deja la ruta 2 del down [256, 8192] solo hasta T=6 (en
+#   T=7-8 vuelve el sliced-K, 2 us mas rapido alli): imagen `89497340add5-cu1331-121a-p5dbbc5a6e0db@sha256:3a4f8ea6…22495`,
+#   run 48467536731. Cambian el ConfigMap qwen4-lab-convert (los parches) y la imagen del pod template de qwen4-lab,
+#   que sigue a `replicas: 0`: no arranca nada en dgx3.
+# Vuelta: 93675d4ce56cfca4f4fef121f5b156b3292b74b8.
+    targetRevision: 0fe162ad8e2484c35c7da10747453cda7f80dc01
     path: lab
   destination:
     server: https://kubernetes.default.svc
