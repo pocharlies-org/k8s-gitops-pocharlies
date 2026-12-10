@@ -2090,7 +2090,13 @@ spec:
     # 72 MiB de caché (brazo D, Jira 67542): libera ~11 GiB del nodo con tok/s dentro del ruido. Render contra 94eff4e: solo
     # dos args del Deployment llm/qwen4-35b-a3b (--ngram-residency ram→volume, --ngram-cache-mib 16384→72); reinicia Qwen4.
     # ROLLBACK de esto: targetRevision 94eff4ec62ba7103d7b0f85173349372731b794e con el mismo path.
-    targetRevision: ac49e8419791dfa41f1000b21efdde15753a4427
+    # 10-12-2026 (DGX-2132 C5, k8s-ai#404 + #406, squash 0a29a72): Qwen4 en infernix 89497340 + 0001-0010 por digest
+    # (p5dbbc5a6e0db@sha256:3a4f8ea6…) con INFERNIX_TMP_HC_DOWN_ROUTE=2 e INFERNIX_TMP_HC_INJECT_ROUTE=1 (brazo hc2, C3 en el
+    # lab, Jira 67753). Render contra ac49e84: la imagen del Deployment llm/qwen4-35b-a3b (artefacto y motor) y de su
+    # image-cache, y en su env fuera INFERNIX_TMP_NGRAM_PARALLEL_GATHER (valor por defecto) y dentro las dos HC_*; reinicia
+    # Qwen4 (Recreate; lo cubre el fallback de DGX-2158).
+    # ROLLBACK de esto: targetRevision ac49e8419791dfa41f1000b21efdde15753a4427 con el mismo path.
+    targetRevision: 0a29a72e507aa078c9169257281c2a28fae25cde
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
