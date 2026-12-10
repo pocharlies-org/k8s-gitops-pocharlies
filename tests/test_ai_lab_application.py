@@ -36,7 +36,10 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """10-12: 93675d4c (k8s-ai-pocharlies#402, DGX-2132) = el parche 0010 (rutas de decode de las hyper-connections tras
+        """10-12: 0fe162ad (k8s-ai-pocharlies#405, DGX-2132) = la ruta 2 del down [256, 8192] solo hasta T=6 (sliced-K en
+        T=7-8), imagen p5dbbc5a6e0db; el lab sigue a 0. Vuelta: `93675d4ce56cfca4f4fef121f5b156b3292b74b8`.
+
+        10-12: 93675d4c (k8s-ai-pocharlies#402, DGX-2132) = el parche 0010 (rutas de decode de las hyper-connections tras
         INFERNIX_TMP_HC_*) e infernix_linear_bench en la imagen, y el envoltorio que limpia el motor huerfano antes de cada
         arranque; el lab sigue a 0. Vuelta: `834d97068e51e0b9cdef14c8ee19316d7003bcb5`.
 
@@ -99,8 +102,10 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "93675d4ce56cfca4f4fef121f5b156b3292b74b8")
+        self.assertEqual(self.spec["source"]["targetRevision"], "0fe162ad8e2484c35c7da10747453cda7f80dc01")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (el 0010 con la ruta 2 hasta T=8, k8s-ai-pocharlies#402), citado entero.
+        self.assertIn("93675d4ce56cfca4f4fef121f5b156b3292b74b8", comments)
         # Vuelta al pin anterior (Infernix 89497340 + 0001-0009, k8s-ai-pocharlies#397), citado entero.
         self.assertIn("834d97068e51e0b9cdef14c8ee19316d7003bcb5", comments)
         # Vuelta al pin anterior (la ventana del router retirada, k8s-ai-pocharlies#394), citado entero.
