@@ -2086,7 +2086,11 @@ spec:
     # (serve-1x.sh) y su launch-revision. Render contra 9b5e26c: cambian el ConfigMap qwen38fn-b12x-recipe (solo serve-1x.sh)
     # y la anotación del Deployment del tp1, que está a 0 réplicas. El sync no reinicia nada: ni Qwen4 ni el par TP=2.
     # ROLLBACK de esto: targetRevision 9b5e26cc92210f76e81419ce716f4c1b254aa9a4 con el mismo path.
-    targetRevision: 94eff4ec62ba7103d7b0f85173349372731b794e
+    # 10-12-2026 (DGX-2132, k8s-ai#403 squash ac49e84, Dani «Ya, por GitOps»): la tabla n-gram de Qwen4 en modo volume con
+    # 72 MiB de caché (brazo D, Jira 67542): libera ~11 GiB del nodo con tok/s dentro del ruido. Render contra 94eff4e: solo
+    # dos args del Deployment llm/qwen4-35b-a3b (--ngram-residency ram→volume, --ngram-cache-mib 16384→72); reinicia Qwen4.
+    # ROLLBACK de esto: targetRevision 94eff4ec62ba7103d7b0f85173349372731b794e con el mismo path.
+    targetRevision: ac49e8419791dfa41f1000b21efdde15753a4427
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
