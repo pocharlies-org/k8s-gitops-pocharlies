@@ -2096,7 +2096,19 @@ spec:
     # image-cache, y en su env fuera INFERNIX_TMP_NGRAM_PARALLEL_GATHER (valor por defecto) y dentro las dos HC_*; reinicia
     # Qwen4 (Recreate; lo cubre el fallback de DGX-2158).
     # ROLLBACK de esto: targetRevision ac49e8419791dfa41f1000b21efdde15753a4427 con el mismo path.
-    targetRevision: 0a29a72e507aa078c9169257281c2a28fae25cde
+    # 10-12-2026 (DGX-2140, k8s-ai#407 squash 6802c2c): techo de memoria del head de qwen38-flash-next 112Gi -> 64Gi.
+    # Con 112Gi el techo no se tocaba nunca (high-water de 10 días: 68,24 GiB) y el OOM era del NODO: el journal del
+    # arranque muerto acaba en el oom-killer de las 20:03:05Z del 09-12 sin «Killed process» y la máquina vuelve a las
+    # 20:47:16 (INFRA-1724, ocho caídas duras en 17 días). Con 64Gi mata el cgroup al contenedor, el head rearranca
+    # solo y quedan 6,1 GiB para el resto del nodo (head + MemAvailable = 70,1 GiB constantes sobre 121,56 de MemTotal;
+    # la GB10 carga la CUDA al cgroup como memory.stat:kernel, así que un solo número cubre host + GPU).
+    # Render contra 0a29a72: UNA línea cambiada, limits.memory del contenedor vllm del Deployment
+    # llm/qwen38-flash-next-head (ningún ConfigMap cambia de hash, ningún otro objeto se mueve).
+    # El sync REINICIA la head de qwen38-flash-next unos 8 min (medido el 10-12: contenedor arriba 17:14:16Z, primer
+    # 200 de /v1/chat/completions 17:22:01Z): en ese rato qwen38-flash-next no sirve por LiteLLM (mesas y workers).
+    # El worker del TP=2 no se reinicia (no cambia) y worker-sigue-head reengancha con el head nuevo. Qwen4 no se toca.
+    # ROLLBACK de esto: targetRevision 0a29a72e507aa078c9169257281c2a28fae25cde con el mismo path.
+    targetRevision: 6802c2c07b123659ea9cd2a77090b76f3bb337b7
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
