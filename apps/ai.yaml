@@ -2108,7 +2108,27 @@ spec:
     # 200 de /v1/chat/completions 17:22:01Z): en ese rato qwen38-flash-next no sirve por LiteLLM (mesas y workers).
     # El worker del TP=2 no se reinicia (no cambia) y worker-sigue-head reengancha con el head nuevo. Qwen4 no se toca.
     # ROLLBACK de esto: targetRevision 0a29a72e507aa078c9169257281c2a28fae25cde con el mismo path.
-    targetRevision: 6802c2c07b123659ea9cd2a77090b76f3bb337b7
+    # 11-12-2026 (DGX-2182, k8s-ai#408 squash 2739851): techo de memoria del WORKER TP=2 de qwen38-flash-next
+    # (nvidia-dgx/dgx1) 112Gi -> 60Gi. El mismo arreglo del head (DGX-2140) con su propia cuenta: dgx1 tiene 121,63 GiB
+    # y comparte nodo con la voz (omnivoice-tts, stt-turbo) y con el NFS del hf-cache del que tiran dgx2 y dgx3. Con
+    # 112Gi el techo no se tocaba nunca (memory.events max 0 / oom 0; high-water de 14 días 58,05 GiB, de los que
+    # 45,36 son la GPU cargada en memory.stat:kernel) y para tocarlo harían falta 67 GiB de host que el nodo no tiene
+    # (MemAvailable mínimo de 14 días 8,24): el OOM era del NODO, no del contenedor. Con 60Gi queda 1,95 GiB por
+    # encima del peak observado y mata el cgroup al contenedor; con 64Gi (el número del head) MemAvailable saldría
+    # negativa, que es justo el fallo que hay que cerrar. requests.memory sigue en 16Gi (es lo que deja programar el
+    # pod junto a la voz).
+    # Render contra 6802c2c (kubectl kustomize overlays/qwen4-infernix-dgx3-20261208): UNA línea cambiada en 31.514 —
+    # limits.memory del contenedor vllm del Deployment llm/qwen38-flash-next-worker. Ningún ConfigMap cambia de hash,
+    # ningún otro objeto se mueve; el head sigue en 64Gi y el TP=1 de dgx3 en 112Gi (otro nodo, otra cuenta).
+    # El sync REINICIA el worker: ~3-4 min sin qwen38-flash-next por LiteLLM (medido en #407 sobre el mismo par, pesos
+    # calientes: contenedor arriba 01:00:06Z -> «Graph capturing finished» 01:02:52Z). El head no cambia de manifiesto,
+    # pero con el worker caído su engine queda colgado y la liveness (head-engine-vivo.py, failureThreshold 3 x 30 s)
+    # puede matarlo también; si caen los dos el corte sube a ~6-7 min (head PodScheduled->Ready: 3 min 31 s en #407).
+    # AVISO back-off: el pod del worker llega a este pin con restartCount 2, y a ~9 reintentos el kubelet entra en
+    # back-off exponencial (tope 5 min), que convierte una caída de 3 min en una indisponibilidad larga. Si el techo
+    # empieza a dispararse en condiciones normales, el arreglo es bajar el KV por config, no subir el techo.
+    # ROLLBACK de esto: targetRevision 6802c2c07b123659ea9cd2a77090b76f3bb337b7 con el mismo path.
+    targetRevision: 2739851c93853564fc2129374154a58e53fcb0f0
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
