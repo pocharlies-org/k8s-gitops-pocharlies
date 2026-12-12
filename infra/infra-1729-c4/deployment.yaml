@@ -1,6 +1,6 @@
-# PRUEBA C4 de INFRA-1729 — se cierra sin fusionar. Componente compartido clavado
-# a un hostname con afinidad OBLIGATORIA y sin tolerar disk-pressure: el caso del
-# incidente INFRA-1728. La comprobación de la CI debe poner este PR en rojo.
+# PRUEBA C4 de INFRA-1729 (verde) — se cierra sin fusionar. El mismo pin
+# obligatorio a ks5-cp-3 que rechaza la rama INFRA-1729-c4-rojo, con disk-pressure
+# y memory-pressure tolerados: la comprobación de la CI debe dejar pasar este PR.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,6 +28,12 @@ spec:
                     values:
                       - ks5-cp-3
       tolerations:
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+        - key: node.kubernetes.io/memory-pressure
+          operator: Exists
+          effect: NoSchedule
         - key: node-role.kubernetes.io/control-plane
           operator: Exists
           effect: NoSchedule
