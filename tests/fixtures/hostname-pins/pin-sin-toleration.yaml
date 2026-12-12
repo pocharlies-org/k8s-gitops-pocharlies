@@ -55,6 +55,9 @@ metadata:
   namespace: argocd
 spec:
   project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agentgateway
   source:
     repoURL: https://github.com/pocharlies-org/k8s-agentgateway-pocharlies
     targetRevision: main
