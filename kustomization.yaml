@@ -8,6 +8,7 @@ resources:
   - legacy/postgres-shared.yaml
   - infra/infra.yaml
   - infra/keycloak-sso.yaml
+  - infra/keycloak-next.yaml
   - infra/keda.yaml
   - infra/observability.yaml
   - infra/backup-hub.yaml
