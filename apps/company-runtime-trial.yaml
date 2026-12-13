@@ -1,13 +1,16 @@
 # SC-3961: ensayo AISLADO del ejecutor de compañía (namespace company-runtime-trial). No consume la
 # cola real, no escribe Jira, no publica observado productivo; el ejecutor del x86 sigue mandando.
 # targetRevision fijado al commit exacto verificado (eb932ff3 = PR #2: digest d682f09b en la CEL de
-# admisión, CI verde). Sin finalizer a propósito (runbook del repo, "no automatic cleanup"): borrar la
-# Application no debe cascada-destruir el namespace del ensayo ni su estado.
+# admisión, CI verde).
+# SC-7584 (F4, Dani 13-12): el ensayo se retira con la compañía. Paso 1: el finalizer, para que el prune de la
+# Application (paso 2, otro PR) borre en cascada su namespace, cuota, VAP y PriorityClass (0 pods, sin PVC).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: company-runtime-trial
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
   annotations:
     link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-company-runtime-pocharlies
   labels:
