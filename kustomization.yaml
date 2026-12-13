@@ -206,7 +206,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
+      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|keycloak-next|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
     patch: |-
       - op: add
         path: /spec/ignoreDifferences/-
@@ -263,7 +263,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: k8s-infra
+      name: ^(k8s-infra|keycloak-next)$
     patch: |-
       # 2026-10-29 (INFRA-1026): el CRD ingressroutes.traefik.io declara
       # `default: minimal` en spec.routes[].observability.traceVerbosity y el
