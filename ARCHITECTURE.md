@@ -63,6 +63,16 @@ Un solo «cliente»: ArgoCD.
 | Medición de cola CI | `ci-queue/ci_queue.py` (cliente, clasificador, percentiles, pools) + CLI `scripts/ci_queue_report.py` | `ci-queue/`, `scripts/` | informe de diagnóstico y medición 48 h (INFRA-547/551) |
 | Exporter de cola CI | `ci-queue/exporter.py` + `ci-queue/kustomization.yaml` (Deployment, Service, token por generator `GithubAccessToken` de external-secrets — sin PAT) | `ci-queue/`, Application `infra/ci-queue-exporter.yaml` | scrape `ci_queue_*` en ns monitoring → reglas ARC en observability (INFRA-550) |
 | Runbooks | evacuar nodo, restore etcd/Velero, unseal de Vault | `docs/runbook-*.md` | operación |
+| Comprobación de pines de hostname | `scripts/check_hostname_pin_tolerations.py` | `scripts/` | CI (job de manifiestos) |
+
+**Regla de los values (INFRA-1729): un componente compartido clavado a un hostname con afinidad obligatoria tolera
+todo taint que ese nodo pueda adquirir (disk-pressure, y memory-pressure); si no, no se clava.** La escribió el
+incidente INFRA-1728 (11-12-2026): ks5-cp-3 entró en DiskPressure con su taint `node.kubernetes.io/disk-pressure:NoSchedule`
+y `argocd-repo-server` y `agentgateway-mcp`, clavados a ese hostname con `requiredDuringSchedulingIgnoredDuringExecution`
+y sin tolerarlo, se quedaron `Pending` sin alternativa — sin repo-server todas las Applications pasan a `ComparisonError`
+y las rutas MCP dan 503. La cumple `scripts/check_hostname_pin_tolerations.py` en el job de manifiestos de la CI: recorre
+manifiestos, values de chart y los `helm.values` en línea de las Applications, y falla la PR si encuentra un pin sin la
+toleración. Con afinidad PREFERIDA o sin pin no dice nada: ahí el scheduler tiene adónde moverse.
 
 ## 5. Cómo se construye aquí
 
@@ -88,6 +98,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'     # contrato synapse-sre-
 kustomize build .                                         # reusable-ci con kustomize_paths ". ci-queue"
 kustomize build ci-queue                                  # el exporter no cuelga del raíz: la CI lo construye aparte
 bash scripts/verify_arc_runner_render.sh
+python3 scripts/check_hostname_pin_tolerations.py          # pines de hostname vs. taints (INFRA-1729)
 python3 scripts/ci_queue_report.py --org pocharlies-org --days 7   # informe de cola (requiere gh auth)
 ```
 Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/test_ci_queue.py`, 12 en
