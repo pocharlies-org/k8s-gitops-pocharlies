@@ -267,7 +267,12 @@ spec:
 #   run 48467536731. Cambian el ConfigMap qwen4-lab-convert (los parches) y la imagen del pod template de qwen4-lab,
 #   que sigue a `replicas: 0`: no arranca nada en dgx3.
 # Vuelta: 93675d4ce56cfca4f4fef121f5b156b3292b74b8.
-    targetRevision: 0fe162ad8e2484c35c7da10747453cda7f80dc01
+# 13-12: 83866c67 (k8s-ai-pocharlies#411, DGX-2210) = piloto LoRA de Qwen3.8-Flash-Next para el triaje de soporte: entra el Job
+#   qwen38-lab-lora-1 (GPU, app qwen38-lab, 100Gi) con su ConfigMap. Aplicar este pin ARRANCA el Job en dgx3: solo con la
+#   ventana `dgx3-ventana creative sin-llm` en ready (abierta por Dani el 13-12, item 1805). El Deployment qwen4-lab sigue a 0.
+#   El Job descarga UD-Q3_K_XL (83 GiB) a /srv/ai-lab/models, entrena y evalua; los datos viven en /srv/ai-lab/lora-triaje.
+# Vuelta: 0fe162ad8e2484c35c7da10747453cda7f80dc01 (el Job, si sigue vivo, lo poda ArgoCD con prune).
+    targetRevision: 83866c676fc34e2a23dac89865ed9b0600078dee
     path: lab
   destination:
     server: https://kubernetes.default.svc

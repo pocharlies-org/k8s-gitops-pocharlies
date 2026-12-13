@@ -102,8 +102,11 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "0fe162ad8e2484c35c7da10747453cda7f80dc01")
+        self.assertEqual(self.spec["source"]["targetRevision"], "83866c676fc34e2a23dac89865ed9b0600078dee")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (DGX-2132, el 0010 hasta T=6, k8s-ai-pocharlies#405), citado entero: el pin de DGX-2210
+        # (k8s-ai-pocharlies#411) solo añade el Job del piloto LoRA de triaje, que corre en la ventana sin LLM de dgx3.
+        self.assertIn("0fe162ad8e2484c35c7da10747453cda7f80dc01", comments)
         # Vuelta al pin anterior (el 0010 con la ruta 2 hasta T=8, k8s-ai-pocharlies#402), citado entero.
         self.assertIn("93675d4ce56cfca4f4fef121f5b156b3292b74b8", comments)
         # Vuelta al pin anterior (Infernix 89497340 + 0001-0009, k8s-ai-pocharlies#397), citado entero.
