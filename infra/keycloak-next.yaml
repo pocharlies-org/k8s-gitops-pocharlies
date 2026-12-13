@@ -1,0 +1,36 @@
+# INFRA-1760 — Keycloak (auth-next, el login de toda la compañía) sale de la
+# Application k8s-infra a la suya propia (patrón keycloak-sso / postgres-shared):
+# sus ~40 Jobs PostSync dejan de correr en cada sync de la infraestructura y
+# siguen corriendo aquí cuando cambian sus manifiestos. El render vive en
+# k8s-infra/platform/keycloak-next (k8s-infra#695 lo quitó del kustomization
+# raíz). Spec decidido por devops (nota-devops-traspaso.md de INFRA-1760).
+#
+# prune: false como en infra: adopta los recursos vivos (mismo UID, solo cambia
+# la anotación tracking-id) y nunca borra realms, clients ni sus secretos.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak-next
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-infra-pocharlies
+    argocd.argoproj.io/manifest-generate-paths: .
+  labels:
+    e-dani.com/tier: infra
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-infra-pocharlies
+    targetRevision: main
+    path: platform/keycloak-next
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    retry:
+      limit: 0
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
