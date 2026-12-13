@@ -102,8 +102,10 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8")
+        self.assertEqual(self.spec["source"]["targetRevision"], "eb0ed13e18e6871b31863c7168e0ce388c940225")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (DGX-2210, qwen38-lab-lora-2, k8s-ai-pocharlies#414), citado entero.
+        self.assertIn("4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8", comments)
         # Vuelta al pin anterior (DGX-2210, qwen38-lab-lora-1, k8s-ai-pocharlies#411), citado entero.
         self.assertIn("83866c676fc34e2a23dac89865ed9b0600078dee", comments)
         # Vuelta al pin anterior (DGX-2132, el 0010 hasta T=6, k8s-ai-pocharlies#405), citado entero: el pin de DGX-2210

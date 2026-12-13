@@ -276,7 +276,11 @@ spec:
 #   frente a unsloth, que pide <5): datasets 4.8.5 y el Job pasa a qwen38-lab-lora-2, que reanuda (ARRANCA en dgx3, misma
 #   ventana creative sin-llm). ArgoCD poda el -1 (Failed).
 # Vuelta: 83866c676fc34e2a23dac89865ed9b0600078dee.
-    targetRevision: 4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8
+# 13-12: eb0ed13e (k8s-ai-pocharlies#415, DGX-2210) = el Job qwen38-lab-lora-2 paró en el humo de Unsloth (pide `offload_folder`)
+#   y sale de lab/ a tools/fixtures/lab/: ArgoCD lo poda y su TTL ya no lo recrea fuera de la ventana. Queda el ConfigMap
+#   qwen38-lab-lora y el Deployment qwen4-lab a 0: aplicar este pin no arranca nada en dgx3.
+# Vuelta: 4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8.
+    targetRevision: eb0ed13e18e6871b31863c7168e0ce388c940225
     path: lab
   destination:
     server: https://kubernetes.default.svc
