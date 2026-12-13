@@ -96,7 +96,6 @@ resources:
   - apps/company-crm.yaml
   - apps/canal.yaml
   - apps/oficinas.yaml
-  - apps/company-runtime-trial.yaml
   - apps/correo.yaml
   - apps/cv.yaml
   - apps/blog.yaml
