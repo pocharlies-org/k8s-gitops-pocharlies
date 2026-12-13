@@ -58,16 +58,14 @@ configs:
     # gatean el sync; las demas Jobs conservan el comportamiento de siempre
     # (Progressing mientras corren, Healthy al Complete, Degraded al Failed).
     # Como en SC-2082, el script devuelve SIEMPRE un health con status.
+    # INFRA-1765 (13-12): la anotacion cubre tambien la Job EN CURSO. Un importador
+    # largo (hindsight-importador-gmail-alpha, ~24 h) dejaba la operacion de sync
+    # de su app en Running toda la carga ("waiting for healthy state of
+    # batch/Job/..."), bloqueando cualquier otro cambio de la app. Con la anotacion,
+    # suspendida o corriendo = Healthy; Failed sigue siendo Degraded y Complete,
+    # Healthy. Sin la anotacion, nada cambia.
     resource.customizations.health.batch_Job: |
       health = { status = 'Progressing', message = 'Job: esperando finalizacion' }
-      if obj.spec.suspend == true and obj.metadata.annotations ~= nil
-          and obj.metadata.annotations['argocd.argoproj.io/ignore-healthcheck'] == 'true' then
-        health = {
-          status = 'Healthy',
-          message = 'Job suspendida a proposito (ignore-healthcheck): no gatea el sync'
-        }
-        return health
-      end
       if obj.status ~= nil and obj.status.conditions ~= nil then
         for i, condition in ipairs(obj.status.conditions) do
           if condition.type == 'Failed' and condition.status == 'True' then
@@ -79,6 +77,13 @@ configs:
             return health
           end
         end
+      end
+      if obj.metadata.annotations ~= nil
+          and obj.metadata.annotations['argocd.argoproj.io/ignore-healthcheck'] == 'true' then
+        health = {
+          status = 'Healthy',
+          message = 'Job suspendida o en curso a proposito (ignore-healthcheck): no gatea el sync'
+        }
       end
       return health
     timeout.reconciliation: 60s

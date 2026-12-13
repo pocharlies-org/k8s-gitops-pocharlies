@@ -30,6 +30,15 @@ class ArgocdCmCustomizationsTest(unittest.TestCase):
         self.assertIn("status = 'Healthy'", self.cm[key])
         self.assertNotIn("resource.customizations.health.batch/CronJob", self.cm)
 
+    def test_job_ignore_healthcheck_never_hides_a_failure(self) -> None:
+        # INFRA-1765: con la anotacion, una Job suspendida o en curso es Healthy (no gatea el
+        # sync de su app), pero el Failed se mira ANTES: una carga rota sigue saliendo Degraded.
+        lua = self.cm["resource.customizations.health.batch_Job"]
+        failed = lua.index("condition.type == 'Failed'")
+        ignore = lua.index("['argocd.argoproj.io/ignore-healthcheck'] == 'true'")
+        self.assertLess(failed, ignore)
+        self.assertNotIn("obj.spec.suspend == true", lua)
+
     def test_every_health_script_returns_its_table(self) -> None:
         # SC-2082: sin `return` el script da nil, ArgoCD lo lee como un health vacio (ni
         # Healthy ni Degraded) y el sync multi-paso espera "healthy state of" para siempre.
