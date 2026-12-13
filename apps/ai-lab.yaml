@@ -272,7 +272,11 @@ spec:
 #   ventana `dgx3-ventana creative sin-llm` en ready (abierta por Dani el 13-12, item 1805). El Deployment qwen4-lab sigue a 0.
 #   El Job descarga UD-Q3_K_XL (83 GiB) a /srv/ai-lab/models, entrena y evalua; los datos viven en /srv/ai-lab/lora-triaje.
 # Vuelta: 0fe162ad8e2484c35c7da10747453cda7f80dc01 (el Job, si sigue vivo, lo poda ArgoCD con prune).
-    targetRevision: 83866c676fc34e2a23dac89865ed9b0600078dee
+# 13-12: 4f2a9d47 (k8s-ai-pocharlies#414, DGX-2210) = el Job qwen38-lab-lora-1 bajó el GGUF y paró en pip (datasets==5.2.0
+#   frente a unsloth, que pide <5): datasets 4.8.5 y el Job pasa a qwen38-lab-lora-2, que reanuda (ARRANCA en dgx3, misma
+#   ventana creative sin-llm). ArgoCD poda el -1 (Failed).
+# Vuelta: 83866c676fc34e2a23dac89865ed9b0600078dee.
+    targetRevision: 4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8
     path: lab
   destination:
     server: https://kubernetes.default.svc
