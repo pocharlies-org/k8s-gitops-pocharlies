@@ -66,6 +66,7 @@ resources:
   - apps/libreplay.yaml
   - apps/libreplay-staging.yaml
   - apps/litellm.yaml
+  - apps/litellm-canary.yaml
   - apps/langfuse.yaml
   - apps/shopify-bundles.yaml
   - apps/shopify-chatbot.yaml
