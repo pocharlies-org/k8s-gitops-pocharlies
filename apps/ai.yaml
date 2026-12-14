@@ -2128,7 +2128,7 @@ spec:
     # back-off exponencial (tope 5 min), que convierte una caída de 3 min en una indisponibilidad larga. Si el techo
     # empieza a dispararse en condiciones normales, el arreglo es bajar el KV por config, no subir el techo.
     # ROLLBACK de esto: targetRevision 6802c2c07b123659ea9cd2a77090b76f3bb337b7 con el mismo path.
-    targetRevision: 2739851c93853564fc2129374154a58e53fcb0f0
+    targetRevision: 8d6b58222207751d55d3c889ec9f06003cb44d3a
     path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
