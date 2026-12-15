@@ -2148,7 +2148,9 @@ spec:
     # 15-12 21:xxZ (Dani: «vamos al objetivo, olvídate del qwen38 por ahora»): vuelve la ventana con la forma tp3-triangle
     # de 1M (k8s-ai#421, d6a1e5f) sobre la pila de host que califica upstream: 7.0.0-1019-nvidia-64k con kho=off, driver
     # 580.178.04 y Memory Saver del 580 (dgx-infra#2787). Vuelta: 8d6b582 + overlays/qwen4-infernix-dgx3-20261208.
-    targetRevision: d6a1e5f9634411dd7460004e9686b887035846bb
+    # 15-12 21:30Z: misma forma de 1M en f278740 (k8s-ai#424): su PreSync pasa el `error` del árbitro por el CrashLoop
+    # de qwen38-flash-next-worker-dgx3 (OOM junto a qwen4), que la ventana poda; con d6a1e5f abortaba cinco veces.
+    targetRevision: f278740f36357f32ec9ddc106ddb58882b2c8770
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
