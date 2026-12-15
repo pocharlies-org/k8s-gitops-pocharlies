@@ -481,6 +481,11 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: stt-turbo }
+      # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml):
+      # nace a 0 y lo sube su PostSync; sin esto el selfHeal lo baja y la sync entra en bucle con el PostSync.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: stt-turbo-dgx3 }
       # 14-08 F2/F3: el 27B fusionado.
       - op: add
         path: /spec/ignoreDifferences/-

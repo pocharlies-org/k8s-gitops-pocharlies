@@ -2232,7 +2232,8 @@ spec:
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml)
-    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0.
+    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0. La lista viva la pone el
+    # patch de ignoreDifferences de la raíz (kustomization.yaml), que reemplaza esta: la entrada va en los dos.
     - group: apps
       kind: Deployment
       name: stt-turbo-dgx3
