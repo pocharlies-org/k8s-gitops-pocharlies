@@ -2152,7 +2152,9 @@ spec:
     # de qwen38-flash-next-worker-dgx3 (OOM junto a qwen4), que la ventana poda; con d6a1e5f abortaba cinco veces.
     # 15-12 22:xxZ (Dani): con la voz, como el modo llm de qwen38: KV 3,0 GiB por rango, OmniVoice en dgx1 y Whisper en
     # dgx3 (stt-turbo-dgx3) tras cargar DeepSeek (k8s-ai#425).
-    targetRevision: 018bb605b78bb94bda1994c750a583b28d8cc52b
+    # 15-12 22:5xZ (Dani: «móntalo con los 4,91 GB de caché»): KV de vuelta a 4,91 GiB por rango y Whisper de dgx3 con
+    # caché HF local (el nfs-warm del x86 no se exporta a dgx3) (k8s-ai#426).
+    targetRevision: e6afb8c6cd58ab2b44f422ea18a2dd801525a3b4
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
