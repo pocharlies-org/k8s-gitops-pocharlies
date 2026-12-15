@@ -2154,7 +2154,9 @@ spec:
     # dgx3 (stt-turbo-dgx3) tras cargar DeepSeek (k8s-ai#425).
     # 15-12 22:5xZ (Dani: «móntalo con los 4,91 GB de caché»): KV de vuelta a 4,91 GiB por rango y Whisper de dgx3 con
     # caché HF local (el nfs-warm del x86 no se exporta a dgx3) (k8s-ai#426).
-    targetRevision: e6afb8c6cd58ab2b44f422ea18a2dd801525a3b4
+    # 15-12 23:xxZ (Dani: «limpia el whisper que ocupe 2,4 GB»): stt-turbo-dgx3 con MALLOC_ARENA_MAX=2; sus 24 arenas de
+    # glibc eran 1,48 GiB de los 2,39 de anon (k8s-ai#428).
+    targetRevision: 87010563d898fab0c3d439b4031c51133f9445a5
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
