@@ -2128,8 +2128,18 @@ spec:
     # back-off exponencial (tope 5 min), que convierte una caída de 3 min en una indisponibilidad larga. Si el techo
     # empieza a dispararse en condiciones normales, el arreglo es bajar el KV por config, no subir el techo.
     # ROLLBACK de esto: targetRevision 6802c2c07b123659ea9cd2a77090b76f3bb337b7 con el mismo path.
-    targetRevision: 8d6b58222207751d55d3c889ec9f06003cb44d3a
-    path: overlays/qwen4-infernix-dgx3-20261208
+    # 15-12-2026 (DGX-2240, Dani 14-12): VENTANA DE PRUEBA de DeepSeek-V4.1-Flash-1214 en TP=3 sobre los tres Sparks
+    # (k8s-ai#416, squash 54f5a49). Fusionar esto la ABRE: el prune borra los cuatro servidores LLM de los Sparks (head y
+    # worker de qwen38, el TP=1 de dgx3 y qwen4-35b-a3b), la pausa PreSync deja el árbitro en sync-paused con la marca
+    # `window` y la voz a 0, y arrancan los tres rangos de DeepSeek (Service llm/deepseek-v41-flash). Durante la ventana
+    # qwen38-flash-next cae al respaldo de Alibaba en LiteLLM. La abre y la cierra una persona; nada la programa.
+    # Antes de fusionar (dgx-infra services/gb10-ds41f-ventana): `nfs-export.sh apply` en dgx2 y `host-tuning.sh apply`
+    # en los tres, y el árbitro en `ready`.
+    # VUELTA (PR aparte): targetRevision 54f5a49174208f230a715e70912b7521bb352e7e con path
+    # overlays/qwen4-infernix-dgx3-20261208 (el vivo de 8d6b582 más la pausa con la marca opcional); después, revert de
+    # los dos scripts de host.
+    targetRevision: 54f5a49174208f230a715e70912b7521bb352e7e
+    path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
