@@ -2138,7 +2138,7 @@ spec:
     # VUELTA (PR aparte): targetRevision 54f5a49174208f230a715e70912b7521bb352e7e con path
     # overlays/qwen4-infernix-dgx3-20261208 (el vivo de 8d6b582 más la pausa con la marca opcional); después, revert de
     # los dos scripts de host.
-    targetRevision: 54f5a49174208f230a715e70912b7521bb352e7e
+    targetRevision: 1df3d5ab6858674c46c86042ddc2580da48800c7
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
