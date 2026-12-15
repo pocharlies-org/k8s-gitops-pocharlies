@@ -2141,9 +2141,9 @@ spec:
     # 15-12 (Dani: «hacemos A con el driver 615.71.09»): la ventana pasa a la forma tp3-triangle completa (1M de contexto,
     # 16 flujos, KV 4,91 GiB; k8s-ai#421, squash d6a1e5f). Exige kernel 7.0.0-1019-nvidia-64k, driver 615.71.09 y Memory
     # Saver en los tres Sparks (dgx-infra services/gb10-ds41f-ventana/host-stack.sh). La vuelta no cambia.
-    # 15-12 16:55Z: con la forma completa los tres rangos se cuelgan al cargar el modelo (cuMemcpyDtoHAsync que no vuelve,
-    # sin Xid). Bisección: la forma recortada de antes (1df3d5a) sobre la pila nueva de 64K para separar pila y tamaño.
-    targetRevision: 1df3d5ab6858674c46c86042ddc2580da48800c7
+    # 15-12 17:30Z (Dani, opción 1): la de 1M en 64 KiB + Memory Saver + 615 se cuelga al cargar (también la recortada);
+    # en 6.17 4 KiB + 615 arranca. tp3-triangle-4k con los tamaños de upstream (KV 2,20 GiB, lotes 4096; k8s-ai#423).
+    targetRevision: 3d0f329093784f246f324c3431da4be4930ef3df
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
