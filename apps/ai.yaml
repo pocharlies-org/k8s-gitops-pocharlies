@@ -2143,8 +2143,10 @@ spec:
     # Saver en los tres Sparks (dgx-infra services/gb10-ds41f-ventana/host-stack.sh). La vuelta no cambia.
     # 15-12 17:30Z (Dani, opción 1): la de 1M en 64 KiB + Memory Saver + 615 se cuelga al cargar (también la recortada);
     # en 6.17 4 KiB + 615 arranca. tp3-triangle-4k con los tamaños de upstream (KV 2,20 GiB, lotes 4096; k8s-ai#423).
-    targetRevision: 3d0f329093784f246f324c3431da4be4930ef3df
-    path: overlays/ds41f-ventana-20261214
+    # 15-12-2026 (DGX-2243): close the DeepSeek window and restore the merged
+    # Qwen3.8 NFS + single-copy Qwen4 production overlay.
+    targetRevision: 8d6b58222207751d55d3c889ec9f06003cb44d3a
+    path: overlays/qwen4-infernix-dgx3-20261208
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
