@@ -2145,8 +2145,11 @@ spec:
     # en 6.17 4 KiB + 615 arranca. tp3-triangle-4k con los tamaños de upstream (KV 2,20 GiB, lotes 4096; k8s-ai#423).
     # 15-12-2026 (DGX-2243): close the DeepSeek window and restore the merged
     # Qwen3.8 NFS + single-copy Qwen4 production overlay.
-    targetRevision: 8d6b58222207751d55d3c889ec9f06003cb44d3a
-    path: overlays/qwen4-infernix-dgx3-20261208
+    # 15-12 21:xxZ (Dani: «vamos al objetivo, olvídate del qwen38 por ahora»): vuelve la ventana con la forma tp3-triangle
+    # de 1M (k8s-ai#421, d6a1e5f) sobre la pila de host que califica upstream: 7.0.0-1019-nvidia-64k con kho=off, driver
+    # 580.178.04 y Memory Saver del 580 (dgx-infra#2787). Vuelta: 8d6b582 + overlays/qwen4-infernix-dgx3-20261208.
+    targetRevision: d6a1e5f9634411dd7460004e9686b887035846bb
+    path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
