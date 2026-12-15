@@ -2138,7 +2138,10 @@ spec:
     # VUELTA (PR aparte): targetRevision 54f5a49174208f230a715e70912b7521bb352e7e con path
     # overlays/qwen4-infernix-dgx3-20261208 (el vivo de 8d6b582 más la pausa con la marca opcional); después, revert de
     # los dos scripts de host.
-    targetRevision: 1df3d5ab6858674c46c86042ddc2580da48800c7
+    # 15-12 (Dani: «hacemos A con el driver 615.71.09»): la ventana pasa a la forma tp3-triangle completa (1M de contexto,
+    # 16 flujos, KV 4,91 GiB; k8s-ai#421, squash d6a1e5f). Exige kernel 7.0.0-1019-nvidia-64k, driver 615.71.09 y Memory
+    # Saver en los tres Sparks (dgx-infra services/gb10-ds41f-ventana/host-stack.sh). La vuelta no cambia.
+    targetRevision: d6a1e5f9634411dd7460004e9686b887035846bb
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
