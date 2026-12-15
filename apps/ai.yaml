@@ -2150,7 +2150,9 @@ spec:
     # 580.178.04 y Memory Saver del 580 (dgx-infra#2787). Vuelta: 8d6b582 + overlays/qwen4-infernix-dgx3-20261208.
     # 15-12 21:30Z: misma forma de 1M en f278740 (k8s-ai#424): su PreSync pasa el `error` del árbitro por el CrashLoop
     # de qwen38-flash-next-worker-dgx3 (OOM junto a qwen4), que la ventana poda; con d6a1e5f abortaba cinco veces.
-    targetRevision: f278740f36357f32ec9ddc106ddb58882b2c8770
+    # 15-12 22:xxZ (Dani): con la voz, como el modo llm de qwen38: KV 3,0 GiB por rango, OmniVoice en dgx1 y Whisper en
+    # dgx3 (stt-turbo-dgx3) tras cargar DeepSeek (k8s-ai#425).
+    targetRevision: 018bb605b78bb94bda1994c750a583b28d8cc52b
     path: overlays/ds41f-ventana-20261214
   destination:
     server: https://kubernetes.default.svc
@@ -2227,6 +2229,13 @@ spec:
     - group: apps
       kind: Deployment
       name: omnivoice-tts-cpu
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml)
+    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0.
+    - group: apps
+      kind: Deployment
+      name: stt-turbo-dgx3
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     # vLLM resident on the GB10 (dgx2): the gpu_arbiter scales it 0<->1 to free the
