@@ -105,3 +105,11 @@ speaker:
     key: dedicated
     operator: Equal
     value: llm
+  # INFRA-1729: el speaker esta clavado a ubuntu y dgx3 por afinidad obligatoria: tiene
+  # que tolerar los taints de presion que esos nodos pueden adquirir.
+  - effect: NoSchedule
+    key: node.kubernetes.io/disk-pressure
+    operator: Exists
+  - effect: NoSchedule
+    key: node.kubernetes.io/memory-pressure
+    operator: Exists
