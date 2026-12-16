@@ -2165,7 +2165,10 @@ spec:
     # por encima de 4-5 en curso la salida total no pasa de ~120 tok/s y cada petición cae a ~5 tok/s. El hash nuevo del
     # ConfigMap ds41f-tp3-serve rearranca los tres rangos.
     # ROLLBACK de esto: targetRevision e9996f1c7fcd104bef3e1a4bda9b68de057dcaff con el mismo path.
-    targetRevision: 0e87ad260e7076ef7660b435c879d7691d13d641
+    # 16-12 (DGX-2293, Dani: «sube a 12 el deepseek local»): --max-num-seqs 12 (k8s-ai#444). Con 8 el motor estuvo lleno
+    # 21 de 60 min con ~19 s de cola; de 8 a 13 en curso cada petición sigue a ~5-6 tok/s y la salida total sube a ~170.
+    # ROLLBACK de esto: targetRevision 0e87ad260e7076ef7660b435c879d7691d13d641 con el mismo path.
+    targetRevision: 525a64f34575f2ffb3b4065e41fcfe97b676df24
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
