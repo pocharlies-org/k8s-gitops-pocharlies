@@ -2156,8 +2156,13 @@ spec:
     # caché HF local (el nfs-warm del x86 no se exporta a dgx3) (k8s-ai#426).
     # 15-12 23:xxZ (Dani: «limpia el whisper que ocupe 2,4 GB»): stt-turbo-dgx3 con MALLOC_ARENA_MAX=2; sus 24 arenas de
     # glibc eran 1,48 GiB de los 2,39 de anon (k8s-ai#428).
-    targetRevision: 87010563d898fab0c3d439b4031c51133f9445a5
-    path: overlays/ds41f-ventana-20261214
+    # 16-12 (Dani: «tener las 3 ventanas y por defecto la de deepseek»): fin de la ventana. `ai` pasa al render de los tres
+    # modos (k8s-ai#431, overlays/tres-modos-20261216): qwen38, qwen4 y los rangos de DeepSeek nacen a 0 y los gobierna el
+    # árbitro (selector llm-qwen | creative | llm-ds, DGX-2254/DGX-2264). Traspaso: Dani pulsó llm-ds con la ventana en
+    # sync-paused; el PreSync deja la pausa tal cual y el PostSync, en llm-ds, sube rangos y voz y la quita sin tocar el perfil.
+    # Los rangos ya están en el ignoreDifferences (k8s-gitops#967): la sync no para el DeepSeek que sirve.
+    targetRevision: e9996f1c7fcd104bef3e1a4bda9b68de057dcaff
+    path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
