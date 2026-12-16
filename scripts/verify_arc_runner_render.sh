@@ -320,7 +320,7 @@ assert shared_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"
 # arc-k8s (scaleSetLabels -> spec.runnerScaleSetLabels), de modo que
 # `runs-on: arc-k8s` lo casa igual que al scale set compartido.
 # 2026-11-16 (INFRA-1397): minRunners = maxRunners = 4 (eran 8: con 8 ocupados
-# atlantic quedaba al 96-99 % de CPU y paseo-0 perdia). Atlantic es la primera
+# atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia). Atlantic es la primera
 # prioridad del pool: 4 runners calientes y registrados siempre libres, a los
 # que GitHub da primero los jobs en cola (no hay prioridad explicita en ARC).
 expected_selector_atlantic = {
@@ -341,7 +341,7 @@ assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
 # Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU, sidecar.
 # Unica excepcion (SC-6845, 27-11): los REQUESTS de cpu del runner y de DinD son
 # reales solo en atlantic (500m y 250m frente a 100m y 50m), porque sus 4 runners
-# calientes comparten nodo con company-0 y paseo-0 (SC-6795). Se compara sin
+# calientes comparten nodo con supervisor-0 y orca-atlantic-0 (SC-6795). Se compara sin
 # `resources` y despues se fijan aqui los valores de atlantic: la divergencia
 # es solo esa, ni memoria ni limites. tests/test_arc_k8s_atlantic.py espeja.
 def _strip_resources(containers):
@@ -625,8 +625,8 @@ runner_env = {item["name"]: item.get("value") for item in shared_runner["env"]}
 assert runner_env["DOCKER_HOST"] == "unix:///var/run/docker.sock"
 # INFRA-972: ephemeral-storage acota lo que un build escribe en md3 (el disco
 # raiz que comparte con Harbor); sin limite, kubelet no puede expulsarlo.
-# SC-6551 (25-11): limites 4Gi->8Gi y 10Gi->20Gi (el npm ci del monorepo de
-# paseo alcanzo 4093.7/4096 MiB y mato al runner dos veces); requests intactos.
+# SC-6551 (25-11): limites 4Gi->8Gi y 10Gi->20Gi (el npm ci de un monorepo
+# react-native alcanzo 4093.7/4096 MiB y mato al runner dos veces); requests intactos.
 assert shared_runner["resources"] == {
     "requests": {"cpu": "100m", "memory": "1Gi", "ephemeral-storage": "2Gi"},
     "limits": {"cpu": "2", "memory": "8Gi", "ephemeral-storage": "20Gi"},

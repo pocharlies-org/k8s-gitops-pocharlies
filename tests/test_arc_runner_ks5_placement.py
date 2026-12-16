@@ -186,7 +186,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # el corte, los slices de "name: dind"/"name: runner" se comían también
         # el bloque de arc-k8s-atlantic, que desde entonces lleva requests de
         # cpu mayores a propósito (runner 1, dind 500m: comparten nodo con
-        # company-0/paseo-0, ver tests/test_arc_k8s_atlantic.py) y falseaba
+        # supervisor-0/orca-atlantic-0, ver tests/test_arc_k8s_atlantic.py) y falseaba
         # esta comprobación sobre el pool de x86.
         shared_doc = self.shared_values.split("name: arc-k8s-atlantic", 1)[0]
         externals = shared_doc.split("name: init-dind-externals", 1)[1]
