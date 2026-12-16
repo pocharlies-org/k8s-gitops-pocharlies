@@ -6,10 +6,14 @@
 # coinciden, manda el OBJETO VIVO. Los valores de una release se quedan obsoletos
 # en cuanto alguien parchea el objeto a mano.
 #
-# El `speaker` esta clavado en `kubernetes.io/hostname: ubuntu` a proposito: es el
-# unico nodo en la LAN de casa que puede anunciar por ARP las IPs del pool. Si lo
-# sueltas, MetalLB anuncia desde un nodo de OVH y las IPs de la LAN dejan de
-# responder. Los IPAddressPool/L2Advertisement NO los define este chart.
+# El `speaker` corre SOLO en los nodos de la LAN de casa: `ubuntu` (x86) y `dgx3`
+# (192.168.50.143 en enP7s7, en SAI; DNS-DGX3, 16-12-2026). Son los unicos nodos que
+# pueden anunciar por ARP las IPs del pool. Si lo sueltas a mas nodos, MetalLB anuncia
+# desde un nodo de OVH y las IPs de la LAN dejan de responder. Que nodo anuncia que IP
+# lo decide el `nodeSelectors` de cada L2Advertisement (k8s-infra-pocharlies,
+# networking/metallb/ippool.yaml), no este chart: `lan-l2` solo en `ubuntu` (.240 y .242,
+# traefik-lan y mosquitto-lan) y `dns-l2` solo en `dgx3` (.241, adguard-dns). Los
+# IPAddressPool/L2Advertisement NO los define este chart.
 #
 # Sondas y CPU del speaker (SC-2807, 28-10): ubuntu se satura de madrugada con las
 # tareas de backup (load1 medido 495-783, 200-270 tareas en D). Con las sondas por
@@ -71,8 +75,18 @@ speaker:
         requests:
           cpu: 5m
           memory: 16Mi
-  nodeSelector:
-    kubernetes.io/hostname: ubuntu
+  # Sin `nodeSelector` propio: queda el del chart (`kubernetes.io/os: linux`) y el
+  # reparto por hostname lo hace la afinidad (un nodeSelector no admite `In [a, b]`).
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                  - ubuntu
+                  - dgx3
   reloader:
     resources:
       limits:
