@@ -486,6 +486,18 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: stt-turbo-dgx3 }
+      # 16-12 DGX-2240: los tres rangos de DeepSeek-V4.1-Flash del carril permanente (k8s-ai overlays/tres-modos-20261216,
+      # perfil llm-ds de DGX-2254) nacen a 0 en git y sus réplicas son del árbitro. Esta entrada va ANTES de que `ai` pase a
+      # ese path: con RespectIgnoreDifferences, la sync del traspaso no baja a 0 el DeepSeek que ya sirve la ventana.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank1 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank2 }
       # 14-08 F2/F3: el 27B fusionado.
       - op: add
         path: /spec/ignoreDifferences/-
