@@ -148,9 +148,9 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   en frío a la vez lo llevaron al 89-100 % de utilización). Es el único scale set que tolera `role=edge`. Diseño
   vigente, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
-  atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; paseo-0 quiere ~8 y solo tiene 500m de
+  atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
   request, así que con contención —CPU pressure 88 %— pierde; los requests de CPU de atlantic ya están al 99 %, así
-  que subir el de paseo-0 exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
+  que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
   el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
   deriva de todos los `runnerScaleSetName`. El template de los tres debe ser idéntico (lo vigilan
   `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
