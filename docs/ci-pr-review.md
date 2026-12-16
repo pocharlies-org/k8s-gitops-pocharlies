@@ -97,7 +97,7 @@ inexistente o valor ausente (sin escribir nada) · 4 401/403, o el token no es a
 comprobación acepta `.permissions.secrets == "write"`, no solo admin).
 Tests: `python3 -m unittest tests/test_pr_agent_config.py`.
 
-Key de LiteLLM: alias `pr-agent-ci`, solo `alibaba-q38-flash`, 6 rpm / 240 000 tpm (dos PR a la vez),
+Key de LiteLLM: alias `pr-agent-ci`, `local-flash` (el residente; DGX-2298, antes `alibaba-q38-flash` por D4), 6 rpm / 240 000 tpm (dos PR a la vez),
 separada de `ci-review-bot` (equipo `ci-review`, 3 rpm / 120 000 tpm).
 
 # PR review: el workflow reusable v2 y `inputs.engine` (INFRA-332)

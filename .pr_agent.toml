@@ -18,21 +18,23 @@
 
 [config]
 git_provider = "github"
-# D4: Qwen3.8-Flash en Alibaba vía LiteLLM, nunca el residente de los Sparks.
-model = "openai/alibaba-q38-flash"
+# D4 (reescrita en DGX-2298, Dani 16-12: «pasa PR-Agent a local-flash»): el residente local por su alias,
+# `local-flash` vía LiteLLM (qwen38 o DeepSeek según el perfil del árbitro). Antes: Alibaba, nunca los Sparks.
+model = "openai/local-flash"
 # El valor por defecto trae gpt-5.6-terra: sin fallback.
 fallback_models = []
 # 3 llamadas por PR (review, improve, reflexión) de ~35k tokens caben en el tpm de la key.
 max_model_tokens = 32000
 # El alias no declara ventana en LiteLLM; 32k probado (34 676 tokens de prompt aceptados).
 custom_model_max_tokens = 32000
-# p95 medido por llamada con un diff de 120 KB: 27,0 s. Margen x2,2.
-ai_timeout = 60
+# En Alibaba el p95 por llamada era 27 s; el residente, lleno, tarda 20-40 s en el primer token y ~5 tok/s por
+# petición (DeepSeek TP=3, medido el 16-12): 300 s por llamada.
+ai_timeout = 300
 retry_same_model_on_timeout = false
 # Sin esto el modelo razona (~15k tokens, 219 s). PR-Agent descarta reasoning_effort en
 # silencio si no conoce el modelo: hace falta listarlo en additional_reasoning_effort_models.
 reasoning_effort = "none"
-additional_reasoning_effort_models = ["openai/alibaba-q38-flash"]
+additional_reasoning_effort_models = ["openai/local-flash"]
 response_language = "es-ES"
 # Sin push de código: con pull-requests:write + issues:write basta (F0, run 36717726502).
 restricted_mode = true

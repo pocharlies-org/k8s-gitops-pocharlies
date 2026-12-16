@@ -66,7 +66,7 @@ class TestAuthCheck(unittest.TestCase):
         self.assertEqual(auth(
             INFO_OK,
             registro("DEBUG", "full_prompt:\nDiff:\n" + DIFF_229),
-            registro("DEBUG", "Generating prediction with openai/alibaba-q38-flash"),
+            registro("DEBUG", "Generating prediction with openai/local-flash"),
         ), "auth=false")
 
     def test_ruido_info_con_prompt(self):

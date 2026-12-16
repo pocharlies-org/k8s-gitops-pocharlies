@@ -30,7 +30,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-MODEL = "openai/alibaba-q38-flash"
+MODEL = "openai/local-flash"
 PROJECT_KEYS = {"SC", "INFRA", "DGX", "SKIRM", "OWU"}
 
 # (sección, clave) -> valor exigido. Solo decisiones, no ajustes finos: el tamaño de ventana
