@@ -2161,7 +2161,11 @@ spec:
     # árbitro (selector llm-qwen | creative | llm-ds, DGX-2254/DGX-2264). Traspaso: Dani pulsó llm-ds con la ventana en
     # sync-paused; el PreSync deja la pausa tal cual y el PostSync, en llm-ds, sube rangos y voz y la quita sin tocar el perfil.
     # Los rangos ya están en el ignoreDifferences (k8s-gitops#967): la sync no para el DeepSeek que sirve.
-    targetRevision: e9996f1c7fcd104bef3e1a4bda9b68de057dcaff
+    # 16-12 (DGX-2288, Dani: «baja el motor a 8»): DeepSeek TP=3 con --max-num-seqs 8 (k8s-ai#442). Medido el 16-12:
+    # por encima de 4-5 en curso la salida total no pasa de ~120 tok/s y cada petición cae a ~5 tok/s. El hash nuevo del
+    # ConfigMap ds41f-tp3-serve rearranca los tres rangos.
+    # ROLLBACK de esto: targetRevision e9996f1c7fcd104bef3e1a4bda9b68de057dcaff con el mismo path.
+    targetRevision: 0e87ad260e7076ef7660b435c879d7691d13d641
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
