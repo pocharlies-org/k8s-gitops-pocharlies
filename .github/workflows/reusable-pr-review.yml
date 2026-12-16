@@ -120,7 +120,7 @@ on:
       # secreto de organizacion no llega a los repos privados (INFRA-331,
       # scripts/review-distribute-secrets.sh los reparte).
       PR_AGENT_LITELLM_KEY:
-        description: Key `pr-agent-ci` de LiteLLM (solo alibaba-q38-flash).
+        description: Key `pr-agent-ci` de LiteLLM (local-flash; DGX-2298).
         required: false
       JIRA_EMAIL:
         description: Cuenta Jira de solo lectura para el cumplimiento del ticket.
@@ -186,10 +186,10 @@ jobs:
     name: Review del PR (PR-Agent)
     if: ${{ github.event_name == 'pull_request' && inputs.engine == 'pr-agent' }}
     runs-on: ${{ inputs.runner }}
-    # 15 min: el motor corta solo a 420 s y el setup medido son 167 s (run 47862202222: job de 600 s
-    # con el motor ya a 433 s de reloj) mas ~10 s de distribucion. Con 10 min son 600 s justos y no
-    # cabe el `exit 0` del paso (INFRA-1699); 15 deja ~300 s de margen.
-    timeout-minutes: 15
+    # 20 min: el motor corta solo a 900 s (DGX-2298: el residente, lleno, va a ~5 tok/s por petición) y el
+    # setup medido son 167 s (run 47862202222) mas ~10 s de distribucion; 20 deja ~120 s de margen para el
+    # `exit 0` del paso (INFRA-1699).
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: write
@@ -477,7 +477,7 @@ jobs:
           # que dispara abortaba el paso con 124 ANTES de su `exit 0` (INFRA-1699); en una lista `||`
           # el fallo del pipe no tiene errexit y el codigo se decide abajo.
           rc=0
-          timeout 420 docker run --rm --name "pr-agent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+          timeout 900 docker run --rm --name "pr-agent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -v "$PR_AGENT_DIR/host.toml:/app/pr_agent/settings_prod/.secrets.toml:ro" \
             -v "$GITHUB_EVENT_PATH:/github/event.json:ro" \
             -v "$GITHUB_WORKSPACE/.review:/github/workspace/.review:ro" \
@@ -491,7 +491,7 @@ jobs:
             -e CONFIG__RESTRICTED_MODE=true \
             -e CONFIG__USE_REPO_SETTINGS_FILE=false \
             -e GITHUB_ACTION_CONFIG__AUTO_DESCRIBE=true \
-            -e CONFIG__MODEL=openai/alibaba-q38-flash \
+            -e CONFIG__MODEL=openai/local-flash \
             -e 'CONFIG__FALLBACK_MODELS=[]' \
             -e GITHUB__BASE_URL=https://api.github.com \
             -e JIRA__JIRA_SITE=e-dani \

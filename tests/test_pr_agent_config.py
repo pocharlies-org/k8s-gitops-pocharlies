@@ -137,7 +137,7 @@ class ConfigTest(unittest.TestCase):
         # Seguimiento D del arquitecto: el umbral vuelve al 1 (default con el que nació el
         # fichero, antes de #466); el inline del contrato lo publica el CI, no /improve.
         self.assertEqual(data["pr_code_suggestions"]["suggestions_score_threshold"], 1)
-        self.assertEqual(data["config"]["model"], "openai/alibaba-q38-flash")
+        self.assertEqual(data["config"]["model"], "openai/local-flash")
         self.assertEqual(sorted(data["jira"]["project_keys"]), ["DGX", "INFRA", "OWU", "SC", "SKIRM"])
 
     def test_broken_toml_fails(self):
