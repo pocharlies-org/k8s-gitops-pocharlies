@@ -2168,7 +2168,11 @@ spec:
     # 16-12 (DGX-2293, Dani: «sube a 12 el deepseek local»): --max-num-seqs 12 (k8s-ai#444). Con 8 el motor estuvo lleno
     # 21 de 60 min con ~19 s de cola; de 8 a 13 en curso cada petición sigue a ~5-6 tok/s y la salida total sube a ~170.
     # ROLLBACK de esto: targetRevision 0e87ad260e7076ef7660b435c879d7691d13d641 con el mismo path.
-    targetRevision: 525a64f34575f2ffb3b4065e41fcfe97b676df24
+    # 17-12 (DGX-2283): fuera el Deployment señuelo `dgx3-llm-image-cache` de dgx3 (k8s-ai#445); con INFRA-1823 aplicada
+    # (umbrales de GC del kubelet 92/88) ya no hace falta para retener las imágenes de los servidores parados. Efecto de la
+    # sync: ArgoCD poda el Deployment en `llm`; el render no cambia ningún otro recurso.
+    # ROLLBACK de esto: targetRevision 525a64f34575f2ffb3b4065e41fcfe97b676df24 con el mismo path.
+    targetRevision: 4992c0ec16c25d5c16d95579c5cf1461c13513cb
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
