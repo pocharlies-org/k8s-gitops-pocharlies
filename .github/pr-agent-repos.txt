@@ -80,12 +80,6 @@ pocharlies-org/op-mcp-personal
 pocharlies-org/op-safe
 pocharlies-org/openchamber-build-pocharlies
 pocharlies-org/openclaw-mem
-pocharlies-org/paseo-agentes
-pocharlies-org/paseo-btw
-pocharlies-org/paseo-compacto
-pocharlies-org/paseo-importa-vscode
-pocharlies-org/paseo-plan
-pocharlies-org/paseo-sugiere
 pocharlies-org/plaud-direct-ios
 pocharlies-org/pocharlies-aiops
 pocharlies-org/pocharlies-gmail-cleaner

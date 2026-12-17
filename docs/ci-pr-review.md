@@ -213,8 +213,8 @@ va a Degradaciones.
 186 repos activos con la plantilla `.github/workflows/pr-review.yml`, todos ellos llamando a
 `reusable-pr-review.yml` (comprobado fichero a fichero). No son los 108 de la épica: esa cifra se midió
 en septiembre y la org tiene hoy 215 repos (21 archivados). Excepciones: 21 archivados (sin PR
-posible), 8 activos sin plantilla (`crosslink`, `homebrew-tap`, `litellm`, `loki`, `paseo-sync`,
-`paseo-tokps`, `qwen38-dgx-spark-audit`, `qwen38-recipe-handover`) y los 3 de la cuenta personal
+posible), 6 activos sin plantilla (`crosslink`, `homebrew-tap`, `litellm`, `loki`,
+`qwen38-dgx-spark-audit`, `qwen38-recipe-handover`) y los 3 de la cuenta personal
 `pocharlies` (`skirmshop-picqer`, `skirmshop-theme`, `claude-archive-close-tab`: `ubuntu-latest`, no
 alcanzan el LiteLLM del cluster — precedente SC-2182). Los 9 repos que llaman al reusable desde otro
 fichero tampoco reciben oleada: la plantilla es el criterio.

@@ -123,12 +123,6 @@ openclaw-vault-tools-pocharlies
 opencode-company
 op-mcp-personal
 op-safe
-paseo-agentes
-paseo-btw
-paseo-compacto
-paseo-importa-vscode
-paseo-plan
-paseo-sugiere
 Peekaboo
 plaud-direct-ios
 pocharlies-aiops

@@ -162,12 +162,6 @@ pocharlies-org/openclaw-vault-tools-pocharlies	activo	default	main	secretos
 pocharlies-org/opencode-claude	activo	default	main	secretos
 pocharlies-org/opencode-company	activo	default	main	secretos
 pocharlies-org/opencode-config-pocharlies	activo	default	main	secretos
-pocharlies-org/paseo-agentes	activo	pr-agent	main	pr-agent
-pocharlies-org/paseo-btw	activo	pr-agent	main	pr-agent
-pocharlies-org/paseo-compacto	activo	pr-agent	main	pr-agent
-pocharlies-org/paseo-importa-vscode	activo	pr-agent	main	pr-agent
-pocharlies-org/paseo-plan	activo	pr-agent	main	pr-agent
-pocharlies-org/paseo-sugiere	activo	pr-agent	main	pr-agent
 pocharlies-org/plaud-direct-ios	activo	pr-agent	main	pr-agent
 pocharlies-org/pocharlies-aiops	activo	pr-agent	main	pr-agent
 pocharlies-org/pocharlies-gmail-cleaner	activo	pr-agent	main	pr-agent
