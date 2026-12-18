@@ -11,6 +11,7 @@ Dos cosas se guardan aquí, las dos medidas en vivo el 10-11-2026:
    agrupando por `app`. Un `fingerprint` que diverja deja la alerta firing para siempre (SC-5203).
 """
 
+import re
 import unittest
 from pathlib import Path
 
@@ -173,6 +174,130 @@ class ArgocdNotificationsDeployedTest(unittest.TestCase):
     def test_deployed_is_subscribed_to_synapse(self) -> None:
         syn = [s for s in _notifications()["subscriptions"] if s["recipients"] == ["synapse"]][0]
         self.assertIn("on-deployed", syn["triggers"])
+
+
+ANOTACION = "e-dani.com/compute-paused"
+OTRA = "argocd.argoproj.io/comparison-options"
+
+
+class _Expr:
+    """El `app` del env de expr, como mapa de mapas. `ausente` = lo que devuelve el motor al indexar una
+    clave que no está (nil en `map[string]any`, "" en `map[string]string`)."""
+
+    def __init__(self, datos: dict, ausente):
+        self._d, self._ausente = datos, ausente
+
+    def _saca(self, v):
+        return _Expr(v, self._ausente) if isinstance(v, dict) else v
+
+    def _busca(self, clave):
+        return self._ausente if self._d is None else self._d.get(clave, self._ausente)
+
+    def __getitem__(self, clave):
+        return self._saca(self._busca(clave))
+
+    def __getattr__(self, clave):
+        if clave.startswith("_"):
+            raise AttributeError(clave)
+        return self._saca(self._busca(clave))
+
+
+class ArgocdNotificationsComputePausedTest(unittest.TestCase):
+    """(SC-7272) El Degraded de una app con la pausa de compute declarada no tiene que avisar.
+
+    `compute_mode.py` (dgx-infra) pone y quita `e-dani.com/compute-paused` en las Applications de sus
+    residentes mientras el árbitro no está ready. Lo que hace falta clavar es qué devuelve expr al indexar
+    una clave ausente, porque depende del tipo del mapa y de él depende que el trigger siga avisando:
+
+    - El env real es el Application SIN tipar: argo-cd mete `un.Object` en `vars["app"]`
+      (util/notification/settings/settings.go), así que `metadata.annotations` es un `map[string]any` y
+      expr devuelve `reflect.Zero(elem)` = nil (vm/runtime/runtime.go, Fetch).
+    - Sobre el objeto tipado (`map[string]string`) la clave ausente valdría "" (lo medido por la mesa IT).
+
+    La guarda acepta los dos (`== nil or == ""`), así que dispara con la anotación ausente en cualquiera de
+    los dos motores y calla solo cuando está presente. La clausula `annotations == nil` va PRIMERA porque
+    indexar sobre nil hace panic a expr (lo recupera vm.Run y lo devuelve como error: el trigger no
+    dispara), que es justo el caso de una Application sin ninguna anotación.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.when = yaml.safe_load(_notifications()["triggers"]["trigger.on-health-degraded"])[0]["when"]
+
+    def _dispara(self, annotations, ausente, salud="Degraded") -> bool:
+        # Sin anotaciones: en el env tipado ObjectMeta.Annotations existe y es un mapa nil; en el sin
+        # tipar la clave sencillamente no está (el apiserver poda los mapas vacíos).
+        if annotations is None:
+            metadata = {"annotations": None} if ausente == "" else {}
+        else:
+            metadata = {"annotations": annotations}
+        app = _Expr({"metadata": metadata, "status": {"health": {"status": salud}}}, ausente)
+        expr = re.sub(r"\bnil\b", "None", self.when)
+        try:
+            return bool(eval(expr, {"__builtins__": {}}, {"app": app}))  # noqa: S307
+        except TypeError:
+            return False  # panic de expr al indexar sobre nil => error => el trigger no dispara
+
+    def test_guarda_presente_y_con_la_clave_vacia(self) -> None:
+        self.assertIn(f'app.metadata.annotations["{ANOTACION}"] == ""', self.when,
+                      "sin la comparación con \"\" el Degraded queda silenciado si el env sale tipado")
+        self.assertIn(f'app.metadata.annotations["{ANOTACION}"] == nil', self.when,
+                      "sin la comparación con nil el Degraded queda silenciado con el env real (sin tipar)")
+        self.assertIn("app.metadata.annotations == nil", self.when,
+                      "sin ella, una app SIN anotaciones da error al indexar y deja de avisar")
+        self.assertIn("app.status.health.status == 'Degraded'", self.when,
+                      "la condición vieja tiene que seguir cumplida (SC-7272 solo estrecha el when)")
+
+    def test_tabla_de_verdad(self) -> None:
+        for ausente, motor in ((None, "sin tipar (argo-cd)"), ("", "tipado")):
+            with self.subTest(motor=motor):
+                self.assertTrue(self._dispara(None, ausente))
+                self.assertTrue(self._dispara({}, ausente))
+                self.assertTrue(self._dispara({OTRA: "x"}, ausente))
+                self.assertFalse(self._dispara({ANOTACION: "true"}, ausente))
+                self.assertFalse(self._dispara({ANOTACION: "true"}, ausente, salud="Healthy"))
+
+    def test_resolved_del_degraded_sigue_vivo(self) -> None:
+        """La pausa calla el firing, nunca el camino de vuelta: si no, el incidente abierto antes de la
+        pausa se queda firing para siempre (SC-5203)."""
+        resuelve = {t: set(yaml.safe_load(_notifications()["triggers"][t])[0]["send"])
+                    for t in ("trigger.on-sync-resolved", "trigger.on-deleted")}
+        for trigger, send in resuelve.items():
+            with self.subTest(trigger=trigger):
+                self.assertIn("keep-health-degraded-resolved", send)
+
+
+class ArgocdComputePausedRbacTest(unittest.TestCase):
+    """(SC-7272) El RBAC del anotador es el límite de privilegio: no puede ensancharse en silencio, ni
+    quedarse fuera del kustomization (root no lo aplicaría — SC-2956)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        docs = yaml.safe_load_all((ROOT / "argocd/dgx-dashboard-compute-paused-rbac.yaml").read_text())
+        cls.piezas = {d["kind"]: d for d in docs if d}
+
+    def test_role_acota_las_dos_apps_y_solo_lee_y_parchea(self) -> None:
+        role = self.piezas["Role"]
+        self.assertEqual(role["metadata"]["namespace"], "argocd")
+        self.assertEqual(role["rules"], [{
+            "apiGroups": ["argoproj.io"], "resources": ["applications"],
+            "resourceNames": ["ai", "voice"], "verbs": ["get", "patch"],
+        }])
+
+    def test_rolebinding_apunta_al_sa_del_panel(self) -> None:
+        binding = self.piezas["RoleBinding"]
+        self.assertEqual(binding["metadata"]["namespace"], "argocd")
+        self.assertEqual(binding["roleRef"], {
+            "apiGroup": "rbac.authorization.k8s.io", "kind": "Role",
+            "name": "dgx-dashboard-compute-paused",
+        })
+        self.assertEqual(binding["subjects"], [{
+            "kind": "ServiceAccount", "name": "dgx-dashboard", "namespace": "control-nexus",
+        }])
+
+    def test_el_root_lo_aplica(self) -> None:
+        listed = yaml.safe_load((ROOT / "kustomization.yaml").read_text())["resources"]
+        self.assertIn("argocd/dgx-dashboard-compute-paused-rbac.yaml", listed)
 
 
 if __name__ == "__main__":

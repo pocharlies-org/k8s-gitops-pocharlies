@@ -1,0 +1,29 @@
+---
+# SC-7272: RBAC mínimo del anotador de la pausa de compute. compute_mode.py (dgx-infra) pone y quita la
+# anotación `e-dani.com/compute-paused` en las Applications de sus residentes (ai, voice) mientras el
+# árbitro de compute no está ready; el trigger `on-health-degraded` de argocd/values.yaml la lee para no
+# avisar un Degraded de ventana. get+patch solo sobre esas dos Applications: ni delete, ni otras apps.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dgx-dashboard-compute-paused
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    resourceNames: [ai, voice]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dgx-dashboard-compute-paused
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dgx-dashboard-compute-paused
+subjects:
+  - kind: ServiceAccount
+    name: dgx-dashboard
+    namespace: control-nexus
