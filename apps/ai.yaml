@@ -2172,10 +2172,11 @@ spec:
     # (umbrales de GC del kubelet 92/88) ya no hace falta para retener las imágenes de los servidores parados. Efecto de la
     # sync: ArgoCD poda el Deployment en `llm`; el render no cambia ningún otro recurso.
     # ROLLBACK de esto: targetRevision 525a64f34575f2ffb3b4065e41fcfe97b676df24 con el mismo path.
-    # 17-12 (DGX-2334): DeepSeek 1214 con GLP (abliteración) y λ por petición desde cache_salt `refusal:<x>` (k8s-ai#446);
-    # imagen derivada spark-ds41f:1214-585cf27ce4ce-glplam1. Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin
-    # residente llm-ds). ROLLBACK de esto: targetRevision 4992c0ec16c25d5c16d95579c5cf1461c13513cb con el mismo path.
-    targetRevision: 11d1ddbbb0e899c08d2e1eb370237d0962536eb9
+    # 18-12 (DGX-2336): la misma imagen GLP con el modo captura de una vez (GLP_CAPTURE_DIR, cache_salt `capture:<tag>`,
+    # emptyDir /glp-capture) para calcular el vector propio (k8s-ai#448, imagen -glpcap2); la PR del vector nuevo lo quita.
+    # Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto: targetRevision
+    # 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446) con el mismo path.
+    targetRevision: 8bab3691455b2cf62a0292d917d5fb36ab947641
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
