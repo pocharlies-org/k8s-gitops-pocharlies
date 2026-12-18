@@ -2187,7 +2187,10 @@ spec:
     # lo mejoran (B: 16/60 sin pensamiento frente a 15/60, 55/60 con pensamiento frente a 50/60; A no baja). El render es el
     # de 11d1ddbb. Efecto: Recreate de los tres rangos ds41f-tp3. ROLLBACK de esto: targetRevision
     # 51894bfdc989605890c37c992a5f9b2129f5de98 con el mismo path.
-    targetRevision: ab08c63969fdf0072ce4f2f0783df8031ac2584f
+    # 18-12 (DGX-2324): residente qwen38 (perfil llm-tp) con --max-model-len 500000 (k8s-ai#447, ae083be).
+    # Efecto: al encender el motor qwen38 reelabora su launch (launch-revision sube en head, worker y dgx3); en llm-ds/creative no toca
+    # los rangos de DeepSeek. ROLLBACK de esto: targetRevision ab08c63969fdf0072ce4f2f0783df8031ac2584f con el mismo path.
+    targetRevision: ae083be5d8aab8c733ae16c1cc6f5463a5cf309a
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
