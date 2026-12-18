@@ -2176,7 +2176,11 @@ spec:
     # emptyDir /glp-capture) para calcular el vector propio (k8s-ai#448, imagen -glpcap2); la PR del vector nuevo lo quita.
     # Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto: targetRevision
     # 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446) con el mismo path.
-    targetRevision: 8bab3691455b2cf62a0292d917d5fb36ab947641
+    # 18-12 (DGX-2336): vectores GLP propios en la imagen (-glpvec1) y fuera el modo captura (k8s-ai#449);
+    # WEIGHTLESS_STEER_PATH sirve glp_1214_dgx2336_a.gguf (capas 1-13) para medirlo contra el de Mike7jaz, que sigue en la
+    # imagen. Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto:
+    # targetRevision 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446, sin captura) con el mismo path.
+    targetRevision: faecd808c71d436e39954af8ca597d66f0da3340
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
