@@ -2180,7 +2180,10 @@ spec:
     # WEIGHTLESS_STEER_PATH sirve glp_1214_dgx2336_a.gguf (capas 1-13) para medirlo contra el de Mike7jaz, que sigue en la
     # imagen. Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto:
     # targetRevision 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446, sin captura) con el mismo path.
-    targetRevision: faecd808c71d436e39954af8ca597d66f0da3340
+    # 18-12 (DGX-2336): sirve el vector B (glp_1214_dgx2336_b.gguf, capas 11-37) para medirlo (k8s-ai#450); el A no bajaba los
+    # rechazos. Misma imagen -glpvec1; cambia solo el ConfigMap de entorno, que rearranca los tres rangos. ROLLBACK de esto:
+    # targetRevision faecd808c71d436e39954af8ca597d66f0da3340 con el mismo path.
+    targetRevision: 51894bfdc989605890c37c992a5f9b2129f5de98
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
