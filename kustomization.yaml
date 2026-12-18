@@ -98,7 +98,6 @@ resources:
   - apps/company-crm.yaml
   - apps/canal.yaml
   - apps/oficinas.yaml
-  - apps/correo.yaml
   - apps/cv.yaml
   - apps/blog.yaml
   - apps/web.yaml
@@ -129,7 +128,6 @@ resources:
   # SC-2958·D7: token del notificador synapse (forma Connect, Merge sobre el mismo Secret).
   - argocd/notifications-synapse-externalsecret.yaml
   - argocd/repo-creds-dashboard-ro-externalsecret.yaml
-  - argocd/repo-helm-harbor-homelab-charts-externalsecret.yaml
 patches:
   - target:
       group: argoproj.io
