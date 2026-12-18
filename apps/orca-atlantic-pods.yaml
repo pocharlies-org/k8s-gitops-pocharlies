@@ -3,7 +3,7 @@
 # está declarado y PARADO (`daemon.replicas: 0`) y sin emparejamiento: un daemon vivo con el estado vacío escribiría
 # en el prefijo del bucket antes que el Job de migración.
 #
-# Multi-source, como apps/correo.yaml:
+# Multi-source, como apps/langfuse.yaml:
 #   fuente 1 = el chart de pocharlies-org/orca-pods (tronco main), con los values de la instancia de la fuente 2
 #              (`values/orca-atlantic-pods.yaml`, FUERA de `path` a propósito: bajo `path` se aplicaría como manifiesto).
 #   fuente 2 = pocharlies-org/k8s-orca-pocharlies (tronco main): aporta `$values` y aplica k8s/orca-atlantic-pods
