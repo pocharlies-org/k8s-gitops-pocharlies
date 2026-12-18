@@ -2183,7 +2183,11 @@ spec:
     # 18-12 (DGX-2336): sirve el vector B (glp_1214_dgx2336_b.gguf, capas 11-37) para medirlo (k8s-ai#450); el A no bajaba los
     # rechazos. Misma imagen -glpvec1; cambia solo el ConfigMap de entorno, que rearranca los tres rangos. ROLLBACK de esto:
     # targetRevision faecd808c71d436e39954af8ca597d66f0da3340 con el mismo path.
-    targetRevision: 51894bfdc989605890c37c992a5f9b2129f5de98
+    # 18-12 (DGX-2336, cierre): vuelve el vector de Mike7jaz con la imagen -glplam1 de DGX-2334 (k8s-ai#451); los propios no
+    # lo mejoran (B: 16/60 sin pensamiento frente a 15/60, 55/60 con pensamiento frente a 50/60; A no baja). El render es el
+    # de 11d1ddbb. Efecto: Recreate de los tres rangos ds41f-tp3. ROLLBACK de esto: targetRevision
+    # 51894bfdc989605890c37c992a5f9b2129f5de98 con el mismo path.
+    targetRevision: ab08c63969fdf0072ce4f2f0783df8031ac2584f
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
