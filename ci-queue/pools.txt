@@ -6,6 +6,7 @@
         runnerScaleSetName: arc-k8s-atlantic
         runnerScaleSetName: arc-k8s-light
         runnerScaleSetName: arc-k8s-sauvage
+        runnerScaleSetName: arc-llm-cache
         runnerScaleSetName: arc-openclaw
         runnerScaleSetName: arc-skills-eval
         runnerScaleSetName: arc-manifestguard

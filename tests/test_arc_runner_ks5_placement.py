@@ -155,10 +155,13 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # 2026-11-16 devops · INFRA-1407: +1 runner image y +1 IfNotPresent — pool
         # arc-manifestguard (guard de manifiestos), misma imagen fijada (RUNNER_IMAGE
         # oficial, sin entorno del CI), sin dind.
-        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 11)
+        # 2026-12-19 security · INFRA-1814: +1 runner image y +1 IfNotPresent — pool
+        # arc-llm-cache (calentamiento de digest en nvidia-dgx), misma imagen fijada,
+        # sin dind.
+        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 12)
         self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 3)
         self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 18)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 19)
         self.assertNotIn("image: docker:dind", self.manifest)
         self.assertNotIn("image: ghcr.io/actions/actions-runner:2.335.1\n", self.manifest)
 
