@@ -125,7 +125,7 @@ class ArgocdNotificationsSyncPausedTest(unittest.TestCase):
         # incidente PAUSA permanente y falso en cada cutover (SC-5755).
         # Cada exclusion se comprueba como clausula completa: assertIn("synapse", when) pasaba
         # por substring con synapse2 escrito y sin escribir (INFRA-1679).
-        for excluida in ("root", "shopify-back-in-stock", "synapse", "synapse2"):
+        for excluida in ("root", "shopify-back-in-stock", "synapse", "synapse2", "ai"):
             self.assertIn("app.metadata.name != '%s'" % excluida, when)
 
     def test_paused_triggers_are_subscribed_to_keep(self) -> None:
