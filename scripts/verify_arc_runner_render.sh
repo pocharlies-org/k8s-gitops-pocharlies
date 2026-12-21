@@ -42,6 +42,7 @@ for name in (
     "arc-k8s-sauvage",
     "arc-skills-eval",
     "arc-manifestguard",
+    "arc-llm-cache",
 ):
     application = applications[name]
     source = application["spec"]["source"]
@@ -54,7 +55,7 @@ for name in (
     (output / f"{name}.values.yaml").write_text(values_text, encoding="utf-8")
 PY
 
-for release in arc-openclaw arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard; do
+for release in arc-openclaw arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -320,7 +321,7 @@ assert shared_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"
 # arc-k8s (scaleSetLabels -> spec.runnerScaleSetLabels), de modo que
 # `runs-on: arc-k8s` lo casa igual que al scale set compartido.
 # 2026-11-16 (INFRA-1397): minRunners = maxRunners = 4 (eran 8: con 8 ocupados
-# atlantic quedaba al 96-99 % de CPU y paseo-0 perdia). Atlantic es la primera
+# atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia). Atlantic es la primera
 # prioridad del pool: 4 runners calientes y registrados siempre libres, a los
 # que GitHub da primero los jobs en cola (no hay prioridad explicita en ARC).
 expected_selector_atlantic = {
@@ -341,7 +342,7 @@ assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
 # Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU, sidecar.
 # Unica excepcion (SC-6845, 27-11): los REQUESTS de cpu del runner y de DinD son
 # reales solo en atlantic (500m y 250m frente a 100m y 50m), porque sus 4 runners
-# calientes comparten nodo con company-0 y paseo-0 (SC-6795). Se compara sin
+# calientes comparten nodo con supervisor-0 y orca-atlantic-0 (SC-6795). Se compara sin
 # `resources` y despues se fijan aqui los valores de atlantic: la divergencia
 # es solo esa, ni memoria ni limites. tests/test_arc_k8s_atlantic.py espeja.
 def _strip_resources(containers):
@@ -485,6 +486,42 @@ assert manifestguard_runner["imagePullPolicy"] == "IfNotPresent"
 assert not manifestguard_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in manifestguard_runner.get("env", [])}
 
+# arc-llm-cache (INFRA-1814, 19-12-2026): pool del calentamiento del digest de omnivoice en
+# nvidia-dgx. Su privilegio (create/get/delete pods en `llm`) vive en k8s-infra
+# platform/arc/rbac-llm-cache-warm.yaml; este render fija que la identidad del runner es ESA y no
+# otra, que el pool queda acotado al repo dgx-infra y que sigue sin DinD.
+llm_cache_set, llm_cache_spec = validate_common(
+    "arc-llm-cache",
+    2,
+    edge_fallback=False,
+    selector=expected_selector_manifestguard,
+    control_plane_lock_only=True,
+)
+assert llm_cache_set["spec"]["runnerScaleSetName"] == "arc-llm-cache"
+assert llm_cache_set["spec"]["minRunners"] == 0
+assert "runnerScaleSetLabels" not in llm_cache_set["spec"]
+llm_cache_docs = [
+    document
+    for document in yaml.safe_load_all(
+        (root / "arc-llm-cache.rendered.yaml").read_text(encoding="utf-8")
+    )
+    if isinstance(document, dict)
+]
+assert [
+    document["kind"]
+    for document in llm_cache_docs
+    if document.get("kind") == "ServiceAccount"
+] == [], "arc-llm-cache: con template.spec.serviceAccountName el chart no debe crear SA"
+assert llm_cache_spec["serviceAccountName"] == "arc-llm-cache-warm"
+assert [container["name"] for container in llm_cache_spec["containers"]] == ["runner"]
+assert llm_cache_spec.get("initContainers", []) == []
+assert llm_cache_spec.get("volumes", []) == []
+llm_cache_runner = llm_cache_spec["containers"][0]
+assert llm_cache_runner["image"] == runner_image
+assert llm_cache_runner["imagePullPolicy"] == "IfNotPresent"
+assert not llm_cache_runner.get("securityContext", {}).get("privileged", False)
+assert "DOCKER_HOST" not in {item["name"] for item in llm_cache_runner.get("env", [])}
+
 eligibility_matrix = {
     # ks5-cp: sin taint y sin workload=cpu — arc-k8s no debe entrar (INFRA-960).
     "ks5-cp": {
@@ -584,6 +621,16 @@ expected_eligibility = {
         "ubuntu-gpu": True,
         "arm-gpu": False,
     },
+    # arc-llm-cache: mismo pool CPU que arc-manifestguard (atlantic + x86), sin control
+    # planes y sin sauvage (INFRA-1814).
+    "arc-llm-cache": {
+        "ks5-cp": False,
+        "atlantic": True,
+        "atlantic-ovh-heavy": True,
+        "sauvage": False,
+        "ubuntu-gpu": True,
+        "arm-gpu": False,
+    },
 }
 for release, runner_spec in (
     ("arc-openclaw", openclaw_spec),
@@ -592,6 +639,7 @@ for release, runner_spec in (
     ("arc-k8s-sauvage", sauvage_spec),
     ("arc-skills-eval", skills_eval_spec),
     ("arc-manifestguard", manifestguard_spec),
+    ("arc-llm-cache", llm_cache_spec),
 ):
     for case, labels in eligibility_matrix.items():
         assert scheduler_eligible(runner_spec, labels) is expected_eligibility[
@@ -625,8 +673,8 @@ runner_env = {item["name"]: item.get("value") for item in shared_runner["env"]}
 assert runner_env["DOCKER_HOST"] == "unix:///var/run/docker.sock"
 # INFRA-972: ephemeral-storage acota lo que un build escribe en md3 (el disco
 # raiz que comparte con Harbor); sin limite, kubelet no puede expulsarlo.
-# SC-6551 (25-11): limites 4Gi->8Gi y 10Gi->20Gi (el npm ci del monorepo de
-# paseo alcanzo 4093.7/4096 MiB y mato al runner dos veces); requests intactos.
+# SC-6551 (25-11): limites 4Gi->8Gi y 10Gi->20Gi (el npm ci de un monorepo
+# react-native alcanzo 4093.7/4096 MiB y mato al runner dos veces); requests intactos.
 assert shared_runner["resources"] == {
     "requests": {"cpu": "100m", "memory": "1Gi", "ephemeral-storage": "2Gi"},
     "limits": {"cpu": "2", "memory": "8Gi", "ephemeral-storage": "20Gi"},

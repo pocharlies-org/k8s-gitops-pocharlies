@@ -8,6 +8,7 @@ resources:
   - legacy/postgres-shared.yaml
   - infra/infra.yaml
   - infra/keycloak-sso.yaml
+  - infra/keycloak-next.yaml
   - infra/keda.yaml
   - infra/observability.yaml
   - infra/backup-hub.yaml
@@ -65,6 +66,7 @@ resources:
   - apps/libreplay.yaml
   - apps/libreplay-staging.yaml
   - apps/litellm.yaml
+  - apps/litellm-canary.yaml
   - apps/langfuse.yaml
   - apps/shopify-bundles.yaml
   - apps/shopify-chatbot.yaml
@@ -96,8 +98,6 @@ resources:
   - apps/company-crm.yaml
   - apps/canal.yaml
   - apps/oficinas.yaml
-  - apps/company-runtime-trial.yaml
-  - apps/correo.yaml
   - apps/cv.yaml
   - apps/blog.yaml
   - apps/web.yaml
@@ -120,15 +120,16 @@ resources:
   - apps/photos-mcp.yaml
   - apps/objectstore-edge.yaml
   - apps/orca-atlantic.yaml
+  - apps/orca-atlantic-pods.yaml
+  - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
   - argocd/notifications-externalsecret.yaml
   # SC-2958·D7: token del notificador synapse (forma Connect, Merge sobre el mismo Secret).
   - argocd/notifications-synapse-externalsecret.yaml
   - argocd/repo-creds-dashboard-ro-externalsecret.yaml
-  # SC-7272: get/patch de las Applications ai y voice para el anotador de la pausa (compute_mode.py).
+  # SC-7272: get/patch de las Applications ai y voice, y bge, para el anotador de la pausa (compute_mode.py).
   - argocd/dgx-dashboard-compute-paused-rbac.yaml
-  - argocd/repo-helm-harbor-homelab-charts-externalsecret.yaml
 patches:
   - target:
       group: argoproj.io
@@ -189,7 +190,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(ai|bge|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+      name: ^(ai|ai-lab|bge|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
     patch: |-
       - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
       - {op: remove, path: /spec/ignoreDifferences/2}
@@ -207,7 +208,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
+      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|keycloak-next|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
     patch: |-
       - op: add
         path: /spec/ignoreDifferences/-
@@ -264,7 +265,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: k8s-infra
+      name: ^(k8s-infra|keycloak-next)$
     patch: |-
       # 2026-10-29 (INFRA-1026): el CRD ingressroutes.traefik.io declara
       # `default: minimal` en spec.routes[].observability.traceVerbosity y el
@@ -325,6 +326,24 @@ patches:
             - /spec/volumeClaimTemplates
           managedFieldsManagers:
             - kube-controller-manager
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ai-lab
+    patch: |-
+      # DGX-2131/DGX-2132 (08-12-2026, decision de la mesa): las replicas de qwen4-lab las pone el eje de dgx3 (dgx3_mode,
+      # estado de lab `llm_model=qwen4-lab`: ningun servidor de produccion en dgx3 y el lab arriba). En git sigue a 0; sin
+      # esta entrada selfHeal lo devolveria a 0 a los ~10 s de subirlo. Encender o apagar el lab ya no es un PR que mueve
+      # el pin de ai-lab: es el eje (POST /api/llm/dgx3/mode {mode: llm, model: qwen4-lab}).
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: qwen4-lab
+          namespace: ai-lab
+          jsonPointers: [/spec/replicas]
   - target:
       group: argoproj.io
       version: v1alpha1
@@ -424,11 +443,19 @@ patches:
         value: { <<: *compute-replicas, name: qwen38-flash-next-worker }
       # 04-12 DGX-2066: el servidor de dgx3 es `llm/qwen4-35b-a3b` (un GPU, receta ganadora del lab). Sus
       # replicas las pone dgx3_mode (0 con la ventana creative, 1 con llm); sin esta entrada selfHeal las
-      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). Fuera qwen38-flash-next-worker-dgx3:
-      # su Deployment se retiró en #830 y dgx3_mode ya no lo nombra (dgx-infra#2600).
-      # 06-12 DGX-2090: FUERA hasta que Infernix sustituya al vLLM de dgx3 (qwen4-dgx3 salio de compute_mode,
-      # dgx-infra#2613): las replicas de qwen4-35b-a3b las pone `ai` (apps/ai.yaml, kustomize.replicas 0).
-      # Volver al vLLM devuelve esta entrada ANTES de que el revert de dgx-infra devuelva el componente.
+      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). qwen38-flash-next-worker-dgx3 estuvo fuera
+      # (Deployment retirado en #830, dgx-infra#2600) y vuelve abajo, 08-12 DGX-2131.
+      # 08-12 DGX-2066: VUELVE con Infernix en qwen4-35b-a3b (k8s-ai#391). Entra antes de que dgx-infra#2643 devuelva
+      # `qwen4-dgx3` a compute_mode: dos duenos de /spec/replicas nunca a la vez.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen4-35b-a3b }
+      # 08-12 DGX-2131: VUELVE qwen38-flash-next-worker-dgx3 (k8s-ai#396), el otro servidor de dgx3: Dani elige en Fleet
+      # entre qwen38-flash-next, Qwen4 y creative, y sus replicas las pone dgx3_mode (nace a 0 en git). Entra en el mismo
+      # PR que el pin que lo crea: sin esto selfHeal lo devolveria a 0 a los ~10 s de subirlo.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen38-flash-next-worker-dgx3 }
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: bge-m3-embedding }
@@ -455,6 +482,23 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: stt-turbo }
+      # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml):
+      # nace a 0 y lo sube su PostSync; sin esto el selfHeal lo baja y la sync entra en bucle con el PostSync.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: stt-turbo-dgx3 }
+      # 16-12 DGX-2240: los tres rangos de DeepSeek-V4.1-Flash del carril permanente (k8s-ai overlays/tres-modos-20261216,
+      # perfil llm-ds de DGX-2254) nacen a 0 en git y sus réplicas son del árbitro. Esta entrada va ANTES de que `ai` pase a
+      # ese path: con RespectIgnoreDifferences, la sync del traspaso no baja a 0 el DeepSeek que ya sirve la ventana.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank1 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank2 }
       # 14-08 F2/F3: el 27B fusionado.
       - op: add
         path: /spec/ignoreDifferences/-
@@ -753,9 +797,9 @@ patches:
           namespace: nova
           jsonPointers:
             - /spec/replicas
-  # DGX-1653: el árbitro escala trellis/trellis-multiview (0<->1 por lease) y el eje dgx3 trellis-image-cache al abrir
-  # la ventana creative; el replace general de arriba borraba el ignoreDifferences de infra/trellis.yaml y selfHeal
-  # devolvía la caché a 0 en el mismo segundo: la ventana no abría nunca y el LLM de dgx3 se quedaba parado (17-11).
+  # DGX-1653: el árbitro escala trellis/trellis-multiview (0<->1 por lease); el replace general de arriba borraba el
+  # ignoreDifferences de infra/trellis.yaml y selfHeal devolvía los lanes a 0 en el mismo segundo (17-11). La caché
+  # trellis-image-cache ya no está aquí: desde DGX-2131 va siempre a 1 y sus réplicas son del manifiesto.
   - target:
       group: argoproj.io
       version: v1alpha1
@@ -777,15 +821,6 @@ patches:
           group: apps
           kind: Deployment
           name: trellis-multiview
-          namespace: trellis
-          jsonPointers:
-            - /spec/replicas
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value:
-          group: apps
-          kind: Deployment
-          name: trellis-image-cache
           namespace: trellis
           jsonPointers:
             - /spec/replicas

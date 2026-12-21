@@ -1,7 +1,7 @@
 """2026-11-15: atlantic tiene un tope de runners de arc-k8s (8; 4 desde el 2026-11-16).
 
-Con el pool lleno (32/32) atlantic (16 CPU, tambien aloja paseo-0) llego a ~23
-runners de arc-k8s: 16 CPU al 99 % y el daemon de Paseo sin CPU. El pool de
+Con el pool lleno (32/32) atlantic (16 CPU, tambien aloja el pod de sesiones) llego a ~23
+runners de arc-k8s: 16 CPU al 99 % y ese pod sin CPU. El pool de
 `runs-on: arc-k8s` se parte en dos scale sets que comparten esa etiqueta
 (`scaleSetLabels: [arc-k8s]` -> `spec.runnerScaleSetLabels`, chart 0.14.1):
 
@@ -13,7 +13,7 @@ runners de arc-k8s: 16 CPU al 99 % y el daemon de Paseo sin CPU. El pool de
 2026-11-16 (INFRA-1397): diseno final de tres scale sets con la etiqueta
 arc-k8s y 31 plazas: atlantic 4 (min 4), arc-k8s en x86 24 (min 2) y
 arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). Con 8 en atlantic y
-8 en sauvage (40 plazas) atlantic quedaba al 96-99 % de CPU y paseo-0 perdia, y
+8 en sauvage (40 plazas) atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia, y
 el md3 de sauvage llegaba al 98-100 %. Atlantic es la primera
 prioridad: 4 runners calientes y registrados siempre libres (ARC no tiene
 prioridad explicita entre scale sets; se aproxima con minRunners). Este test es
@@ -95,7 +95,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
 
     def test_atlantic_is_first_priority_with_warm_runners(self) -> None:
         """Calentamiento repartido (ARC no tiene prioridad explicita): atlantic
-        min == max (4, su tope sin ahogar paseo-0, INFRA-1397), x86 6 desde
+        min == max (4, su tope sin ahogar el pod de sesiones, INFRA-1397), x86 6 desde
         INFRA-1424 (la oleada del CI de dgx-infra ya son 13 jobs y atlantic no
         puede crecer), sauvage sin ninguno."""
         sauvage = arc_values("arc-k8s-sauvage")
@@ -142,7 +142,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
 
         Excepcion unica (SC-6845, 27-11): los REQUESTS de cpu del runner y de
         DinD divergen a mano en atlantic (500m y 250m frente a 100m y 50m), porque
-        aqui los 4 runners calientes comparten nodo con company-0 y paseo-0 y
+        aqui los 4 runners calientes comparten nodo con supervisor-0 y orca-atlantic-0 y
         x86 no tiene margen para subirlos. La test_atlantic_runner_requests_*
         fija los valores de atlantic y test_requests_de_atlantic_divergen_*
         fija que la divergencia es solo esa."""
@@ -166,8 +166,8 @@ class ArcAtlanticCapTest(unittest.TestCase):
 
     def test_atlantic_runner_requests_protect_the_node(self) -> None:
         """SC-6845 (SC-6795): los requests de cpu del runner y de DinD son
-        reales (500m y 250m), no 100m/50m: 4 runners calientes + company-0 +
-        paseo-0 caben con garantia en los 16 cores de atlantic."""
+        reales (500m y 250m), no 100m/50m: 4 runners calientes + supervisor-0 +
+        orca-atlantic-0 caben con garantia en los 16 cores de atlantic."""
         self.assertEqual(self._atlantic_request("runner", "containers")["cpu"], "500m")
         self.assertEqual(self._atlantic_request("dind", "initContainers")["cpu"], "250m")
 
@@ -215,7 +215,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
             block.append(line)
         joined = "\n".join(block)
         self.assertRegex(joined, DATED_COMMENT)
-        self.assertIn("paseo-0", joined)
+        self.assertIn("pod de sesiones", joined)
         self.assertIn("24 + 8 = 32", joined)  # bloque historico del 2026-11-15
         self.assertIn("atlantic 4 + x86 24 + sauvage 3", joined)  # INFRA-1397
 

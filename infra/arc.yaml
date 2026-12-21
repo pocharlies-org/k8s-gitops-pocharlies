@@ -327,8 +327,8 @@ spec:
         # 2026-11-15 dani · 32 -> 24, y atlantic pasa a un scale set propio de 8
         # (arc-k8s-atlantic, Application de mas abajo): 24 + 8 = 32, la misma
         # capacidad total. Con el pool lleno (32/32) atlantic llego a ~23
-        # runners de arc-k8s: 16 CPU al 99 % y paseo-0, que comparte nodo, sin
-        # CPU para el daemon. Aqui atlantic queda excluido (required por
+        # runners de arc-k8s: 16 CPU al 99 % y el pod de sesiones, que comparte
+        # nodo, sin CPU. Aqui atlantic queda excluido (required por
         # hostname) y los runners van a sauvage (preferred, weight 100) o x86.
         # Re-admite sauvage con la toleration de role=edge. Lo sacaron el 22 y
         # el 24-09 por md3 al 100 % de utilizacion (los runners se quedaban en
@@ -630,8 +630,8 @@ spec:
                     # emptyDir, on the node's root disk. Bounded so one job
                     # cannot wedge md3.
                     ephemeral-storage: "2Gi"
-                    # SC-6551 (25-11): el job Own Release de paseo (npm ci + build de
-                    # un monorepo react-native) muerde el limite: run 45533952510 alcanzo
+                    # SC-6551 (25-11): el job Own Release de un monorepo react-native
+                    # (npm ci + build) muerde el limite: run 45533952510 alcanzo
                     # 4093.7/4096 MiB y el runner perdiendo comunicacion; run 45464137020,
                     # mismo perfil en el otro pool. Memoria 4Gi->8Gi y ephemeral
                     # 10Gi->20Gi (node_modules + cache npm del monorepo); requests sin
@@ -691,8 +691,8 @@ spec:
         # atlantic excluido; llena sauvage y x86) y este (8, fijado a atlantic).
         # 24 + 8 = 32, la misma capacidad total que antes de partirlo.
         # Motivo: con el pool lleno (32/32) atlantic llego a ~23 runners de
-        # arc-k8s, 16 CPU al 99 %, y paseo-0, que vive en el mismo nodo, se
-        # quedo sin CPU para el daemon. Ver el bloque 2026-11-15 de arc-k8s para
+        # arc-k8s, 16 CPU al 99 %, y el pod de sesiones, que vive en el
+        # mismo nodo, se quedo sin CPU. Ver el bloque 2026-11-15 de arc-k8s para
         # la medida de sauvage.
         # scaleSetLabels (chart 0.14.1 -> spec.runnerScaleSetLabels) registra
         # este scale set en GitHub con la etiqueta arc-k8s, asi que
@@ -703,7 +703,7 @@ spec:
         # sidecar); tests/test_arc_k8s_atlantic.py falla si divergen, salvo la
         # unica excepcion registrada (SC-6845): los requests de cpu del runner
         # y de DinD son reales aqui (500m y 250m) porque estos runners comparten
-        # nodo con company-0 y paseo-0.
+        # nodo con supervisor-0 y orca-atlantic-0.
         # 2026-11-16 dani · INFRA-1397: arc-k8s ya no llena sauvage (md3
         # saturado, ver su bloque 2026-11-16); los otros 24 van a x86 y lo que
         # no cabe espera Pending. Este scale set no cambia.
@@ -719,11 +719,11 @@ spec:
         # siguen siendo la primera prioridad). Las plazas pasan de 40 a 31:
         # atlantic 4 + x86 24 + sauvage 3. Motivo, medido 00:06-00:22 CET con
         # atlantic 8 / x86 24 / sauvage 8: atlantic se quedo al 96-99 % de CPU;
-        # sus 8 runners ocupados gastaron ~15,6 cores (uno, 3,5) y paseo-0
-        # quiere ~8 pero solo tiene 500m de CPU request, asi que con
+        # sus 8 runners ocupados gastaron ~15,6 cores (uno, 3,5) y el pod
+        # de sesiones quiere ~8 pero solo tiene 500m de CPU request, asi que con
         # contencion (CPU pressure 88 %) pierde. Los requests de CPU de
         # atlantic ya estan al 99 % (bge-m3 4, bge-reranker 2, control-nexus
-        # ~3): subir el request de paseo-0 no es posible sin mover algo. Con
+        # ~3): subir el request del pod de sesiones no es posible sin mover algo. Con
         # 4 runners la CPU de runner a medir es ~la mitad; el resultado
         # medido tras el cambio va en INFRA-1397.
         # 2026-11-18 dani · INFRA-1451 (B) medido y retirado el mismo dia: se
@@ -731,7 +731,7 @@ spec:
         # runners calientes, sin bajar el total del run de master de dgx-infra
         # (6m24, con sus jobs en atlantic a 4m56-5m57). Es el umbral de vuelta
         # que dejo escrito el PR #784: vuelve a 4. NO subir a 8: el 2026-11-16
-        # dejo atlantic al 96-99 % y paseo-0 sin CPU para su daemon.
+        # dejo atlantic al 96-99 % y el pod de sesiones sin CPU.
         maxRunners: 4
         minRunners: 4
         runnerScaleSetName: arc-k8s-atlantic
@@ -926,7 +926,7 @@ spec:
                   requests:
                     # SC-6845 (27-11, SC-6795): 100m -> 500m SOLO en atlantic.
                     # Los 4 runners calientes (min==max) comparten el nodo con
-                    # company-0 y paseo-0; 500m es lo que cabe: atlantic deja
+                    # supervisor-0 y orca-atlantic-0; 500m es lo que cabe: atlantic deja
                     # ~3 CPU libres (medido: requests 15.180m/16.160m con el
                     # primer intento a 1 cpu, 2 de 4 runners en Pending por
                     # Insufficient cpu). El request paga media contienda real
@@ -941,8 +941,8 @@ spec:
                     # emptyDir, on the node's root disk. Bounded so one job
                     # cannot wedge md3.
                     ephemeral-storage: "2Gi"
-                    # SC-6551 (25-11): el job Own Release de paseo (npm ci + build de
-                    # un monorepo react-native) muerde el limite: run 45533952510 alcanzo
+                    # SC-6551 (25-11): el job Own Release de un monorepo react-native
+                    # (npm ci + build) muerde el limite: run 45533952510 alcanzo
                     # 4093.7/4096 MiB y el runner perdiendo comunicacion; run 45464137020,
                     # mismo perfil en el otro pool. Memoria 4Gi->8Gi y ephemeral
                     # 10Gi->20Gi (node_modules + cache npm del monorepo); requests sin
@@ -1514,6 +1514,107 @@ spec:
                     cpu: "1"
                     memory: 1Gi
                     ephemeral-storage: 4Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+
+---
+# INFRA-1814 (security, 19-12-2026): pool DEDICADO a calentar en `nvidia-dgx` el digest recien subido de
+# `omnivoice` antes de que llegue el pin al Deployment. El job de build-omnivoice-backend crea en `llm`
+# un pod de un solo uso (nodeSelector nvidia-dgx, tolerancia dedicated=llm:NoSchedule, imagen por
+# digest, restartPolicy Never); kubelet la baja y la guarda en containerd. No toca ningun Deployment ni
+# manifiesto de `voice`.
+#
+# POR QUE UN SCALE SET PROPIO Y NO `arc-k8s`. Crear pods en un namespace permite montar cualquiera de
+# sus Secrets (aqui harbor-pull, hf-token, omnivoice-litellm, voicelab-s3...): el SA global
+# `arc-k8s-gha-rs-no-permission` es de TODA la org y no puede recibir ese verbo. Mismo patron que
+# arc-hermes (SC-5371) y arc-manifestguard (INFRA-1407): identidad y pool propios.
+#
+# LA IDENTIDAD. `template.spec.serviceAccountName` apunta a `arc-llm-cache-warm` (ns arc-runners), SA
+# que posee ArgoCD junto a su RBAC en k8s-infra-pocharlies platform/arc/rbac-llm-cache-warm.yaml: Role
+# en `llm` de solo create/get/delete pods, sin list/watch, sin secrets ni exec. Con ese valor el chart
+# no crea su `*-gha-rs-no-permission`. El runner usa el token proyectado por kubelet (rota solo), sin
+# kubeconfig ni secreto que repartir.
+#
+# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw: solo los
+# workflows de ese repo pueden pedir `runs-on: arc-llm-cache`. Sin DinD ni nada privilegiado en el pod
+# del runner. Egreso acotado por `arc-llm-cache-cluster-egress` (k8s-infra, networking/arc-runners/):
+# solo la API de Kubernetes; sin Harbor, BuildKit ni tailnet. min 0 / max 2: el trabajo del runner es
+# kubectl create/get/delete; el pull de 16,6 GB lo hace kubelet en nvidia-dgx, no el runner.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-llm-cache
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-llm-cache
+      values: |
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org/dgx-infra
+        maxRunners: 2
+        minRunners: 0
+        runnerScaleSetName: arc-llm-cache
+        template:
+          spec:
+            serviceAccountName: arc-llm-cache-warm
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Los ks5-cp-* no llevan taint: el selector es la unica barrera,
+                    # asi que se repite el doble candado de arc-k8s (INFRA-960).
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              workload: cpu
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                resources:
+                  # El job baja kubectl a $RUNNER_TEMP y hace create/get/delete del pod. No
+                  # construye: se acota el disco efímero (INFRA-972: el writable layer sin tope
+                  # llenó el md3 de un nodo).
+                  requests:
+                    cpu: 100m
+                    memory: 256Mi
+                    ephemeral-storage: 512Mi
+                  limits:
+                    cpu: 500m
+                    memory: 512Mi
+                    ephemeral-storage: 2Gi
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners

@@ -1,11 +1,20 @@
 # ArgoCD — single-replica homelab install
 global:
   domain: argocd.e-dani.com
-  # Pin the control plane to the ks5-nvme pool (ks5-cp-1/2/3): untainted, NVMe-backed.
+  # Pin the control plane to the ks5-nvme pool (ks5-cp-1/2/3): NVMe-backed.
   # A single-hostname pin is unsafe here — the chart merges global.nodeSelector with the
   # live objects' existing keys, so hostname + node-pool intersect to zero nodes.
   nodeSelector:
     node-pool: ks5-nvme
+  # SC-7678 (11-12-2026): los tres ks5-cp llevan node-role.kubernetes.io/control-plane:NoSchedule
+  # desde INFRA-1546. El taint no desaloja lo que ya corre, así que los pods vivos de ArgoCD
+  # arrancaron antes; sin esta toleration el siguiente reinicio de cualquiera de ellos queda
+  # Pending. El ClusterPolicy Kyverno `control-plane-toleration-allowlist` la inyecta hoy en
+  # todo pod con node-pool=ks5-nvme; se declara aqui para no depender de esa mutacion.
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
 
 dex:
   enabled: false   # SSO via Authelia ForwardAuth
@@ -49,16 +58,14 @@ configs:
     # gatean el sync; las demas Jobs conservan el comportamiento de siempre
     # (Progressing mientras corren, Healthy al Complete, Degraded al Failed).
     # Como en SC-2082, el script devuelve SIEMPRE un health con status.
+    # INFRA-1765 (13-12): la anotacion cubre tambien la Job EN CURSO. Un importador
+    # largo (hindsight-importador-gmail-alpha, ~24 h) dejaba la operacion de sync
+    # de su app en Running toda la carga ("waiting for healthy state of
+    # batch/Job/..."), bloqueando cualquier otro cambio de la app. Con la anotacion,
+    # suspendida o corriendo = Healthy; Failed sigue siendo Degraded y Complete,
+    # Healthy. Sin la anotacion, nada cambia.
     resource.customizations.health.batch_Job: |
       health = { status = 'Progressing', message = 'Job: esperando finalizacion' }
-      if obj.spec.suspend == true and obj.metadata.annotations ~= nil
-          and obj.metadata.annotations['argocd.argoproj.io/ignore-healthcheck'] == 'true' then
-        health = {
-          status = 'Healthy',
-          message = 'Job suspendida a proposito (ignore-healthcheck): no gatea el sync'
-        }
-        return health
-      end
       if obj.status ~= nil and obj.status.conditions ~= nil then
         for i, condition in ipairs(obj.status.conditions) do
           if condition.type == 'Failed' and condition.status == 'True' then
@@ -70,6 +77,13 @@ configs:
             return health
           end
         end
+      end
+      if obj.metadata.annotations ~= nil
+          and obj.metadata.annotations['argocd.argoproj.io/ignore-healthcheck'] == 'true' then
+        health = {
+          status = 'Healthy',
+          message = 'Job suspendida o en curso a proposito (ignore-healthcheck): no gatea el sync'
+        }
       end
       return health
     timeout.reconciliation: 60s
@@ -108,34 +122,14 @@ repoServer:
       memory: 256Mi
     limits:
       memory: 1Gi
-  # INFRA-171 (15-11-2026): pin declarativo a ks5-cp-3. El scheduler colocó
-  # este pod en cp-1 al 11:10Z (250m) y dejó el steady-state de cp-1 por
-  # encima del objetivo de la épica (5525m = 85 % de 6500m allocatable);
-  # cp-3 tenía 825m de margen y ya alojaba repo-server hasta las 10:15Z.
-  # El pin es nodeAffinity, no nodeSelector: el comentario de cabecera avisa
-  # de que el chart fusiona nodeSelectors y hostname + node-pool darían
-  # intersección vacía. Se añade ENCIMA del global.nodeSelector
-  # (node-pool: ks5-nvme), que sigue mandando. La podAntiAffinity es la misma
-  # que produce el preset global.affinity.podAntiAffinity=soft del chart
-  # (helper argo-cd.affinity, _common.tpl:84): fijar repoServer.affinity
-  # anula el preset, así que se declara aquí para no cambiar el render actual.
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: In
-                values:
-                  - ks5-cp-3
-    podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          podAffinityTerm:
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: argocd-repo-server
-            topologyKey: kubernetes.io/hostname
+  # SC-7678 (11-12-2026): fuera el pin declarativo a ks5-cp-3 que puso INFRA-171 para
+  # repartir CPU. Con cp-3 en DiskPressure (taint node.kubernetes.io/disk-pressure:NoSchedule,
+  # 09:56Z) el nodeAffinity dura dejó el repo-server Pending 38 min y con él todo GitOps:
+  # sin repo-server no hay render y ninguna Application sincroniza ni se auto-repara.
+  # Se borra el bloque affinity entero, no solo el nodeAffinity: la podAntiAffinity que
+  # INFRA-171 declaró a mano es idéntica a la que produce el preset
+  # global.affinity.podAntiAffinity=soft del chart (helper argo-cd.affinity), así que el
+  # render no cambia más que en el pin. El reparto de CPU entre cp-1/2/3 es del scheduler.
 
 applicationSet:
   replicas: 1

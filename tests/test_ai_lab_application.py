@@ -36,7 +36,47 @@ class AiLabApplicationTest(unittest.TestCase):
         self.assertRegex(source["targetRevision"], r"^[0-9a-f]{40}$")
 
     def test_lab_serves_the_allfp4_with_the_abdir_recipe_and_documented_rollback(self) -> None:
-        """DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el pin avanza a `67d68365` (imagen
+        """10-12: 0fe162ad (k8s-ai-pocharlies#405, DGX-2132) = la ruta 2 del down [256, 8192] solo hasta T=6 (sliced-K en
+        T=7-8), imagen p5dbbc5a6e0db; el lab sigue a 0. Vuelta: `93675d4ce56cfca4f4fef121f5b156b3292b74b8`.
+
+        10-12: 93675d4c (k8s-ai-pocharlies#402, DGX-2132) = el parche 0010 (rutas de decode de las hyper-connections tras
+        INFERNIX_TMP_HC_*) e infernix_linear_bench en la imagen, y el envoltorio que limpia el motor huerfano antes de cada
+        arranque; el lab sigue a 0. Vuelta: `834d97068e51e0b9cdef14c8ee19316d7003bcb5`.
+
+        08-12: 834d9706 (k8s-ai-pocharlies#397, DGX-2132) = Infernix upstream 89497340 con los parches 0001-0009 por
+        digest, los selectores de vuelta del envoltorio y fuera el FastQ-RHT16 publicado y los brazos sin artefacto; el lab
+        sigue a 0. Vuelta: `1d4a6aabca78265c4a365de545fe407c80fa4d0e`.
+
+        08-12: 1d4a6aab (k8s-ai-pocharlies#394, DGX-2101 F4) = la ventana del router corrió (qwen4-lab-window-1, trazas
+        en /srv/ai-lab/results/dgx2101-f4-1/) y se retira a tools/fixtures/lab/: ningún Job en lab/, el lab sigue a 0 y
+        dgx3 queda libre para el despliegue de producción (DGX-2066). El prune borra el Job antes de su TTL. Vuelta:
+        `a21334caeaf6002c163a5a515c1b62f61de4cab5`.
+
+        08-12: a21334ca (k8s-ai-pocharlies#392, DGX-2101 F4) = la ventana del router: el Job `qwen4-lab-window-1` (motor
+        Infernix con una GPU + driver python, emptyDir compartido) traza la gema con el router bf16 (dgx2101-prf-1) y el
+        todonv con el router NVFP4 (dgx2101-prb-1) con `--route-trace` y compara el top-k. Plazo 2 h; el lab sigue a 0.
+        convert-10 sale por prune (ya corrió). Tras la ventana, otro pin retira el Job antes de su TTL de 24 h. Vuelta:
+        `e3776a63c9a92402e94d458c14afff67f216ad33`.
+
+        08-12: e3776a63 (k8s-ai-pocharlies#393, DGX-2101 F4) = `qwen4-lab-convert-10` reanuda la gema de convert-9 con
+        la misma revision `dgx2101-prf-1`: no reconvierte (el artefacto ya esta), repite la comprobacion offline con el
+        router y el shared_score del MTP declarados (la radix b5e5f10 los cambia) y escribe check.json y
+        MANIFEST.sha256. El lab sigue a 0. Vuelta: `2b6ddb967c3eb32ac35b980400d7438a8f08481c`.
+
+        08-12: 2b6ddb96 (k8s-ai-pocharlies#389, DGX-2101 F4) = el Job `qwen4-lab-convert-9` convierte en dgx3, sin GPU,
+        la gema del todonv con ROUTER vacio (router y shared_score en su padre BF16; revision `dgx2101-prf-1`), la mitad
+        bf16 de la pareja que traza el run_window frente al todonv. El Deployment del lab baja a `replicas: 0` (una
+        carga en dgx3) y pierde la label `dgx-infra/dgx3-window` de SC-7461: es el selector con el que el eje dgx3_mode
+        de dgx-infra sube a 1 los Deployments de la ventana creative. Aplicar este pin BAJA el pod del lab. Vuelta:
+        `f766077f652ad863db1361b33698b087e03f0edc`.
+
+        SC-7461 (08-12): el pin avanza a `f766077f` (k8s-ai-pocharlies#390). Unico cambio: el Deployment del lab
+        lleva la label `dgx-infra/dgx3-window: "true"` en `metadata.labels`, que lo excluye de la regla vmalert
+        `KubernetesDeploymentUnavailable` (el lab repliega a menudo y cada rollout disparaba su Request IT; causa
+        SC-7357). El pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab (cargar Infernix pasa
+        de 15 min). Vuelta: `67d68365bd13c559ed868d5f4a9f843cdfd9291e`.
+
+        DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el pin avanza a `67d68365` (imagen
         `d3fe673e9f59-cu1331-121a-pc582dfa40f5b`, pineada por tag y digest dentro de `lab/qwen4-lab.yaml` de k8s-ai),
         que integra el 0006 del router NVFP4: el `offloaded_sparse_moe` recibe sus logits FP32 contiguos y el motor
         arranca con el brazo `todonv`. Se retira la marcha atras de k8s-gitops#916, provocada por el `route requires
@@ -62,8 +102,31 @@ class AiLabApplicationTest(unittest.TestCase):
         enteros como vuelta: 0b525b43 (#386, convert-8), eae38a02 (#384, convert-7), ed869232 (#379, convert-6),
         81bc433d (#380, la imagen del dial), 76297d52 (#378, el lab vuelve a 1 con --ablate), 1c9a3bc5 (#371, el Job
         vivo y el lab a 0) y 5e9f7da3 (#370, el envoltorio en bucle, cambiar de brazo con `kill -USR1 1`)."""
-        self.assertEqual(self.spec["source"]["targetRevision"], "67d68365bd13c559ed868d5f4a9f843cdfd9291e")
+        self.assertEqual(self.spec["source"]["targetRevision"], "eb0ed13e18e6871b31863c7168e0ce388c940225")
         comments = "\n".join(line for line in self.source_text.splitlines() if line.startswith("#"))
+        # Vuelta al pin anterior (DGX-2210, qwen38-lab-lora-2, k8s-ai-pocharlies#414), citado entero.
+        self.assertIn("4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8", comments)
+        # Vuelta al pin anterior (DGX-2210, qwen38-lab-lora-1, k8s-ai-pocharlies#411), citado entero.
+        self.assertIn("83866c676fc34e2a23dac89865ed9b0600078dee", comments)
+        # Vuelta al pin anterior (DGX-2132, el 0010 hasta T=6, k8s-ai-pocharlies#405), citado entero: el pin de DGX-2210
+        # (k8s-ai-pocharlies#411) solo añade el Job del piloto LoRA de triaje, que corre en la ventana sin LLM de dgx3.
+        self.assertIn("0fe162ad8e2484c35c7da10747453cda7f80dc01", comments)
+        # Vuelta al pin anterior (el 0010 con la ruta 2 hasta T=8, k8s-ai-pocharlies#402), citado entero.
+        self.assertIn("93675d4ce56cfca4f4fef121f5b156b3292b74b8", comments)
+        # Vuelta al pin anterior (Infernix 89497340 + 0001-0009, k8s-ai-pocharlies#397), citado entero.
+        self.assertIn("834d97068e51e0b9cdef14c8ee19316d7003bcb5", comments)
+        # Vuelta al pin anterior (la ventana del router retirada, k8s-ai-pocharlies#394), citado entero.
+        self.assertIn("1d4a6aabca78265c4a365de545fe407c80fa4d0e", comments)
+        # Vuelta al pin anterior (la ventana del router, k8s-ai-pocharlies#392), citado entero.
+        self.assertIn("a21334caeaf6002c163a5a515c1b62f61de4cab5", comments)
+        # Vuelta al pin anterior (convert-10, la comprobación de la gema, k8s-ai-pocharlies#393), citado entero.
+        self.assertIn("e3776a63c9a92402e94d458c14afff67f216ad33", comments)
+        # Vuelta al pin anterior (convert-9 y el lab a 0, k8s-ai-pocharlies#389), citado entero.
+        self.assertIn("2b6ddb967c3eb32ac35b980400d7438a8f08481c", comments)
+        # Vuelta al pin anterior (SC-7461, la label dgx3-window del lab, k8s-ai-pocharlies#390), citado entero.
+        self.assertIn("f766077f652ad863db1361b33698b087e03f0edc", comments)
+        # Vuelta al pin anterior (la label dgx3-window del lab, k8s-ai-pocharlies#390, SC-7461), citado entero.
+        self.assertIn("67d68365bd13c559ed868d5f4a9f843cdfd9291e", comments)
         # Vuelta adelante al pin retirado (PR-E, brazo todonv e imagen p98e93e447631), citado entero.
         self.assertIn("ecd7f14886540405c8b41523a5fa76589bbdd200", comments)
         # Vuelta al pin anterior (convert-8, nueve norms del MTP en el expect-diff, k8s-ai-pocharlies#386), citado entero.
@@ -129,9 +192,16 @@ class AiLabApplicationTest(unittest.TestCase):
     def test_lives_outside_the_arbiter_namespace(self) -> None:
         self.assertEqual(self.spec["destination"]["namespace"], "ai-lab")
 
-    def test_option_b_replicas_are_owned_by_git_only(self) -> None:
+    def test_qwen4_lab_replicas_belong_to_the_dgx3_axis(self) -> None:
+        """DGX-2132: las replicas de qwen4-lab las pone dgx3_mode; el ignore va por el patch raiz (reemplaza el del fichero)."""
         self.assertNotIn("ignoreDifferences", self.spec)
         self.assertTrue(self.spec["syncPolicy"]["automated"]["selfHeal"])
+        self.assertIn("RespectIgnoreDifferences=true", self.spec["syncPolicy"]["syncOptions"])
+        root = yaml.safe_load((ROOT / "kustomization.yaml").read_text(encoding="utf-8"))
+        ops = [op for p in root["patches"] if p["target"].get("name") == "ai-lab" for op in yaml.safe_load(p["patch"])]
+        self.assertIn({"op": "add", "path": "/spec/ignoreDifferences/-", "value": {
+            "group": "apps", "kind": "Deployment", "name": "qwen4-lab", "namespace": "ai-lab",
+            "jsonPointers": ["/spec/replicas"]}}, ops)
 
     def test_no_arbiter_hooks_or_pause_flags(self) -> None:
         self.assertNotIn("argocd.argoproj.io/hook", self.source_text)

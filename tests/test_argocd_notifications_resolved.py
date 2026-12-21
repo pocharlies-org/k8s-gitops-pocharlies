@@ -276,12 +276,12 @@ class ArgocdComputePausedRbacTest(unittest.TestCase):
         docs = yaml.safe_load_all((ROOT / "argocd/dgx-dashboard-compute-paused-rbac.yaml").read_text())
         cls.piezas = {d["kind"]: d for d in docs if d}
 
-    def test_role_acota_las_dos_apps_y_solo_lee_y_parchea(self) -> None:
+    def test_role_acota_las_tres_apps_y_solo_lee_y_parchea(self) -> None:
         role = self.piezas["Role"]
         self.assertEqual(role["metadata"]["namespace"], "argocd")
         self.assertEqual(role["rules"], [{
             "apiGroups": ["argoproj.io"], "resources": ["applications"],
-            "resourceNames": ["ai", "voice"], "verbs": ["get", "patch"],
+            "resourceNames": ["ai", "voice", "bge"], "verbs": ["get", "patch"],
         }])
 
     def test_rolebinding_apunta_al_sa_del_panel(self) -> None:

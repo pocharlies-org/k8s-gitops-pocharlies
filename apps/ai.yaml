@@ -2055,12 +2055,143 @@ spec:
     # install.py ya no importa el modulo fuera del bundle y el pod deja de hacer CrashLoopBackOff por
     # ModuleNotFoundError.
     # ROLLBACK de esto: targetRevision 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f con el mismo path.
-    targetRevision: 2f5c639ce131e0cbfd379da24487b2573483b0f5
-    path: overlays/qwen4-dgx3-20261204
-    kustomize:
-      replicas:
-        - name: qwen4-35b-a3b
-          count: 0
+    # 08-12-2026 (DGX-2066, k8s-ai#391 squash 79a2e07): el servidor de dgx3 `llm/qwen4-35b-a3b` pasa del vLLM a
+    # Infernix, el motor que gano en el lab (DGX-2090/DGX-2101): overlay qwen4-infernix-dgx3-20261208, imagen conjunta
+    # pc582dfa40f5b@sha256:4f25a0b7 por digest, todonv (todo-NVFP4, cabeza de propuesta es) con DFlash2 y KV nvfp4, abliteracion
+    # rank-1 por peticion (cache_salt refusal:<lambda>, defecto 0). Fuera el bloque kustomize.replicas: las replicas vuelven
+    # a ser de dgx3_mode (qwen4-35b-a3b vuelve al ignoreDifferences de kustomization.yaml en este mismo PR), asi que este
+    # sync deja el Deployment a 0 con la plantilla nueva y lo sube dgx-infra#2643 (compute_mode) con dgx3_mode en llm.
+    # El init `artefacto` copia del lab a /srv/qwen4/models los tres ficheros que lee el motor y los verifica por sha256.
+    # ROLLBACK de esto: targetRevision 2f5c639ce131e0cbfd379da24487b2573483b0f5 con path overlays/qwen4-dgx3-20261204 (el vLLM
+    # con el radix, que sigue en /srv/qwen4) y el bloque kustomize.replicas de qwen4-35b-a3b a count 0 de vuelta.
+    # 08-12-2026 (DGX-2131, k8s-ai#396 squash e56b223): vuelve el servidor TP=1 de qwen38 en dgx3
+    # (`qwen38-flash-next-worker-dgx3`, Service `qwen38-flash-next-tp1`, env `qwen38fn-b12x-env-1x`) con el render de antes
+    # de DGX-2066 y a 0 replicas: es uno de los tres modos de dgx3_mode (qwen38-flash-next | Qwen4-35B-A3B | creative) y sus
+    # replicas las pone el eje (entra en el ignoreDifferences de kustomization.yaml en este mismo PR). Qwen4 y el par TP=2 no
+    # cambian: render contra 79a2e07 con 3 objetos nuevos y ninguno cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2 con el mismo path.
+    # 09-12-2026 (DGX-2134, k8s-ai#399 squash 96446b4): NetworkPolicy `llm/qwen4-35b-a3b`. Al 8000 del motor Qwen4 (sin
+    # api-key) solo entran el pod de LiteLLM y vmagent, cada uno por namespace y pod (veredicto de security en DGX-2092 y
+    # DGX-2134); lo demas recibe REJECT. No selecciona los pods de qwen38. Render contra e56b223: 1 objeto nuevo y ninguno
+    # cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision e56b22336a6673394476d467bdf01026b7f9d62d con el mismo path.
+    # 09-12-2026 (DGX-2131, k8s-ai#398 squash 9956389): Qwen4 en 50 GB (Dani 08-12), `--host-context-mib` 4096 -> 1792 para
+    # caber con la ventana creative de dgx3; y `llm/dgx3-llm-image-cache`, un pod sin GPU que guarda en dgx3 las imagenes de
+    # los dos servidores (Infernix y vLLM de qwen38) para que el GC del kubelet no borre la del que el modo tiene parado.
+    # Render contra 96446b4: 1 objeto nuevo (la cache) y 1 cambiado (qwen4-35b-a3b): el sync REINICIA Qwen4 si esta arriba.
+    # ROLLBACK de esto: targetRevision 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6 con el mismo path.
+    # DGX-2142: visión permanente con offload en RAM (k8s-ai#400); reinicia Qwen4.
+    # ROLLBACK: 99563893ff864d33b2390b8a89b04468ddb2af26.
+    # 09-12-2026 (DGX-2131, k8s-ai#401 squash 94eff4e, Dani en Jira 67424): KV del tp1 de qwen38 en dgx3 de 18 a 10 GiB
+    # (serve-1x.sh) y su launch-revision. Render contra 9b5e26c: cambian el ConfigMap qwen38fn-b12x-recipe (solo serve-1x.sh)
+    # y la anotación del Deployment del tp1, que está a 0 réplicas. El sync no reinicia nada: ni Qwen4 ni el par TP=2.
+    # ROLLBACK de esto: targetRevision 9b5e26cc92210f76e81419ce716f4c1b254aa9a4 con el mismo path.
+    # 10-12-2026 (DGX-2132, k8s-ai#403 squash ac49e84, Dani «Ya, por GitOps»): la tabla n-gram de Qwen4 en modo volume con
+    # 72 MiB de caché (brazo D, Jira 67542): libera ~11 GiB del nodo con tok/s dentro del ruido. Render contra 94eff4e: solo
+    # dos args del Deployment llm/qwen4-35b-a3b (--ngram-residency ram→volume, --ngram-cache-mib 16384→72); reinicia Qwen4.
+    # ROLLBACK de esto: targetRevision 94eff4ec62ba7103d7b0f85173349372731b794e con el mismo path.
+    # 10-12-2026 (DGX-2132 C5, k8s-ai#404 + #406, squash 0a29a72): Qwen4 en infernix 89497340 + 0001-0010 por digest
+    # (p5dbbc5a6e0db@sha256:3a4f8ea6…) con INFERNIX_TMP_HC_DOWN_ROUTE=2 e INFERNIX_TMP_HC_INJECT_ROUTE=1 (brazo hc2, C3 en el
+    # lab, Jira 67753). Render contra ac49e84: la imagen del Deployment llm/qwen4-35b-a3b (artefacto y motor) y de su
+    # image-cache, y en su env fuera INFERNIX_TMP_NGRAM_PARALLEL_GATHER (valor por defecto) y dentro las dos HC_*; reinicia
+    # Qwen4 (Recreate; lo cubre el fallback de DGX-2158).
+    # ROLLBACK de esto: targetRevision ac49e8419791dfa41f1000b21efdde15753a4427 con el mismo path.
+    # 10-12-2026 (DGX-2140, k8s-ai#407 squash 6802c2c): techo de memoria del head de qwen38-flash-next 112Gi -> 64Gi.
+    # Con 112Gi el techo no se tocaba nunca (high-water de 10 días: 68,24 GiB) y el OOM era del NODO: el journal del
+    # arranque muerto acaba en el oom-killer de las 20:03:05Z del 09-12 sin «Killed process» y la máquina vuelve a las
+    # 20:47:16 (INFRA-1724, ocho caídas duras en 17 días). Con 64Gi mata el cgroup al contenedor, el head rearranca
+    # solo y quedan 6,1 GiB para el resto del nodo (head + MemAvailable = 70,1 GiB constantes sobre 121,56 de MemTotal;
+    # la GB10 carga la CUDA al cgroup como memory.stat:kernel, así que un solo número cubre host + GPU).
+    # Render contra 0a29a72: UNA línea cambiada, limits.memory del contenedor vllm del Deployment
+    # llm/qwen38-flash-next-head (ningún ConfigMap cambia de hash, ningún otro objeto se mueve).
+    # El sync REINICIA la head de qwen38-flash-next unos 8 min (medido el 10-12: contenedor arriba 17:14:16Z, primer
+    # 200 de /v1/chat/completions 17:22:01Z): en ese rato qwen38-flash-next no sirve por LiteLLM (mesas y workers).
+    # El worker del TP=2 no se reinicia (no cambia) y worker-sigue-head reengancha con el head nuevo. Qwen4 no se toca.
+    # ROLLBACK de esto: targetRevision 0a29a72e507aa078c9169257281c2a28fae25cde con el mismo path.
+    # 11-12-2026 (DGX-2182, k8s-ai#408 squash 2739851): techo de memoria del WORKER TP=2 de qwen38-flash-next
+    # (nvidia-dgx/dgx1) 112Gi -> 60Gi. El mismo arreglo del head (DGX-2140) con su propia cuenta: dgx1 tiene 121,63 GiB
+    # y comparte nodo con la voz (omnivoice-tts, stt-turbo) y con el NFS del hf-cache del que tiran dgx2 y dgx3. Con
+    # 112Gi el techo no se tocaba nunca (memory.events max 0 / oom 0; high-water de 14 días 58,05 GiB, de los que
+    # 45,36 son la GPU cargada en memory.stat:kernel) y para tocarlo harían falta 67 GiB de host que el nodo no tiene
+    # (MemAvailable mínimo de 14 días 8,24): el OOM era del NODO, no del contenedor. Con 60Gi queda 1,95 GiB por
+    # encima del peak observado y mata el cgroup al contenedor; con 64Gi (el número del head) MemAvailable saldría
+    # negativa, que es justo el fallo que hay que cerrar. requests.memory sigue en 16Gi (es lo que deja programar el
+    # pod junto a la voz).
+    # Render contra 6802c2c (kubectl kustomize overlays/qwen4-infernix-dgx3-20261208): UNA línea cambiada en 31.514 —
+    # limits.memory del contenedor vllm del Deployment llm/qwen38-flash-next-worker. Ningún ConfigMap cambia de hash,
+    # ningún otro objeto se mueve; el head sigue en 64Gi y el TP=1 de dgx3 en 112Gi (otro nodo, otra cuenta).
+    # El sync REINICIA el worker: ~3-4 min sin qwen38-flash-next por LiteLLM (medido en #407 sobre el mismo par, pesos
+    # calientes: contenedor arriba 01:00:06Z -> «Graph capturing finished» 01:02:52Z). El head no cambia de manifiesto,
+    # pero con el worker caído su engine queda colgado y la liveness (head-engine-vivo.py, failureThreshold 3 x 30 s)
+    # puede matarlo también; si caen los dos el corte sube a ~6-7 min (head PodScheduled->Ready: 3 min 31 s en #407).
+    # AVISO back-off: el pod del worker llega a este pin con restartCount 2, y a ~9 reintentos el kubelet entra en
+    # back-off exponencial (tope 5 min), que convierte una caída de 3 min en una indisponibilidad larga. Si el techo
+    # empieza a dispararse en condiciones normales, el arreglo es bajar el KV por config, no subir el techo.
+    # ROLLBACK de esto: targetRevision 6802c2c07b123659ea9cd2a77090b76f3bb337b7 con el mismo path.
+    # 15-12-2026 (DGX-2240, Dani 14-12): VENTANA DE PRUEBA de DeepSeek-V4.1-Flash-1214 en TP=3 sobre los tres Sparks
+    # (k8s-ai#416, squash 54f5a49). Fusionar esto la ABRE: el prune borra los cuatro servidores LLM de los Sparks (head y
+    # worker de qwen38, el TP=1 de dgx3 y qwen4-35b-a3b), la pausa PreSync deja el árbitro en sync-paused con la marca
+    # `window` y la voz a 0, y arrancan los tres rangos de DeepSeek (Service llm/deepseek-v41-flash). Durante la ventana
+    # qwen38-flash-next cae al respaldo de Alibaba en LiteLLM. La abre y la cierra una persona; nada la programa.
+    # Antes de fusionar (dgx-infra services/gb10-ds41f-ventana): `nfs-export.sh apply` en dgx2 y `host-tuning.sh apply`
+    # en los tres, y el árbitro en `ready`.
+    # VUELTA (PR aparte): targetRevision 54f5a49174208f230a715e70912b7521bb352e7e con path
+    # overlays/qwen4-infernix-dgx3-20261208 (el vivo de 8d6b582 más la pausa con la marca opcional); después, revert de
+    # los dos scripts de host.
+    # 15-12 (Dani: «hacemos A con el driver 615.71.09»): la ventana pasa a la forma tp3-triangle completa (1M de contexto,
+    # 16 flujos, KV 4,91 GiB; k8s-ai#421, squash d6a1e5f). Exige kernel 7.0.0-1019-nvidia-64k, driver 615.71.09 y Memory
+    # Saver en los tres Sparks (dgx-infra services/gb10-ds41f-ventana/host-stack.sh). La vuelta no cambia.
+    # 15-12 17:30Z (Dani, opción 1): la de 1M en 64 KiB + Memory Saver + 615 se cuelga al cargar (también la recortada);
+    # en 6.17 4 KiB + 615 arranca. tp3-triangle-4k con los tamaños de upstream (KV 2,20 GiB, lotes 4096; k8s-ai#423).
+    # 15-12-2026 (DGX-2243): close the DeepSeek window and restore the merged
+    # Qwen3.8 NFS + single-copy Qwen4 production overlay.
+    # 15-12 21:xxZ (Dani: «vamos al objetivo, olvídate del qwen38 por ahora»): vuelve la ventana con la forma tp3-triangle
+    # de 1M (k8s-ai#421, d6a1e5f) sobre la pila de host que califica upstream: 7.0.0-1019-nvidia-64k con kho=off, driver
+    # 580.178.04 y Memory Saver del 580 (dgx-infra#2787). Vuelta: 8d6b582 + overlays/qwen4-infernix-dgx3-20261208.
+    # 15-12 21:30Z: misma forma de 1M en f278740 (k8s-ai#424): su PreSync pasa el `error` del árbitro por el CrashLoop
+    # de qwen38-flash-next-worker-dgx3 (OOM junto a qwen4), que la ventana poda; con d6a1e5f abortaba cinco veces.
+    # 15-12 22:xxZ (Dani): con la voz, como el modo llm de qwen38: KV 3,0 GiB por rango, OmniVoice en dgx1 y Whisper en
+    # dgx3 (stt-turbo-dgx3) tras cargar DeepSeek (k8s-ai#425).
+    # 15-12 22:5xZ (Dani: «móntalo con los 4,91 GB de caché»): KV de vuelta a 4,91 GiB por rango y Whisper de dgx3 con
+    # caché HF local (el nfs-warm del x86 no se exporta a dgx3) (k8s-ai#426).
+    # 15-12 23:xxZ (Dani: «limpia el whisper que ocupe 2,4 GB»): stt-turbo-dgx3 con MALLOC_ARENA_MAX=2; sus 24 arenas de
+    # glibc eran 1,48 GiB de los 2,39 de anon (k8s-ai#428).
+    # 16-12 (Dani: «tener las 3 ventanas y por defecto la de deepseek»): fin de la ventana. `ai` pasa al render de los tres
+    # modos (k8s-ai#431, overlays/tres-modos-20261216): qwen38, qwen4 y los rangos de DeepSeek nacen a 0 y los gobierna el
+    # árbitro (selector llm-qwen | creative | llm-ds, DGX-2254/DGX-2264). Traspaso: Dani pulsó llm-ds con la ventana en
+    # sync-paused; el PreSync deja la pausa tal cual y el PostSync, en llm-ds, sube rangos y voz y la quita sin tocar el perfil.
+    # Los rangos ya están en el ignoreDifferences (k8s-gitops#967): la sync no para el DeepSeek que sirve.
+    # 16-12 (DGX-2288, Dani: «baja el motor a 8»): DeepSeek TP=3 con --max-num-seqs 8 (k8s-ai#442). Medido el 16-12:
+    # por encima de 4-5 en curso la salida total no pasa de ~120 tok/s y cada petición cae a ~5 tok/s. El hash nuevo del
+    # ConfigMap ds41f-tp3-serve rearranca los tres rangos.
+    # ROLLBACK de esto: targetRevision e9996f1c7fcd104bef3e1a4bda9b68de057dcaff con el mismo path.
+    # 16-12 (DGX-2293, Dani: «sube a 12 el deepseek local»): --max-num-seqs 12 (k8s-ai#444). Con 8 el motor estuvo lleno
+    # 21 de 60 min con ~19 s de cola; de 8 a 13 en curso cada petición sigue a ~5-6 tok/s y la salida total sube a ~170.
+    # ROLLBACK de esto: targetRevision 0e87ad260e7076ef7660b435c879d7691d13d641 con el mismo path.
+    # 17-12 (DGX-2283): fuera el Deployment señuelo `dgx3-llm-image-cache` de dgx3 (k8s-ai#445); con INFRA-1823 aplicada
+    # (umbrales de GC del kubelet 92/88) ya no hace falta para retener las imágenes de los servidores parados. Efecto de la
+    # sync: ArgoCD poda el Deployment en `llm`; el render no cambia ningún otro recurso.
+    # ROLLBACK de esto: targetRevision 525a64f34575f2ffb3b4065e41fcfe97b676df24 con el mismo path.
+    # 18-12 (DGX-2336): la misma imagen GLP con el modo captura de una vez (GLP_CAPTURE_DIR, cache_salt `capture:<tag>`,
+    # emptyDir /glp-capture) para calcular el vector propio (k8s-ai#448, imagen -glpcap2); la PR del vector nuevo lo quita.
+    # Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto: targetRevision
+    # 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446) con el mismo path.
+    # 18-12 (DGX-2336): vectores GLP propios en la imagen (-glpvec1) y fuera el modo captura (k8s-ai#449);
+    # WEIGHTLESS_STEER_PATH sirve glp_1214_dgx2336_a.gguf (capas 1-13) para medirlo contra el de Mike7jaz, que sigue en la
+    # imagen. Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto:
+    # targetRevision 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446, sin captura) con el mismo path.
+    # 18-12 (DGX-2336): sirve el vector B (glp_1214_dgx2336_b.gguf, capas 11-37) para medirlo (k8s-ai#450); el A no bajaba los
+    # rechazos. Misma imagen -glpvec1; cambia solo el ConfigMap de entorno, que rearranca los tres rangos. ROLLBACK de esto:
+    # targetRevision faecd808c71d436e39954af8ca597d66f0da3340 con el mismo path.
+    # 18-12 (DGX-2336, cierre): vuelve el vector de Mike7jaz con la imagen -glplam1 de DGX-2334 (k8s-ai#451); los propios no
+    # lo mejoran (B: 16/60 sin pensamiento frente a 15/60, 55/60 con pensamiento frente a 50/60; A no baja). El render es el
+    # de 11d1ddbb. Efecto: Recreate de los tres rangos ds41f-tp3. ROLLBACK de esto: targetRevision
+    # 51894bfdc989605890c37c992a5f9b2129f5de98 con el mismo path.
+    # 18-12 (DGX-2324): residente qwen38 (perfil llm-tp) con --max-model-len 500000 (k8s-ai#447, ae083be).
+    # Efecto: al encender el motor qwen38 reelabora su launch (launch-revision sube en head, worker y dgx3); en llm-ds/creative no toca
+    # los rangos de DeepSeek. ROLLBACK de esto: targetRevision ab08c63969fdf0072ce4f2f0783df8031ac2584f con el mismo path.
+    targetRevision: ae083be5d8aab8c733ae16c1cc6f5463a5cf309a
+    path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
@@ -2136,6 +2267,14 @@ spec:
     - group: apps
       kind: Deployment
       name: omnivoice-tts-cpu
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml)
+    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0. La lista viva la pone el
+    # patch de ignoreDifferences de la raíz (kustomization.yaml), que reemplaza esta: la entrada va en los dos.
+    - group: apps
+      kind: Deployment
+      name: stt-turbo-dgx3
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     # vLLM resident on the GB10 (dgx2): the gpu_arbiter scales it 0<->1 to free the

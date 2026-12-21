@@ -288,6 +288,12 @@ jobs:
       - name: Verify rendered ARC runner contract
         run: scripts/verify_arc_runner_render.sh
 
+      # INFRA-1729 (INFRA-1728): un pin obligatorio a un hostname sin la toleración
+      # del taint que ese nodo puede adquirir deja el componente Pending sin
+      # alternativa. Se comprueba aquí, junto a la del render, donde se escribe el yaml.
+      - name: Check hostname pins tolerate node pressure taints
+        run: python3 scripts/check_hostname_pin_tolerations.py
+
       - name: YAML lint
         run: |
           set -euo pipefail

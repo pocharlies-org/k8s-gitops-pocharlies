@@ -1,7 +1,7 @@
-# El servidor Orca (INFRA-1633): corre sobre `paseo-home` en ns `paseo`, con key propia `orca-atlantic`, como paso
-# hacia mover Paseo a Orca. El piloto `orca` (ns `orca`, home propio) se retiró en INFRA-1658. INFRA-1686: se llama
-# `orca-atlantic` (StatefulSet, Services, host) y su manifiesto vive en `k8s/` de k8s-orca-pocharlies; el ns `paseo`
-# y el PVC `paseo-home` se mueven al retirar Paseo.
+# El servidor Orca (INFRA-1633): corre sobre `paseo-home` en ns `paseo`, con key propia `orca-atlantic`. Sustituyó a Paseo,
+# cuyo daemon se retiró el 14-12-2026 (SC-7943). El piloto `orca` (ns `orca`, home propio) se retiró en INFRA-1658.
+# INFRA-1686: se llama `orca-atlantic` (StatefulSet, Services, host) y su manifiesto vive en `k8s/` de k8s-orca-pocharlies;
+# el ns `paseo` y el PVC `paseo-home` conservan el nombre (renombrarlos movería datos).
 # `prune: false` como las apps normales (ARCHITECTURE.md §5); el namespace `paseo` ya lo crea su Application.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
