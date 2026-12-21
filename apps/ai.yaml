@@ -2201,13 +2201,12 @@ spec:
     server: https://kubernetes.default.svc
     namespace: llm
   syncPolicy:
-    # SC-315 puerta 6': restore del estado previo a la pausa #300 tras validar
-    # la puerta 5' en vivo (sync Succeeded sobre 38d7d4e, requiresPruning=[],
-    # los dos rollouts de requests Ready, par TP=2 intacto, bge Synced/Healthy
-    # con sus 9 recursos). Cierra la ventana de ~2 dias sin selfHeal.
-    automated:
-      prune: true
-      selfHeal: true
+    # DGX-2403 (Dani 21-12): SOLO sync manual, de una persona, a la hora que elija. Cambiar la
+    # imagen o los args del residente lo reinicia: borra toda su caché de prefijos (~5,5 M tokens)
+    # y lo deja 30-40 min fuera, con las sesiones desviadas a Alibaba. El 21-12 las pruebas de
+    # DGX-2396 lo reiniciaron 3 veces en horas de uso (31 % de los tokens recalculados del día).
+    # Un pin nuevo de targetRevision deja la app OutOfSync hasta ese sync; no se le devuelve
+    # `automated`. (Antes: automated prune+selfHeal desde SC-315.)
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
