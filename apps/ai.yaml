@@ -2190,8 +2190,8 @@ spec:
     # 18-12 (DGX-2324): residente qwen38 (perfil llm-tp) con --max-model-len 500000 (k8s-ai#447, ae083be).
     # Efecto: al encender el motor qwen38 reelabora su launch (launch-revision sube en head, worker y dgx3); en llm-ds/creative no toca
     # los rangos de DeepSeek. ROLLBACK de esto: targetRevision ab08c63969fdf0072ce4f2f0783df8031ac2584f con el mismo path.
-    # DGX-2396: vector refusal2 de Jordi (ressl L2-30) en la imagen derivada glpressl1; medida y vuelta a glplam1.
-    targetRevision: dcfe9097442afe176f0f17e9071d769c93913bf9
+    # DGX-2396: vuelta al vector de Mike7jaz (glplam1) tras medir el refusal2 de Jordi (ressl L2-30).
+    targetRevision: 98c0dfd2d0cde57a5edf2c4961f00776d25a19dc
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
