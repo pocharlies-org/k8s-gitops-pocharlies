@@ -131,37 +131,38 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   cambiar un pool, desde la raíz del repo:
   `{ head -3 ci-queue/pools.txt; grep -E '^\s*runnerScaleSetName:' infra/arc.yaml; } > ci-queue/pools.txt.new &&
   mv ci-queue/pools.txt.new ci-queue/pools.txt`.
-- `arc-k8s-atlantic` (2026-11-15): segundo scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`; atiende el
-  mismo `runs-on: arc-k8s` que `arc-k8s` pero fijado a atlantic con `maxRunners: 4` y `minRunners: 4` (8 y 0 al
-  crearlo; los otros 24 van en `arc-k8s`, que excluye atlantic y, desde el 2026-11-16, también sauvage: solo x86;
-  desde el mismo día hay además `arc-k8s-sauvage`, ver más abajo). Ningún job pide el nombre `arc-k8s-atlantic`:
-  está en `ci-queue/pools.txt` solo porque la lista se deriva de todos los `runnerScaleSetName`. El template de los dos
-  debe ser idéntico (lo vigila `tests/test_arc_k8s_atlantic.py`).
+- `arc-k8s-atlantic` se retira (2026-12-22, INFRA-1871): fuera la Application entera; atlantic se queda sin runners
+  de CI para liberar 3.040m de CPU (4 runners x 760m: runner 500m + dind 250m + warm-pr-agent 10m) de los
+  15.945m/16.000m reservados, hueco para 16 sesiones de Orca (150m) y el reinicio de `orca-atlantic-0` (prioridad 0).
+  Existió desde 2026-11-15 como segundo scale set con `scaleSetLabels: [arc-k8s]` (`maxRunners: 4`, `minRunners: 4`).
+  Quedan 15 plazas: 12 `arc-k8s` (solo x86, `minRunners: 6`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Coste medido en
+  7 días: más de 19 jobs a la vez el 17 % del tiempo y más de 15 el 22 %; en un corte de luz sólo quedan los 3 de
+  sauvage. No se suben los otros topes (x86 bajó a 12 por memoria, INFRA-1900; sauvage tiene el disco saturado).
+  Vuelta atrás: revert del PR. Cómo se borra desde GitOps: `root` tiene `prune: false`, así que quitar la Application
+  de `infra/arc.yaml` no la borra sola; hace falta poda acotada de `root` sobre `Application/arc-k8s-atlantic` (§5)
+  y, como la Application no lleva `resources-finalizer.argocd.argoproj.io`, borrar también el
+  `AutoscalingRunnerSet/arc-k8s-atlantic` de `arc-runners` (su finalizer de ARC para el listener, baja a 0 y
+  desregistra el scale set en GitHub; los jobs asignados sin runner vuelven a la cola). Nunca `kubectl delete application`.
 - sauvage NO es elegible para `arc-k8s` (2026-11-16, INFRA-1397): `arc-k8s` no tolera `role=edge` ni lo prefiere. La
   re-admisión del 2026-11-15 saturó su md3 (HDD, RAID sda/sdb): 24 arranques en frío a la vez llevaron la utilización
   de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min; la media de 7 días con la que se decidió midió el nodo sin
-  runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
-  (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política. Idea de
+  runners. Con `arc-k8s` solo en x86, los pods que no caben esperan en Pending (aceptado).
+  `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política. Idea de
   seguimiento, no verificada ni hecha: datos de DinD de sauvage en md2 (0 % de utilización).
-- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
-  fijado a sauvage con `maxRunners: 3` y `minRunners: 0` (último recurso: el md3 de sauvage es un HDD; 24 arranques
-  en frío a la vez lo llevaron al 89-100 % de utilización). Es el único scale set que tolera `role=edge`. Diseño
-  vigente, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
-  `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
-  atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
-  request, así que con contención —CPU pressure 88 %— pierde; los requests de CPU de atlantic ya están al 99 %, así
-  que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
-  el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
-  deriva de todos los `runnerScaleSetName`. El template de los tres debe ser idéntico (lo vigilan
-  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
-  antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
-- Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
-  entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
-  `min` 2 en x86, 0 en sauvage; en atlantic min = max = 4): GitHub da los jobs en cola a los runners libres ya
-  registrados, así que atlantic atiende
-  primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
-  conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
-  por encima quedan Pending (los requests no se tocaron).
+- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): scale set de `infra/arc.yaml` fijado a sauvage con `maxRunners: 3` y
+  `minRunners: 0` (último recurso: el md3 de sauvage es un HDD; 24 arranques en frío a la vez lo llevaron al
+  89-100 % de utilización). Es el único scale set que tolera `role=edge` y, desde INFRA-1437, sólo registra
+  `arc-k8s-light` (jobs de menos de 2 min). Plazas vigentes (INFRA-1871): 12 `arc-k8s` (solo x86, `minRunners: 6`) +
+  3 `arc-k8s-sauvage` (`minRunners: 0`) = 15. Medido 00:06-00:22 CET del 2026-11-16: md3 al 78 % con 6 runners y al
+  98-100 % con 8 (iowait hasta el 15 %, base 26-29 %): de ahí 3. Está en `ci-queue/pools.txt` solo porque la lista se
+  deriva de todos los `runnerScaleSetName`. El template de los dos debe ser idéntico (lo vigilan
+  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`). Subir el tope exige medir antes y después
+  (md3 utilización e iowait), no la media de 7 días.
+- Prioridad x86 > sauvage en `runs-on: arc-k8s` (2026-12-22, sin atlantic): ARC y GitHub no tienen una prioridad
+  explícita entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados: `arc-k8s` con
+  `minRunners: 6` en x86 y `arc-k8s-sauvage` con `0` (y sólo `arc-k8s-light`): GitHub da los jobs en cola a los
+  runners libres ya registrados. Riesgo conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían
+  ~14-16 runners de `arc-k8s`; los pods por encima quedan Pending (los requests no se tocaron).
 - Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
   un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
   `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).

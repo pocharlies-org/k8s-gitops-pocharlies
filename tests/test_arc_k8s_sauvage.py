@@ -5,13 +5,11 @@ El md3 de sauvage es un HDD (RAID sda/sdb). Con 24 runners de arc-k8s
 arrancando en frio a la vez (re-admision de #765, 2026-11-15) paso de ~30 % a
 89-100 % de utilizacion y el iowait de 1 % a 26-31 %; skirmshop y minio
 comparten ese disco. arc-k8s sigue SIN tolerar role=edge (el taint de
-sauvage): el unico camino a sauvage es este scale set, que comparte la etiqueta
-`arc-k8s` (`scaleSetLabels: [arc-k8s]` -> `spec.runnerScaleSetLabels`, chart
-0.14.1) y por tanto casa el mismo `runs-on: arc-k8s`. Plazas:
-4 (atlantic, min 4) + 24 (arc-k8s, x86, min 2) + 3 (sauvage, min 0) = 31. Medido
-00:06-00:22 CET: el md3 llego al 78 % con 6 runners y al 98-100 % con 8. ARC no
-tiene prioridad explicita entre scale sets: atlantic > x86 > sauvage se
-aproxima con runners calientes.
+sauvage): el unico camino a sauvage es este scale set, que desde INFRA-1437
+solo registra la etiqueta `arc-k8s-light` (`scaleSetLabels` -> chart 0.14.1),
+la de los jobs de menos de 2 min. Plazas (INFRA-1871, 2026-12-22: fuera
+atlantic): 12 (arc-k8s, x86, min 6) + 3 (sauvage, min 0) = 15. Medido
+00:06-00:22 CET: el md3 llego al 78 % con 6 runners y al 98-100 % con 8.
 
 Este test es la puerta de esa division; el render real con helm lo comprueba
 scripts/verify_arc_runner_render.sh.
@@ -88,24 +86,20 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_three_and_total_is_nineteen(self) -> None:
-        atlantic = arc_values("arc-k8s-atlantic")
+    def test_cap_is_three_and_total_is_fifteen(self) -> None:
+        """12 (x86, INFRA-1900) + 3 (sauvage) = 15 plazas (INFRA-1871)."""
         self.assertEqual(self.sauvage["maxRunners"], 3)
         self.assertEqual(self.shared["maxRunners"], 12)
         self.assertEqual(
-            self.shared["maxRunners"]
-            + atlantic["maxRunners"]
-            + self.sauvage["maxRunners"],
-            19,
+            self.shared["maxRunners"] + self.sauvage["maxRunners"],
+            15,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
-        """Sin calientes: los calientes los ponen atlantic (4) y arc-k8s (4, en
-        x86, INFRA-1424); sauvage solo arranca los runners que hagan falta."""
-        atlantic = arc_values("arc-k8s-atlantic")
+        """Sin calientes: los calientes los pone arc-k8s (6, en x86,
+        INFRA-1424); sauvage solo arranca los runners que hagan falta."""
         self.assertEqual(self.sauvage["minRunners"], 0)
         self.assertEqual(self.shared["minRunners"], 6)
-        self.assertEqual(atlantic["minRunners"], 4)
 
     def test_sauvage_set_is_pinned_to_sauvage_and_tolerates_edge(self) -> None:
         self.assertEqual(
@@ -142,13 +136,11 @@ class ArcSauvageCapTest(unittest.TestCase):
             "preferredDuringSchedulingIgnoredDuringExecution",
             self.shared_spec["affinity"]["nodeAffinity"],
         )
-        self.assertNotIn(
-            EDGE_TOLERATION, arc_values("arc-k8s-atlantic")["template"]["spec"]["tolerations"]
-        )
+        self.assertIn(EDGE_TOLERATION, self.sauvage_spec["tolerations"])
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU, sidecar y volumenes: un solo template en tres
-        sitios; si uno cambia, cambian los otros."""
+        """DinD, limites, MTU, sidecar y volumenes: un solo template en dos
+        scale sets; si uno cambia, cambia el otro."""
         for key in ("initContainers", "containers", "volumes"):
             self.assertEqual(self.sauvage_spec[key], self.shared_spec[key], key)
 

@@ -5,7 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
 # INFRA-1419 (2026-11-16): runner oficial + el entorno del CI horneado (apt del
-# Dockerfile del dashboard, playwright y chromium). Solo en los tres scale sets
+# Dockerfile del dashboard, playwright y chromium). Solo en los dos scale sets
 # que atienden `runs-on: arc-k8s`; openclaw, hermes y skills-eval siguen con la
 # imagen oficial. La construye build-ci-runner.yml de dgx-infra.
 CI_RUNNER_IMAGE = "harbor.lan.e-dani.com/homelab/ci-runner@sha256:114b6d26d7e219f5e5b694b03a35db9eac9948c89bfe97a33c0d1544d66ee3c0"
@@ -25,8 +25,8 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         control planes: ks5-cp-* no llevan taint y los 16 runners los
         saturaban (115-120 % de CPU), dejando los jobs de skirmshop-labels
         fuera de su timeout de 15 min. 2026-11-15: atlantic sale de este scale
-        set (required NotIn por hostname; sus 4 plazas son arc-k8s-atlantic,
-        ver tests/test_arc_k8s_atlantic.py). 2026-11-16 (INFRA-1397): sauvage
+        set (required NotIn por hostname; desde 2026-12-22, INFRA-1871,
+        atlantic no tiene runners). 2026-11-16 (INFRA-1397): sauvage
         tampoco entra (test_shared_pool_does_not_tolerate_edge): el unico nodo
         elegible es x86.
         """
@@ -98,28 +98,27 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_12_shared_plus_4_atlantic_plus_3_sauvage(self) -> None:
-        """19 plazas sobre el pool cpu (eran 31 desde INFRA-1397; 12 en arc-k8s
-        desde INFRA-1900, 2026-12-22, para dejar hueco de memoria a litellm en
-        ubuntu durante su rollout): 12 en arc-k8s (solo x86, min 6 desde
-        INFRA-1424), 4 en arc-k8s-atlantic (min 4, primera prioridad) y 3 en
-        arc-k8s-sauvage (min 0, ultimo recurso; su md3 es un HDD). Ver los
-        comentarios en infra/arc.yaml."""
-        shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
-        atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
+    def test_runner_pool_is_12_shared_plus_3_sauvage(self) -> None:
+        """15 plazas sobre el pool cpu (eran 19 con las 4 de atlantic, que se
+        retiran en INFRA-1871, 2026-12-22, para dejar CPU a las sesiones de
+        Orca en atlantic; 12 en arc-k8s desde INFRA-1900, mismo dia, para
+        dejar hueco de memoria a litellm en ubuntu durante su rollout): 12 en
+        arc-k8s (solo x86, min 6 desde INFRA-1424) y 3 en arc-k8s-sauvage
+        (min 0, ultimo recurso; su md3 es un HDD). Ver los comentarios en
+        infra/arc.yaml."""
+        self.assertNotIn("name: arc-k8s-atlantic", self.manifest)
+        self.assertNotIn("runnerScaleSetName: arc-k8s-atlantic", self.manifest)
+        shared, rest = self.shared_values.split("name: arc-k8s-sauvage", 1)
         sauvage = rest.split("name: arc-skills-eval", 1)[0]
         # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
         # y un assert de subcadena a secas se auto-contradice con dos digitos.
         self.assertIn("maxRunners: 12\n", shared)
         self.assertIn("minRunners: 6\n", shared)
-        self.assertIn("maxRunners: 4\n", atlantic)
-        self.assertIn("minRunners: 4\n", atlantic)
         self.assertIn("maxRunners: 3\n", sauvage)
         self.assertIn("minRunners: 0\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 16", "maxRunners: 14", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
-        # atlantic y sauvage ya no tienen sus topes de la primera version (8)
-        self.assertNotIn("maxRunners: 8\n", atlantic)
+        # sauvage ya no tiene su tope de la primera version (8)
         self.assertNotIn("maxRunners: 8\n", sauvage)
 
     def test_openclaw_has_dedicated_runner_pool(self) -> None:
@@ -158,10 +157,13 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # 2026-12-19 security · INFRA-1814: +1 runner image y +1 IfNotPresent — pool
         # arc-llm-cache (calentamiento de digest en nvidia-dgx), misma imagen fijada,
         # sin dind.
-        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 12)
-        self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 3)
-        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 19)
+        # 2026-12-22 devops · INFRA-1871: -2 runner image, -1 ci-runner image,
+        # -1 dind image y -4 IfNotPresent — se retira el scale set
+        # arc-k8s-atlantic completo.
+        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 10)
+        self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 2)
+        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 3)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 15)
         self.assertNotIn("image: docker:dind", self.manifest)
         self.assertNotIn("image: ghcr.io/actions/actions-runner:2.335.1\n", self.manifest)
 
@@ -185,13 +187,10 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn('memory: "512Mi"', self.shared_values)
 
     def test_shared_runner_cpu_reservations_remain_bounded(self) -> None:
-        # SC-6845 (27-11): la ventana es solo el documento arc-k8s (x86). Sin
-        # el corte, los slices de "name: dind"/"name: runner" se comían también
-        # el bloque de arc-k8s-atlantic, que desde entonces lleva requests de
-        # cpu mayores a propósito (runner 1, dind 500m: comparten nodo con
-        # supervisor-0/orca-atlantic-0, ver tests/test_arc_k8s_atlantic.py) y falseaba
-        # esta comprobación sobre el pool de x86.
-        shared_doc = self.shared_values.split("name: arc-k8s-atlantic", 1)[0]
+        # SC-6845 (27-11): la ventana es solo el documento arc-k8s (x86), hasta
+        # el scale set de sauvage; sin el corte, los slices de "name: dind"/
+        # "name: runner" se comerían también el bloque siguiente.
+        shared_doc = self.shared_values.split("name: arc-k8s-sauvage", 1)[0]
         externals = shared_doc.split("name: init-dind-externals", 1)[1]
         externals = externals.split("name: dind", 1)[0]
         dind = shared_doc.split("name: dind", 1)[1]

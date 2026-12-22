@@ -38,7 +38,6 @@ applications = {
 for name in (
     "arc-openclaw",
     "arc-k8s",
-    "arc-k8s-atlantic",
     "arc-k8s-sauvage",
     "arc-skills-eval",
     "arc-manifestguard",
@@ -53,9 +52,13 @@ for name in (
         f"{name}: containerMode must stay unset when the pod template is customized"
     )
     (output / f"{name}.values.yaml").write_text(values_text, encoding="utf-8")
+
+assert "arc-k8s-atlantic" not in applications, (
+    "INFRA-1871: atlantic se queda sin runners de CI"
+)
 PY
 
-for release in arc-openclaw arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
+for release in arc-openclaw arc-k8s arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -74,7 +77,7 @@ if not __debug__:
 
 root = Path(sys.argv[1])
 runner_image = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
-# INFRA-1419 (2026-11-16): el contenedor `runner` de los tres scale sets del
+# INFRA-1419 (2026-11-16): el contenedor `runner` de los dos scale sets del
 # pool arc-k8s lleva el entorno del CI dentro; openclaw y skills-eval no.
 ci_runner_image = "harbor.lan.e-dani.com/homelab/ci-runner@sha256:114b6d26d7e219f5e5b694b03a35db9eac9948c89bfe97a33c0d1544d66ee3c0"
 dind_image = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
@@ -116,8 +119,8 @@ def validate_common(
     assert runner_set["spec"]["maxRunners"] == expected_max
     pod_spec = runner_set["spec"]["template"]["spec"]
     assert pod_spec["nodeSelector"] == selector
-    # Solo los scale sets de atlantic (2026-11-15) y sauvage (2026-11-16) se
-    # fijan por hostname en el nodeSelector; el resto elige el nodo por
+    # Solo arc-k8s-sauvage (2026-11-16) se fija por hostname en el
+    # nodeSelector; el resto elige el nodo por
     # etiqueta de pool.
     assert ("kubernetes.io/hostname" in pod_spec["nodeSelector"]) is hostname_pinned
 
@@ -164,12 +167,10 @@ def validate_common(
             "value": "edge",
         } not in pod_spec["tolerations"]
     elif hostname_pinned:
-        # arc-k8s-atlantic (2026-11-15; 4 desde 2026-11-16): los runners de atlantic. El
-        # hostname va en el nodeSelector; el required de los control planes se
-        # conserva como en arc-k8s y no hace falta tolerar role=edge.
         # arc-k8s-sauvage (2026-11-16, INFRA-1397): los 3 runners de sauvage.
-        # Mismo esquema, pero ESTE es el unico scale set que tolera el taint
-        # role=edge de sauvage (edge_tolerated=True).
+        # El hostname va en el nodeSelector; el required de los control planes
+        # se conserva como en arc-k8s. Es el unico scale set que tolera el
+        # taint role=edge de sauvage (edge_tolerated=True).
         assert pod_spec["affinity"]["nodeAffinity"] == {
             "requiredDuringSchedulingIgnoredDuringExecution": {
                 "nodeSelectorTerms": [
@@ -217,7 +218,7 @@ def validate_common(
         # ks5-cp-* no llevan taint y los 16 runners los saturaban (115-120 %
         # CPU), dejando los jobs de skirmshop-labels fuera de su timeout.
         # 2026-11-15: atlantic sale de este scale set (required NotIn por
-        # hostname; sus 8 plazas son arc-k8s-atlantic).
+        # hostname). INFRA-1871 (2026-12-22): atlantic sin runners de CI.
         # 2026-11-16 (INFRA-1397): sauvage tampoco es elegible. La re-admision
         # del 11-15 saturo md3 (HDD) con 24 arranques en frio; sin toleration de
         # role=edge ni nodeAffinity preferida, el unico nodo elegible es x86.
@@ -313,69 +314,24 @@ shared_set, shared_spec = validate_common(
     "arc-k8s", 12, edge_fallback=False, selector=expected_selector_shared
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
-# extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
-# sauvage.
+# extra. INFRA-1871 (2026-12-22): arc-k8s-atlantic se retira; el unico otro
+# scale set es arc-k8s-sauvage, que solo registra arc-k8s-light (INFRA-1437).
 assert shared_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"]
 
-# arc-k8s-atlantic (2026-11-15): runners fijados a atlantic con la etiqueta
-# arc-k8s (scaleSetLabels -> spec.runnerScaleSetLabels), de modo que
-# `runs-on: arc-k8s` lo casa igual que al scale set compartido.
-# 2026-11-16 (INFRA-1397): minRunners = maxRunners = 4 (eran 8: con 8 ocupados
-# atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia). Atlantic es la primera
-# prioridad del pool: 4 runners calientes y registrados siempre libres, a los
-# que GitHub da primero los jobs en cola (no hay prioridad explicita en ARC).
-expected_selector_atlantic = {
-    "kubernetes.io/arch": "amd64",
-    "kubernetes.io/hostname": "atlantic",
-}
-atlantic_set, atlantic_spec = validate_common(
-    "arc-k8s-atlantic",
-    4,
-    edge_fallback=False,
-    selector=expected_selector_atlantic,
-    hostname_pinned=True,
-)
-assert atlantic_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"]
-assert atlantic_set["spec"]["runnerScaleSetName"] == "arc-k8s-atlantic"
-assert atlantic_set["spec"]["minRunners"] == 4
-assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-# Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU, sidecar.
-# Unica excepcion (SC-6845, 27-11): los REQUESTS de cpu del runner y de DinD son
-# reales solo en atlantic (500m y 250m frente a 100m y 50m), porque sus 4 runners
-# calientes comparten nodo con supervisor-0 y orca-atlantic-0 (SC-6795). Se compara sin
-# `resources` y despues se fijan aqui los valores de atlantic: la divergencia
-# es solo esa, ni memoria ni limites. tests/test_arc_k8s_atlantic.py espeja.
-def _strip_resources(containers):
-    return [{k: v for k, v in c.items() if k != "resources"} for c in containers]
-
-for key in ("initContainers", "containers", "volumes"):
-    if key == "volumes":
-        assert atlantic_spec[key] == shared_spec[key], key
-    else:
-        assert _strip_resources(atlantic_spec[key]) == _strip_resources(shared_spec[key]), key
 
 def _requests_of(spec, kind, name):
     return next(c["resources"]["requests"] for c in spec[kind] if c["name"] == name)
 
-assert _requests_of(atlantic_spec, "containers", "runner")["cpu"] == "500m"
-assert _requests_of(atlantic_spec, "initContainers", "dind")["cpu"] == "250m"
+
 assert _requests_of(shared_spec, "containers", "runner")["cpu"] == "100m"
 assert _requests_of(shared_spec, "initContainers", "dind")["cpu"] == "50m"
-for name, kind in (("runner", "containers"), ("dind", "initContainers")):
-    atl_req = _requests_of(atlantic_spec, kind, name)
-    shared_req = _requests_of(shared_spec, kind, name)
-    atl_lim = next(c["resources"]["limits"] for c in atlantic_spec[kind] if c["name"] == name)
-    shared_lim = next(c["resources"]["limits"] for c in shared_spec[kind] if c["name"] == name)
-    assert atl_lim == shared_lim, name
-    for field in shared_req:
-        if field != "cpu":
-            assert atl_req[field] == shared_req[field], (name, field)
 
 # arc-k8s-sauvage (2026-11-16, INFRA-1397): 3 runners fijados a sauvage, con la
-# etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
-# scale set que tolera role=edge; tope de 3 porque su md3 (HDD) llego al 98-100 %
-# con 8 runners (78 % con 6). 4 + 12 + 3 = 19 (INFRA-1900, 2026-12-22). La prioridad
-# atlantic > x86 > sauvage se aproxima con runners calientes: min 4 / min 4 / 0.
+# etiqueta arc-k8s-light, sin runners calientes (ultimo recurso del pool). Es
+# el unico scale set que tolera role=edge; tope de 3 porque su md3 (HDD) llego
+# al 98-100 % con 8 runners (78 % con 6). 12 + 3 = 15 (INFRA-1871: fuera las
+# 4 plazas de atlantic; 12 en x86 desde INFRA-1900). Sin atlantic, x86 es el
+# pool caliente (min 6) y sauvage el frio (min 0).
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
     "kubernetes.io/hostname": "sauvage",
@@ -391,26 +347,16 @@ sauvage_set, sauvage_spec = validate_common(
 assert sauvage_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s-light"]
 assert sauvage_set["spec"]["runnerScaleSetName"] == "arc-k8s-sauvage"
 assert sauvage_set["spec"]["minRunners"] == 0
-# Prioridad por calentamiento: atlantic (min == max, tope que su CPU aguanta) y
-# x86 calientes, sauvage frio. INFRA-1424 subio x86 a 6: la oleada del CI de
-# dgx-infra ya son 13 jobs y atlantic no puede crecer de 4 sin quedarse al
-# 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86.
-assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-assert (
-    shared_set["spec"]["minRunners"]
-    > atlantic_set["spec"]["minRunners"]
-    > sauvage_set["spec"]["minRunners"]
-)
 assert shared_set["spec"]["minRunners"] == 6
+assert shared_set["spec"]["minRunners"] > sauvage_set["spec"]["minRunners"]
 assert sauvage_spec["tolerations"] == [
     {"effect": "PreferNoSchedule", "key": "pool", "operator": "Equal", "value": "dev"},
     {"effect": "NoSchedule", "key": "role", "operator": "Equal", "value": "edge"},
 ]
 assert (
     shared_set["spec"]["maxRunners"]
-    + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    == 19
+    == 15
 )
 for key in ("initContainers", "containers", "volumes"):
     assert sauvage_spec[key] == shared_spec[key], key
@@ -562,10 +508,10 @@ eligibility_matrix = {
     },
 }
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
-# hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
-# role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (3 plazas):
-# solo sauvage, el unico que tolera role=edge.
+# hostname; INFRA-1871 2026-12-22: atlantic sin runners de CI) y SIN sauvage
+# (no tolera role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397):
+# solo ubuntu (x86). arc-k8s-sauvage (3 plazas): solo sauvage, el unico que
+# tolera role=edge.
 # arc-openclaw: ks5 preferred y required que solo excluye control-plane
 # (SC-6076) — cualquier amd64 sin taint fuera de los cp le vale.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
@@ -585,14 +531,6 @@ expected_eligibility = {
         "atlantic-ovh-heavy": False,
         "sauvage": False,
         "ubuntu-gpu": True,
-        "arm-gpu": False,
-    },
-    "arc-k8s-atlantic": {
-        "ks5-cp": False,
-        "atlantic": True,
-        "atlantic-ovh-heavy": True,
-        "sauvage": False,
-        "ubuntu-gpu": False,
         "arm-gpu": False,
     },
     "arc-k8s-sauvage": {
@@ -635,7 +573,6 @@ expected_eligibility = {
 for release, runner_spec in (
     ("arc-openclaw", openclaw_spec),
     ("arc-k8s", shared_spec),
-    ("arc-k8s-atlantic", atlantic_spec),
     ("arc-k8s-sauvage", sauvage_spec),
     ("arc-skills-eval", skills_eval_spec),
     ("arc-manifestguard", manifestguard_spec),
