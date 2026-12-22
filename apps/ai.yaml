@@ -2203,7 +2203,7 @@ spec:
   syncPolicy:
     # DGX-2403 (Dani 21-12): SOLO sync manual, de una persona, a la hora que elija. Cambiar la
     # imagen o los args del residente lo reinicia: borra toda su caché de prefijos (~5,5 M tokens)
-    # y lo deja 30-40 min fuera, con las sesiones desviadas a Alibaba. El 21-12 las pruebas de
+    # y lo deja 6-7 min fuera (medido el 21-12), con las sesiones en Alibaba. Ese día las pruebas de
     # DGX-2396 lo reiniciaron 3 veces en horas de uso (31 % de los tokens recalculados del día).
     # Un pin nuevo de targetRevision deja la app OutOfSync hasta ese sync; no se le devuelve
     # `automated`. (Antes: automated prune+selfHeal desde SC-315.)
