@@ -99,7 +99,6 @@ resources:
   - apps/canal.yaml
   - apps/oficinas.yaml
   - apps/cv.yaml
-  - apps/blog.yaml
   - apps/web.yaml
   - apps/videovigilancia.yaml
   - apps/inmobiliarias-proposal.yaml
