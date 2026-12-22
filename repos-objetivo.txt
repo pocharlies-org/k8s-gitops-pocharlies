@@ -46,7 +46,6 @@ k8s-agentjake-browser-mcp-pocharlies
 k8s-ai-pocharlies
 k8s-analisis-pocharlies
 k8s-auto-reply-worker-pocharlies
-k8s-blog-pocharlies
 k8s-brain-mcp-pocharlies
 k8s-company-crm-pocharlies
 k8s-correo-pocharlies
