@@ -126,4 +126,4 @@ Este bloque lo genera el CI y solo contiene HECHOS: no inventes contratos, consu
 [jira]
 jira_site = "e-dani"
 # Allowlist: solo se consulta Jira para claves de estos proyectos.
-project_keys = ["SC", "INFRA", "DGX", "SKIRM", "OWU"]
+project_keys = ["SC", "INFRA", "DGX", "SKIRM", "OWU", "SYN", "MSG", "NOVA"]
