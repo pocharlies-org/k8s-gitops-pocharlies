@@ -310,7 +310,7 @@ assert not openclaw_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in openclaw_runner.get("env", [])}
 
 shared_set, shared_spec = validate_common(
-    "arc-k8s", 24, edge_fallback=False, selector=expected_selector_shared
+    "arc-k8s", 14, edge_fallback=False, selector=expected_selector_shared
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
 # extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
@@ -374,7 +374,7 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
 # arc-k8s-sauvage (2026-11-16, INFRA-1397): 3 runners fijados a sauvage, con la
 # etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
 # scale set que tolera role=edge; tope de 3 porque su md3 (HDD) llego al 98-100 %
-# con 8 runners (78 % con 6). 4 + 24 + 3 = 31. La prioridad
+# con 8 runners (78 % con 6). 4 + 14 + 3 = 21 (INFRA-1900, 2026-12-22). La prioridad
 # atlantic > x86 > sauvage se aproxima con runners calientes: min 4 / min 4 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -410,7 +410,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    == 31
+    == 21
 )
 for key in ("initContainers", "containers", "volumes"):
     assert sauvage_spec[key] == shared_spec[key], key

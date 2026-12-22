@@ -12,8 +12,10 @@ cortar CI por otra via. Desde el 2026-11-15 las 32 plazas son 24 en arc-k8s
 (maxRunners) + 8 en arc-k8s-atlantic (tests/test_arc_k8s_atlantic.py). Desde el
 2026-11-16 (INFRA-1397) diseno final de 31 plazas: arc-k8s (24, min 2) solo
 cae en x86 (sauvage fuera: md3 HDD), arc-k8s-atlantic 4 (min 4) y
-arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). Sobre la capacidad de
-x86 ver el riesgo anotado en el bloque 2026-11-16 de infra/arc.yaml.
+arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). 2026-12-22
+(INFRA-1900): arc-k8s en x86 baja de 24 a 14 para dejar hueco de memoria a
+litellm en ubuntu (21 plazas). Sobre la capacidad de x86 ver el riesgo anotado
+en el bloque 2026-11-16 de infra/arc.yaml.
 """
 
 from pathlib import Path
