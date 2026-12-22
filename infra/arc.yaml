@@ -401,7 +401,17 @@ spec:
         # 14: 14 x 1568Mi = 21952Mi + 37459Mi del resto deja 4833Mi libres
         # para el surge de litellm (+2080Mi) y el de plan-gateway (+160Mi),
         # sin prioridad que desaloje ni corte jobs en marcha.
-        maxRunners: 14
+        # 2026-12-22 it · INFRA-1900 (2): 14 -> 12. Medido con el rollout de
+        # NOVA-4 (fd0832d, k8s-litellm #526) a las 19:31-19:44Z: con 14
+        # runners el pod nuevo litellm-66ffcc98c-bcs7n quedo Pending 12 min
+        # (Insufficient memory, ubuntu 64211/64244Mi en requests). El rollout
+        # solapa dos pods extra de 2080Mi (maxSurge 1 mas el viejo terminando,
+        # gracia de 720 s) = +4160Mi, mas CronJobs transitorios (+1152Mi ev de
+        # hindsight, +128Mi skirmshop). Tope 12: 12 x 1568Mi = 18816Mi;
+        # 37459Mi del resto + 4160 + 1152 = 42771Mi deja 2657Mi libres para el
+        # surge y un runner terminando (1568Mi). Sin prioridad que desaloje ni
+        # corte jobs en marcha. 12 + 4 + 3 = 19 plazas.
+        maxRunners: 12
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
