@@ -8,16 +8,17 @@ runners de arc-k8s: 16 CPU al 99 % y ese pod sin CPU. El pool de
   - arc-k8s          atlantic excluido (required NotIn por hostname) y sauvage
                      excluido (no tolera role=edge, ver INFRA-1397 2026-11-16):
                      solo x86;
-  - arc-k8s-atlantic maxRunners 4 (8 hasta el 2026-11-16), fijado a atlantic.
+  - arc-k8s-atlantic maxRunners 0 (8 hasta el 2026-11-16, 4 hasta el 2026-12-22), fijado a atlantic.
 
 2026-11-16 (INFRA-1397): diseno final de tres scale sets con la etiqueta
 arc-k8s y 31 plazas: atlantic 4 (min 4), arc-k8s en x86 24 (min 2) y
 arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). 2026-12-22
 (INFRA-1900): arc-k8s en x86 baja a 12 para dejar hueco de memoria a litellm
-en ubuntu durante su rollout; 12 + 4 + 3 = 19 plazas. Con 8 en atlantic y
+en ubuntu durante su rollout; el mismo dia litellm sale de x86 (INFRA-1746) y
+quedan 15 (x86) + 0 (atlantic, sin CPU para la CI) + 3 = 18 plazas. Con 8 en atlantic y
 8 en sauvage (40 plazas) atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia, y
 el md3 de sauvage llegaba al 98-100 %. Atlantic es la primera
-prioridad: 4 runners calientes y registrados siempre libres (ARC no tiene
+prioridad solo mientras tenga runners calientes y registrados (ARC no tiene
 prioridad explicita entre scale sets; se aproxima con minRunners). Este test es
 la puerta de la parte de atlantic; el render real con helm lo comprueba
 scripts/verify_arc_runner_render.sh.
@@ -82,31 +83,30 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_nineteen(self) -> None:
-        """12 (x86, INFRA-1900 2026-12-22) + 4 (atlantic) + 3 (sauvage) = 19."""
+    def test_total_capacity_is_eighteen(self) -> None:
+        """15 (x86, INFRA-1900 2026-12-22) + 0 (atlantic) + 3 (sauvage) = 18."""
         sauvage = arc_values("arc-k8s-sauvage")
-        self.assertEqual(self.shared["maxRunners"], 12)
-        self.assertEqual(self.atlantic["maxRunners"], 4)
+        self.assertEqual(self.shared["maxRunners"], 15)
+        self.assertEqual(self.atlantic["maxRunners"], 0)
         self.assertEqual(sauvage["maxRunners"], 3)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"],
-            19,
+            18,
         )
 
-    def test_atlantic_is_first_priority_with_warm_runners(self) -> None:
+    def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
         """Calentamiento repartido (ARC no tiene prioridad explicita): atlantic
-        min == max (4, su tope sin ahogar el pod de sesiones, INFRA-1397), x86 6 desde
+        min == max (0 desde el 2026-12-22: ahogaba el pod de sesiones, INFRA-1397), x86 6 desde
         INFRA-1424 (la oleada del CI de dgx-infra ya son 13 jobs y atlantic no
         puede crecer), sauvage sin ninguno."""
         sauvage = arc_values("arc-k8s-sauvage")
-        self.assertEqual(self.atlantic["minRunners"], 4)
+        self.assertEqual(self.atlantic["minRunners"], 0)
         self.assertEqual(self.atlantic["minRunners"], self.atlantic["maxRunners"])
         self.assertEqual(self.shared["minRunners"], 6)
         self.assertEqual(sauvage["minRunners"], 0)
         self.assertGreater(self.shared["minRunners"], sauvage["minRunners"])
-        self.assertGreater(self.atlantic["minRunners"], sauvage["minRunners"])
 
     def test_atlantic_set_is_pinned_to_atlantic_only(self) -> None:
         self.assertEqual(
