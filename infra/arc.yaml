@@ -392,7 +392,16 @@ spec:
         # unit tests en su job); con 8 calientes el run 44014688585 dejo al
         # grupo-0 arrancando 64 s despues de `elegir`, 4 s por encima del
         # criterio. 2 pods mas (100m / 1 Gi cada uno) lo cubren.
-        maxRunners: 24
+        # 2026-12-22 it · INFRA-1900: 24 -> 14. El 22-12 el rollout de litellm
+        # (#528) se quedo 19 min Pending (18:02:39Z, Insufficient memory en
+        # ubuntu) y ArgoCD marco la sincronizacion Failed: los runners
+        # llenaban los requests de memoria de ubuntu (64115/64244Mi con 17
+        # runners; 1568Mi por pod). El techo fisico eran ~16-17 runners (ya
+        # anotado en el bloque 2026-11-16), asi que los 24 nunca cabian. Tope
+        # 14: 14 x 1568Mi = 21952Mi + 37459Mi del resto deja 4833Mi libres
+        # para el surge de litellm (+2080Mi) y el de plan-gateway (+160Mi),
+        # sin prioridad que desaloje ni corte jobs en marcha.
+        maxRunners: 14
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
