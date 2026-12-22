@@ -411,7 +411,15 @@ spec:
         # 37459Mi del resto + 4160 + 1152 = 42771Mi deja 2657Mi libres para el
         # surge y un runner terminando (1568Mi). Sin prioridad que desaloje ni
         # corte jobs en marcha. 12 + 4 + 3 = 19 plazas.
-        maxRunners: 12
+        # 2026-12-22 dani · INFRA-1900 (3): 12 -> 15. LiteLLM salio de x86 a las
+        # 20:13Z (INFRA-1746, k8s-litellm #520: litellm y plan-gateway a 0 aqui),
+        # y con el el motivo del tope de 12. Medido 20:45Z: el resto de ubuntu
+        # pide 33075Mi (eran 37459Mi). 15 x 1568Mi = 23520Mi; quedan 7649Mi para
+        # el surge de litellm-canary (2080Mi), los ev de hindsight (1152Mi) y dos
+        # runners terminando (3136Mi). CPU real de x86: 69 % con 12. Compensa los
+        # 3 que pierde atlantic: 15 + 1 + 3 = 19 plazas, las mismas. Si litellm
+        # vuelve a x86, vuelve a 12.
+        maxRunners: 15
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
@@ -751,8 +759,13 @@ spec:
         # (6m24, con sus jobs en atlantic a 4m56-5m57). Es el umbral de vuelta
         # que dejo escrito el PR #784: vuelve a 4. NO subir a 8: el 2026-11-16
         # dejo atlantic al 96-99 % y el pod de sesiones sin CPU.
-        maxRunners: 4
-        minRunners: 4
+        # 2026-12-22 dani · INFRA-1397: 4 -> 1 (min == max: sigue caliente).
+        # Medido 20:39-20:45Z: atlantic al 99 % de CPU, carga 79 en 16 hilos y
+        # CPU pressure ~70 %; los 4 runners gastaban ~3,6 cores y pedian 3040m de
+        # request frente a los 500m del pod de sesiones, cuyo hilo principal
+        # esperaba CPU 7,7 s de cada 20. Las 3 plazas pasan a x86 (12 -> 15).
+        maxRunners: 1
+        minRunners: 1
         runnerScaleSetName: arc-k8s-atlantic
         # INFRA-1437: nodo rapido (16 CPU, SSD), asi que sirve `arc-k8s` (todos
         # los jobs) y tambien `arc-k8s-light`.
