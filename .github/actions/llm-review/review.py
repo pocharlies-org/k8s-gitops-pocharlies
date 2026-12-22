@@ -416,8 +416,9 @@ CRITERIO_MAX = 2000
 # despliegue de SC-2181: un ticket anterior no nacio con criterios y se juzga contra su descripcion
 SIN_CRITERIOS_DESDE = datetime(2026, 10, 8, tzinfo=timezone.utc)
 # Proyectos de la tabla de la compañia; uno nuevo se añade aqui. Una lista cerrada
-# evita que `SHA-256` o `UTF-8` en un titulo se lean como un ticket.
-PROYECTOS_JIRA = ('SC', 'INFRA', 'DGX', 'SKIRM', 'LE', 'OWU', 'ACC')
+# evita que `SHA-256` o `UTF-8` en un titulo se lean como un ticket. MSG y NOVA se adelantan al
+# registro (SC-8224): si una clave vale para fusionar lo decide company-aprobar.
+PROYECTOS_JIRA = ('SC', 'INFRA', 'DGX', 'SKIRM', 'OWU', 'ACC', 'SYN', 'MSG', 'NOVA')
 # SC-2331: el juez es consultivo y los hallazgos del modelo son observaciones: el veredicto lo deciden solo los criterios.
 # Lo que un criterio puede nombrar para que su ausencia se vea en el diff de ESTE repo: un fichero, un test o el CI.
 # Un adjunto de Jira (`70-qa.md`, `nota-*.md`) no es un fichero del repo. Otro criterio (un comando en vivo, una ruta

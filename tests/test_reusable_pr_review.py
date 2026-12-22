@@ -8,6 +8,7 @@ usan los jobs de motor. Un `if:` que use algo mas hace fallar la prueba, no la s
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import subprocess
@@ -20,6 +21,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/reusable-pr-review.yml"
 CUERPO = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+spec = importlib.util.spec_from_file_location("llm_review", ROOT / ".github/actions/llm-review/review.py")
+review = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(review)
 JOBS = CUERPO["jobs"]
 # los jobs que SON un motor (o su validacion); `avisar` solo notifica el resultado de uno de ellos
 MOTORES = ("revisar_pr_agent", "revisar_pr_juez", "evaluar_juez", "motor_invalido")
@@ -239,7 +243,7 @@ class TestCoberturaDelJuez(unittest.TestCase):
         self.assertEqual(len(repos), len(set(repos)))
         for repo, llama, proyectos, *_ in self.juez:
             self.assertIn(llama, ("llama", "no-llama"), repo)
-            self.assertRegex(proyectos, r"^(SC|DGX|INFRA|SKIRM|OWU|LE|ACC)(,(SC|DGX|INFRA|SKIRM|OWU|LE|ACC))*$", repo)
+            self.assertLessEqual(set(proyectos.split(",")), set(review.PROYECTOS_JIRA), repo)
             self.assertEqual(llama == "llama", repo in self.llam, f"{repo}: la lista del juez y la de llamadores no coinciden")
             if repo in self.llam:
                 self.assertNotIn(self.llam[repo][4], ("excluido",),
