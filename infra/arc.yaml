@@ -353,9 +353,7 @@ spec:
         # sauvage. Sigue el required NotIn atlantic, asi que el unico nodo
         # elegible de arc-k8s es x86 (ubuntu). El tope sigue en 24: los pods
         # que no caben en x86 quedan Pending, y eso se acepta. atlantic solo
-        # entra por arc-k8s-atlantic (8). Idea de seguimiento, NO verificada
-        # ni hecha: poner los datos de DinD de sauvage en md2 (0 % de
-        # utilizacion) en vez de md3.
+        # entra por arc-k8s-atlantic (8).
         #
         # 2026-11-16 dani · INFRA-1397 · diseno final: tres scale sets con la
         # etiqueta arc-k8s y 40 plazas: arc-k8s-atlantic 8 (min 8), arc-k8s
@@ -1046,15 +1044,14 @@ spec:
         # este scale set en GitHub con la etiqueta arc-k8s, asi que
         # `runs-on: arc-k8s` lo casa igual que a arc-k8s y GitHub reparte los
         # jobs entre los tres. nodeSelector por hostname: sauvage es un nodo
-        # solo. El template es el de arc-k8s tal cual (DinD, limites, MTU,
-        # sidecar); tests/test_arc_k8s_sauvage.py falla si divergen.
+        # solo. El template es el de arc-k8s (DinD, limites, MTU, sidecar)
+        # salvo los volumenes en RAM (INFRA-1906, en `volumes`);
+        # tests/test_arc_k8s_sauvage.py falla si divergen en algo mas.
         # 2026-11-16 dani · INFRA-1397 (ACTUALIZA el bloque anterior): el tope
         # baja de 8 a 3 (min 0 igual). Medido 00:06-00:22 CET: el md3 de
         # sauvage (HDD RAID) llego al 78 % de utilizacion con 6 runners y al
         # 98-100 % con 8 (iowait hasta el 15 %), desde una base del 26-29 %.
-        # 31 plazas = atlantic 4 + x86 24 + sauvage 3. Opcion futura, NO
-        # verificada ni hecha: md2 de sauvage (0 % de utilizacion) para los
-        # datos de DinD en vez de md3.
+        # 31 plazas = atlantic 4 + x86 24 + sauvage 3.
         maxRunners: 3
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
@@ -1101,27 +1098,6 @@ spec:
             # container. containerMode must stay unset when that sidecar is
             # customized, otherwise Helm silently discards its resources.
             initContainers:
-              - name: init-dind-externals
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
-                imagePullPolicy: IfNotPresent
-                # Keep command and args explicit.  The pre-GitOps Helm manager
-                # still owns the args field in the live ARS; a full command
-                # plus those retained args executes cp twice and recursively
-                # copies tmpDir into itself.
-                command: ["cp"]
-                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
-                resources:
-                  requests:
-                    # Scheduling reservation only; the 100m limit preserves
-                    # burst capacity while avoiding false KS5 CPU exhaustion.
-                    cpu: "5m"
-                    memory: "32Mi"
-                  limits:
-                    cpu: "100m"
-                    memory: "128Mi"
-                volumeMounts:
-                  - name: dind-externals
-                    mountPath: /home/runner/tmpDir
               - name: dind
                 image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
                 imagePullPolicy: IfNotPresent
@@ -1151,13 +1127,8 @@ spec:
                     # steady-state footprint and retain the 2-core burst limit.
                     cpu: "50m"
                     memory: "512Mi"
-                    # INFRA-972: the build cache and the image layers of DinD
-                    # land in its writable layer, on the node's root disk --
-                    # the same md3 (878 G) Harbor shares on ks5-cp-1/2/3.
-                    # Unbounded, one release build took ks5-cp-3 from 77 % to
-                    # 98.6 % in 7 h (22-10) and Harbor pushes timed out. With
-                    # a limit kubelet evicts the runner that overflows (the
-                    # job fails and retries) instead of leaving the node full.
+                    # INFRA-972: same bound as arc-k8s. Here the image layers
+                    # and the build cache go to `docker-data`, in RAM.
                     ephemeral-storage: "10Gi"
                   limits:
                     cpu: "2"
@@ -1178,6 +1149,10 @@ spec:
                     mountPath: /var/run
                   - name: dind-externals
                     mountPath: /home/runner/externals
+                    subPath: home/runner/externals
+                    readOnly: true
+                  - name: docker-data
+                    mountPath: /var/lib/docker
               # INFRA-334 (p95 del job de review, criterio 6 de INFRA-298): el
               # motor pr-agent corre con `docker run` contra el dind efimero de
               # este pod, que nace vacio: cada job pagaba el pull de la imagen
@@ -1254,10 +1229,12 @@ spec:
                     # request lets two anti-affine runners schedule on KS5;
                     # the unchanged 2-core limit protects build throughput.
                     cpu: "100m"
-                    memory: "1Gi"
-                    # INFRA-972: checkout and build context live in the `work`
-                    # emptyDir, on the node's root disk. Bounded so one job
-                    # cannot wedge md3.
+                    # INFRA-1906: 1Gi del proceso + 2Gi de `work` y `/tmp`, que
+                    # aqui son RAM y cuentan en este cgroup (limite, 8Gi).
+                    memory: "3Gi"
+                    # INFRA-972: what a job writes outside `work` and `/tmp`
+                    # (npm/pip caches) lands on the node's root disk. Bounded
+                    # so one job cannot wedge md3.
                     ephemeral-storage: "2Gi"
                     # SC-6551 (25-11): mismo subid que arc-k8s y arc-k8s-atlantic:
                     # el guard exige un unico template en los tres pools
@@ -1272,13 +1249,42 @@ spec:
                     mountPath: /home/runner/_work
                   - name: dind-sock
                     mountPath: /var/run
+                  - name: tmp
+                    mountPath: /tmp
             volumes:
+              # 2026-12-22 dani · INFRA-1906: lo que escribe un job va a RAM, no
+              # al md3 (HDD). Medido: con 1 runner md3 al 86 % y con 2 al 99 %;
+              # `guard-y-voz` tardaba 253 s aqui y 57 s en x86. Un pod de prueba
+              # con estos volumenes escribio 0 bytes; con emptyDir en disco, 1144
+              # MB en 33494 operaciones. Los topes: el job que mas escribe en
+              # `work` de los medidos usa ~3,3 GB; al llenarse, el job falla con
+              # ENOSPC y el nodo no se entera.
               - name: work
-                emptyDir: {}
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 5Gi
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 1Gi
               - name: dind-sock
-                emptyDir: {}
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 64Mi
+              # En disco, dockerd tardaba 43 s en arrancar aqui. Cuenta en el
+              # limite de 4Gi de `dind`: caben un `docker run` y sus imagenes,
+              # no un build grande.
+              - name: docker-data
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 3Gi
+              # Los 597 MB de externals se montan de la imagen que ya esta en el
+              # nodo, en vez de copiarlos en cada arranque. Mismo digest que
+              # init-dind-externals de arc-k8s (lo vigila el test).
               - name: dind-externals
-                emptyDir: {}
+                image:
+                  reference: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                  pullPolicy: IfNotPresent
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners

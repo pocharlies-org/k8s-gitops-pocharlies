@@ -141,8 +141,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   re-admisión del 2026-11-15 saturó su md3 (HDD, RAID sda/sdb): 24 arranques en frío a la vez llevaron la utilización
   de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min; la media de 7 días con la que se decidió midió el nodo sin
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
-  (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política. Idea de
-  seguimiento, no verificada ni hecha: datos de DinD de sauvage en md2 (0 % de utilización).
+  (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
   fijado a sauvage con `maxRunners: 3` y `minRunners: 0` (último recurso: el md3 de sauvage es un HDD; 24 arranques
   en frío a la vez lo llevaron al 89-100 % de utilización). Es el único scale set que tolera `role=edge`. Desde
@@ -154,7 +153,9 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
   el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
   deriva de todos los `runnerScaleSetName`. El template de los tres debe ser idéntico (lo vigilan
-  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
+  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`), salvo los volúmenes de sauvage: desde el
+  2026-12-22 (INFRA-1906) `work`, `/tmp` y los datos de Docker van en RAM y `externals` se monta de la imagen del runner, para que
+  un job no escriba en el HDD. Los topes (5Gi, 1Gi y 3Gi) dejan fuera los builds de imagen grandes: van a x86. Subir cualquiera de los dos topes exige medir
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
