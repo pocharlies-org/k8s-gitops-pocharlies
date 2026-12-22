@@ -164,6 +164,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         runner = expected["containers"][0]
         runner["resources"]["requests"]["memory"] = "3Gi"
         runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
+        runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
         expected["volumes"] = [
             {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
             {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},

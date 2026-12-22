@@ -1223,6 +1223,10 @@ spec:
                     value: unix:///var/run/docker.sock
                   - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
                     value: "120"
+                  # INFRA-1906: por defecto va a ~/.cache/pip, en el HDD: el `pip
+                  # install` de guard-y-voz tardaba 194 s con el md3 ocupado.
+                  - name: PIP_CACHE_DIR
+                    value: /tmp/pip-cache
                 resources:
                   requests:
                     # ARC runners are ephemeral and burst-bound. A small CPU
@@ -1233,7 +1237,7 @@ spec:
                     # aqui son RAM y cuentan en este cgroup (limite, 8Gi).
                     memory: "3Gi"
                     # INFRA-972: what a job writes outside `work` and `/tmp`
-                    # (npm/pip caches) lands on the node's root disk. Bounded
+                    # (the npm cache) lands on the node's root disk. Bounded
                     # so one job cannot wedge md3.
                     ephemeral-storage: "2Gi"
                     # SC-6551 (25-11): mismo subid que arc-k8s y arc-k8s-atlantic:
