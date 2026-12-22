@@ -138,7 +138,7 @@ class ConfigTest(unittest.TestCase):
         # fichero, antes de #466); el inline del contrato lo publica el CI, no /improve.
         self.assertEqual(data["pr_code_suggestions"]["suggestions_score_threshold"], 1)
         self.assertEqual(data["config"]["model"], "openai/local-flash")
-        self.assertEqual(sorted(data["jira"]["project_keys"]), ["DGX", "INFRA", "OWU", "SC", "SKIRM"])
+        self.assertEqual(sorted(data["jira"]["project_keys"]), ["DGX", "INFRA", "MSG", "NOVA", "OWU", "SC", "SKIRM", "SYN"])
 
     def test_broken_toml_fails(self):
         r = self.run_check("[config\nmodel = 'x'\n")

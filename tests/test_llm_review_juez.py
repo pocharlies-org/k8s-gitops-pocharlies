@@ -436,6 +436,11 @@ class TestDecision(Base):
         self.assertEqual(self.mundo.llamadas, [])
         self.assertEqual(self.mundo.jira_auth, [])
 
+    def test_reconoce_las_claves_de_los_proyectos_de_la_casa(self):
+        # SC-8224: LE se retiro; MSG y NOVA se reconocen antes de entrar en el registro
+        self.assertEqual(review.claves_ticket('SYN-19, MSG-1 y NOVA-2 (SC-3); LE-1 y SHA-256', '', ''),
+                         ['SYN-19', 'MSG-1', 'NOVA-2', 'SC-3'])
+
     def test_el_juez_no_conoce_sin_ticket(self):
         # `SIN_TICKET` es la exencion de company-aprobar: aqui una PR exenta de ticket es NO_PASA
         self.correr(REVIEW_PR_TITLE='chore: typo', REVIEW_PR_BRANCH='chore/typo', REVIEW_PR_BODY='')

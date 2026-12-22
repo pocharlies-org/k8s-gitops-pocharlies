@@ -1,7 +1,7 @@
 # Repos donde la compañía abre PRs (SC-2182, parte C). Lista MEDIDA el 2026-10-08, no supuesta.
 #
-# Fuente: `tracker.projects[*].repos` de `company-options.json` (los 7 proyectos: SC, DGX, INFRA, SKIRM, OWU,
-# LE, ACC; LE y ACC no tienen repos). Dos entradas no son el nombre del repo de GitHub y se traducen:
+# Fuente: `tracker.projects[*].repos` de `company-options.json` ese día.
+# Dos entradas no son el nombre del repo de GitHub y se traducen:
 #   /home/dibanez/src/company-roles → pocharlies-org/opencode-company
 #   openchamber-side-chat           → pocharlies-org/openchamber (fork de la org; el clon local se llama así)
 # Un repo en dos proyectos (dgx-infra, k8s-agentgateway-pocharlies) sale una vez, con los dos.

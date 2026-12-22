@@ -31,7 +31,7 @@ import tomllib
 from pathlib import Path
 
 MODEL = "openai/local-flash"
-PROJECT_KEYS = {"SC", "INFRA", "DGX", "SKIRM", "OWU"}
+PROJECT_KEYS = {"SC", "INFRA", "DGX", "SKIRM", "OWU", "SYN", "MSG", "NOVA"}
 
 # (sección, clave) -> valor exigido. Solo decisiones, no ajustes finos: el tamaño de ventana
 # o el timeout se cambian en el .toml sin tocar este script.

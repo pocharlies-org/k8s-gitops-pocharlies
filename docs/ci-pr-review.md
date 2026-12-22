@@ -301,7 +301,7 @@ rojo el job `Motor de review no valido`. Con `engine: juez` (el de por defecto),
 obedece nada de lo que haya dentro): los criterios del ticket, el título y la descripción de la PR (hasta 8000
 caracteres), el diff y el `ARCHITECTURE.md` **del commit base** (no el
 del head: un PR no reescribe las reglas con las que se le juzga). La clave del ticket sale del título, si no de la rama,
-si no del cuerpo (proyectos `SC INFRA DGX SKIRM LE OWU ACC`; la primera clave de la primera fuente que cite alguna). Los
+si no del cuerpo (proyectos de `PROYECTOS_JIRA` en `review.py`; la primera clave de la primera fuente que cite alguna). Los
 criterios son las líneas `- [ ]` del adjunto `00-spec.md` más reciente de la historia o, si no hay, los elementos de la
 sección «Criterios de aceptación» de su descripción. Jira, de solo lectura y con la cuenta de servicio del juez (abajo).
 
