@@ -132,7 +132,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   `{ head -3 ci-queue/pools.txt; grep -E '^\s*runnerScaleSetName:' infra/arc.yaml; } > ci-queue/pools.txt.new &&
   mv ci-queue/pools.txt.new ci-queue/pools.txt`.
 - `arc-k8s-atlantic` (2026-11-15): segundo scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`; atiende el
-  mismo `runs-on: arc-k8s` que `arc-k8s` pero fijado a atlantic con `maxRunners: 1` y `minRunners: 1` (8 y 0 al
+  mismo `runs-on: arc-k8s` que `arc-k8s` pero fijado a atlantic con `maxRunners: 0` y `minRunners: 0` (8 y 0 al
   crearlo, 4 y 4 hasta el 2026-12-22; los otros 24 van en `arc-k8s`, que excluye atlantic y, desde el 2026-11-16, también sauvage: solo x86;
   desde el mismo día hay además `arc-k8s-sauvage`, ver más abajo). Ningún job pide el nombre `arc-k8s-atlantic`:
   está en `ci-queue/pools.txt` solo porque la lista se deriva de todos los `runnerScaleSetName`. El template de los dos
@@ -146,7 +146,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
   fijado a sauvage con `maxRunners: 3` y `minRunners: 0` (último recurso: el md3 de sauvage es un HDD; 24 arranques
   en frío a la vez lo llevaron al 89-100 % de utilización). Es el único scale set que tolera `role=edge`. Desde
-  el 2026-12-22 son 19 plazas: 1 atlantic + 15 x86 (`minRunners: 6`) + 3 sauvage. Diseño del
+  el 2026-12-22 son 18 plazas: 0 atlantic + 15 x86 (`minRunners: 6`) + 3 sauvage. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
   atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
@@ -158,7 +158,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
-  `min` 6 en x86, 0 en sauvage; en atlantic min = max = 1): GitHub da los jobs en cola a los runners libres ya
+  `min` 6 en x86, 0 en sauvage; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
   registrados, así que atlantic atiende
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods

@@ -88,7 +88,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_three_and_total_is_nineteen(self) -> None:
+    def test_cap_is_three_and_total_is_eighteen(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["maxRunners"], 3)
         self.assertEqual(self.shared["maxRunners"], 15)
@@ -96,16 +96,16 @@ class ArcSauvageCapTest(unittest.TestCase):
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"],
-            19,
+            18,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
-        """Sin calientes: los calientes los ponen atlantic (1) y arc-k8s (6, en
+        """Sin calientes: los calientes los pone arc-k8s (6, en
         x86, INFRA-1424); sauvage solo arranca los runners que hagan falta."""
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["minRunners"], 0)
         self.assertEqual(self.shared["minRunners"], 6)
-        self.assertEqual(atlantic["minRunners"], 1)
+        self.assertEqual(atlantic["minRunners"], 0)
 
     def test_sauvage_set_is_pinned_to_sauvage_and_tolerates_edge(self) -> None:
         self.assertEqual(

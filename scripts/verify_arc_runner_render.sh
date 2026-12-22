@@ -324,21 +324,21 @@ assert shared_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"
 # atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia). Atlantic es la primera
 # prioridad del pool: sus runners calientes y registrados siempre libres, a los
 # que GitHub da primero los jobs en cola (no hay prioridad explicita en ARC).
-# 2026-12-22: 4 -> 1, con 4 el nodo volvio al 99 % de CPU.
+# 2026-12-22: 4 -> 0, con 4 el nodo volvio al 99 % de CPU.
 expected_selector_atlantic = {
     "kubernetes.io/arch": "amd64",
     "kubernetes.io/hostname": "atlantic",
 }
 atlantic_set, atlantic_spec = validate_common(
     "arc-k8s-atlantic",
-    1,
+    0,
     edge_fallback=False,
     selector=expected_selector_atlantic,
     hostname_pinned=True,
 )
 assert atlantic_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"]
 assert atlantic_set["spec"]["runnerScaleSetName"] == "arc-k8s-atlantic"
-assert atlantic_set["spec"]["minRunners"] == 1
+assert atlantic_set["spec"]["minRunners"] == 0
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
 # Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU, sidecar.
 # Unica excepcion (SC-6845, 27-11): los REQUESTS de cpu del runner y de DinD son
@@ -375,8 +375,8 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
 # arc-k8s-sauvage (2026-11-16, INFRA-1397): 3 runners fijados a sauvage, con la
 # etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
 # scale set que tolera role=edge; tope de 3 porque su md3 (HDD) llego al 98-100 %
-# con 8 runners (78 % con 6). 1 + 15 + 3 = 19 (INFRA-1900, 2026-12-22). La prioridad
-# atlantic > x86 > sauvage se aproxima con runners calientes: min 1 / min 6 / 0.
+# con 8 runners (78 % con 6). 0 + 15 + 3 = 18 (INFRA-1900, 2026-12-22). La prioridad
+# atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
     "kubernetes.io/hostname": "sauvage",
@@ -400,7 +400,7 @@ assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
 assert (
     shared_set["spec"]["minRunners"]
     > atlantic_set["spec"]["minRunners"]
-    > sauvage_set["spec"]["minRunners"]
+    == sauvage_set["spec"]["minRunners"]
 )
 assert shared_set["spec"]["minRunners"] == 6
 assert sauvage_spec["tolerations"] == [
@@ -411,7 +411,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    == 19
+    == 18
 )
 for key in ("initContainers", "containers", "volumes"):
     assert sauvage_spec[key] == shared_spec[key], key
