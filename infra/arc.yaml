@@ -415,7 +415,8 @@ spec:
         # pide 33075Mi (eran 37459Mi). 15 x 1568Mi = 23520Mi; quedan 7649Mi para
         # el surge de litellm-canary (2080Mi), los ev de hindsight (1152Mi) y dos
         # runners terminando (3136Mi). CPU real de x86: 69 % con 12. Compensa 3
-        # de los 4 que pierde atlantic: 15 + 0 + 3 = 18 plazas. Si litellm vuelve
+        # de los 4 que pierde atlantic: 15 + 0 + 3 = 18 plazas (25 desde INFRA-1906,
+        # con 10 en sauvage). Si litellm vuelve
         # a x86, vuelve a 12.
         maxRunners: 15
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
@@ -1052,7 +1053,12 @@ spec:
         # sauvage (HDD RAID) llego al 78 % de utilizacion con 6 runners y al
         # 98-100 % con 8 (iowait hasta el 15 %), desde una base del 26-29 %.
         # 31 plazas = atlantic 4 + x86 24 + sauvage 3.
-        maxRunners: 3
+        # 2026-12-22 dani · INFRA-1906 (ACTUALIZA el bloque anterior): 3 -> 10.
+        # El 3 lo ponia el md3; con los volumenes en RAM un job escribe ahi
+        # 0,3-22 MB (antes 1,3-2 GB), y el limite pasa a ser la memoria: 10 x
+        # 3616Mi = 36160Mi de los 67203Mi que el nodo tiene sin reservar.
+        # 25 plazas = atlantic 0 + x86 15 + sauvage 10.
+        maxRunners: 10
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el

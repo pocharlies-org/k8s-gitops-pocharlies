@@ -98,12 +98,12 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_15_shared_plus_0_atlantic_plus_3_sauvage(self) -> None:
-        """18 plazas sobre el pool cpu (eran 31 desde INFRA-1397; el tope de
+    def test_runner_pool_is_15_shared_plus_0_atlantic_plus_10_sauvage(self) -> None:
+        """25 plazas sobre el pool cpu (eran 31 desde INFRA-1397; el tope de
         arc-k8s lo fija la memoria de ubuntu, INFRA-1900, 2026-12-22): 15 en
         arc-k8s (solo x86, min 6 desde INFRA-1424), 0 en arc-k8s-atlantic
-        (el nodo no da CPU para la CI) y 3 en
-        arc-k8s-sauvage (min 0, ultimo recurso; su md3 es un HDD). Ver los
+        (el nodo no da CPU para la CI) y 10 en
+        arc-k8s-sauvage (min 0; volumenes en RAM, INFRA-1906). Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
         atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
@@ -114,7 +114,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn("minRunners: 6\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
-        self.assertIn("maxRunners: 3\n", sauvage)
+        self.assertIn("maxRunners: 10\n", sauvage)
         self.assertIn("minRunners: 0\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 16", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
@@ -122,6 +122,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertNotIn("maxRunners: 8\n", atlantic)
         self.assertNotIn("maxRunners: 4\n", atlantic)
         self.assertNotIn("maxRunners: 8\n", sauvage)
+        self.assertNotIn("maxRunners: 3\n", sauvage)
 
     def test_openclaw_has_dedicated_runner_pool(self) -> None:
         self.assertIn("https://github.com/pocharlies-org/k8s-openclaw-qwen36-pocharlies", self.openclaw_values)

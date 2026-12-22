@@ -143,9 +143,9 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
-  fijado a sauvage con `maxRunners: 3` y `minRunners: 0` (último recurso: el md3 de sauvage es un HDD; 24 arranques
-  en frío a la vez lo llevaron al 89-100 % de utilización). Es el único scale set que tolera `role=edge`. Desde
-  el 2026-12-22 son 18 plazas: 0 atlantic + 15 x86 (`minRunners: 6`) + 3 sauvage. Diseño del
+  fijado a sauvage con `maxRunners: 10` y `minRunners: 0` (3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
+  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Es el único scale set que tolera `role=edge`. Desde
+  el 2026-12-22 son 25 plazas: 0 atlantic + 15 x86 (`minRunners: 6`) + 10 sauvage. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
   atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
