@@ -17,6 +17,7 @@ Este test es la puerta de esa division; el render real con helm lo comprueba
 scripts/verify_arc_runner_render.sh.
 """
 
+from copy import deepcopy
 from pathlib import Path
 import re
 import unittest
@@ -147,10 +148,37 @@ class ArcSauvageCapTest(unittest.TestCase):
         )
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU, sidecar y volumenes: un solo template en tres
-        sitios; si uno cambia, cambian los otros."""
+        """DinD, limites, MTU y sidecar: un solo template en tres sitios; si uno
+        cambia, cambian los otros. Lo unico propio de sauvage es que los
+        volumenes no tocan su HDD (INFRA-1906)."""
+        expected = deepcopy(self.shared_spec)
+        externals, dind, _ = expected["initContainers"]
+        self.assertEqual(externals["name"], "init-dind-externals")
+        expected["initContainers"].remove(externals)
+        dind["volumeMounts"][-1].update(
+            subPath="home/runner/externals", readOnly=True
+        )
+        dind["volumeMounts"].append(
+            {"name": "docker-data", "mountPath": "/var/lib/docker"}
+        )
+        runner = expected["containers"][0]
+        runner["resources"]["requests"]["memory"] = "3Gi"
+        runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
+        expected["volumes"] = [
+            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
+            {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
+            {"name": "dind-sock", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
+            {"name": "docker-data", "emptyDir": {"medium": "Memory", "sizeLimit": "3Gi"}},
+            {
+                "name": "dind-externals",
+                "image": {
+                    "reference": externals["image"],
+                    "pullPolicy": "IfNotPresent",
+                },
+            },
+        ]
         for key in ("initContainers", "containers", "volumes"):
-            self.assertEqual(self.sauvage_spec[key], self.shared_spec[key], key)
+            self.assertEqual(self.sauvage_spec[key], expected[key], key)
 
     def test_sauvage_cap_carries_a_dated_comment(self) -> None:
         """Como arc-k8s: el bloque de comentarios justo encima de maxRunners

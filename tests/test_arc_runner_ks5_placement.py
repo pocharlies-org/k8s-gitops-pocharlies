@@ -159,10 +159,12 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # 2026-12-19 security · INFRA-1814: +1 runner image y +1 IfNotPresent — pool
         # arc-llm-cache (calentamiento de digest en nvidia-dgx), misma imagen fijada,
         # sin dind.
-        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 12)
+        # 2026-12-22 dani · INFRA-1906: -1 runner image y -1 IfNotPresent — sauvage
+        # monta externals como volumen de imagen en vez de copiarlo con un init.
+        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 11)
         self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 3)
         self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 19)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 18)
         self.assertNotIn("image: docker:dind", self.manifest)
         self.assertNotIn("image: ghcr.io/actions/actions-runner:2.335.1\n", self.manifest)
 

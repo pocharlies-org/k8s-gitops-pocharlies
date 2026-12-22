@@ -413,8 +413,15 @@ assert (
     + sauvage_set["spec"]["maxRunners"]
     == 18
 )
-for key in ("initContainers", "containers", "volumes"):
-    assert sauvage_spec[key] == shared_spec[key], key
+# INFRA-1906 (2026-12-22): el resto del template lo compara
+# tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
+# mantienen a los runners fuera del HDD de sauvage.
+assert [c["name"] for c in sauvage_spec["initContainers"]] == ["dind", "warm-pr-agent"]
+sauvage_volumes = {volume["name"]: volume for volume in sauvage_spec["volumes"]}
+assert sauvage_volumes["work"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "5Gi"}
+assert sauvage_volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
+assert sauvage_volumes["docker-data"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "3Gi"}
+assert sauvage_volumes["dind-externals"]["image"]["reference"] == runner_image
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
