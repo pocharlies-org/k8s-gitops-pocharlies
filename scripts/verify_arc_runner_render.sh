@@ -372,10 +372,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
         if field != "cpu":
             assert atl_req[field] == shared_req[field], (name, field)
 
-# arc-k8s-sauvage (2026-11-16, INFRA-1397): 3 runners fijados a sauvage, con la
+# arc-k8s-sauvage (2026-11-16, INFRA-1397): 10 runners fijados a sauvage, con la
 # etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
-# scale set que tolera role=edge; tope de 3 porque su md3 (HDD) llego al 98-100 %
-# con 8 runners (78 % con 6). 0 + 15 + 3 = 18 (INFRA-1900, 2026-12-22). La prioridad
+# scale set que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
+# en RAM lo pone la memoria. 0 + 15 + 10 = 25 (INFRA-1906, 2026-12-22). La prioridad
 # atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -383,7 +383,7 @@ expected_selector_sauvage = {
 }
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
-    3,
+    10,
     edge_fallback=False,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
@@ -411,7 +411,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    == 18
+    == 25
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
@@ -572,7 +572,7 @@ eligibility_matrix = {
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
 # hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (3 plazas):
+# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (10 plazas):
 # solo sauvage, el unico que tolera role=edge.
 # arc-openclaw: ks5 preferred y required que solo excluye control-plane
 # (SC-6076) — cualquier amd64 sin taint fuera de los cp le vale.
