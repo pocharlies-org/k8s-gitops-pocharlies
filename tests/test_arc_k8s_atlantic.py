@@ -12,7 +12,9 @@ runners de arc-k8s: 16 CPU al 99 % y ese pod sin CPU. El pool de
 
 2026-11-16 (INFRA-1397): diseno final de tres scale sets con la etiqueta
 arc-k8s y 31 plazas: atlantic 4 (min 4), arc-k8s en x86 24 (min 2) y
-arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). Con 8 en atlantic y
+arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). 2026-12-22
+(INFRA-1900): arc-k8s en x86 baja a 14 para dejar hueco de memoria a litellm
+en ubuntu; 14 + 4 + 3 = 21 plazas. Con 8 en atlantic y
 8 en sauvage (40 plazas) atlantic quedaba al 96-99 % de CPU y el pod de sesiones perdia, y
 el md3 de sauvage llegaba al 98-100 %. Atlantic es la primera
 prioridad: 4 runners calientes y registrados siempre libres (ARC no tiene
@@ -80,17 +82,17 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_thirty_one(self) -> None:
-        """24 (x86) + 4 (atlantic) + 3 (sauvage) = 31 (INFRA-1397, 2026-11-16)."""
+    def test_total_capacity_is_twenty_one(self) -> None:
+        """14 (x86, INFRA-1900 2026-12-22) + 4 (atlantic) + 3 (sauvage) = 21."""
         sauvage = arc_values("arc-k8s-sauvage")
-        self.assertEqual(self.shared["maxRunners"], 24)
+        self.assertEqual(self.shared["maxRunners"], 14)
         self.assertEqual(self.atlantic["maxRunners"], 4)
         self.assertEqual(sauvage["maxRunners"], 3)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"],
-            31,
+            21,
         )
 
     def test_atlantic_is_first_priority_with_warm_runners(self) -> None:
