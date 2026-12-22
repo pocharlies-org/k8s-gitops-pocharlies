@@ -52,7 +52,6 @@ pocharlies-org/job-dsl-test
 pocharlies-org/k3s-gitops
 pocharlies-org/k8s-agentjake-browser-mcp-pocharlies
 pocharlies-org/k8s-analisis-pocharlies
-pocharlies-org/k8s-blog-pocharlies
 pocharlies-org/k8s-company-crm-pocharlies
 pocharlies-org/k8s-frigate-pocharlies
 pocharlies-org/k8s-gbp-festivos-pocharlies

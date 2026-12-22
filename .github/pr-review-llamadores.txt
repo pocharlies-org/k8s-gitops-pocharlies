@@ -81,7 +81,7 @@ pocharlies-org/k8s-agentjake-browser-mcp-pocharlies	activo	pr-agent	main	pr-agen
 pocharlies-org/k8s-ai-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-analisis-pocharlies	activo	pr-agent	main	pr-agent
 pocharlies-org/k8s-auto-reply-worker-pocharlies	activo	default	main	secretos
-pocharlies-org/k8s-blog-pocharlies	activo	pr-agent	main	pr-agent
+pocharlies-org/k8s-blog-pocharlies	archivado	default	main	archivado
 pocharlies-org/k8s-brain-mcp-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-company-crm-pocharlies	activo	pr-agent	main	pr-agent
 pocharlies-org/k8s-correo-pocharlies	activo	default	main	secretos
