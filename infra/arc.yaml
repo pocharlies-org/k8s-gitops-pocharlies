@@ -353,9 +353,7 @@ spec:
         # sauvage. Sigue el required NotIn atlantic, asi que el unico nodo
         # elegible de arc-k8s es x86 (ubuntu). El tope sigue en 24: los pods
         # que no caben en x86 quedan Pending, y eso se acepta. atlantic solo
-        # entra por arc-k8s-atlantic (8). Idea de seguimiento, NO verificada
-        # ni hecha: poner los datos de DinD de sauvage en md2 (0 % de
-        # utilizacion) en vez de md3.
+        # entra por arc-k8s-atlantic (8).
         #
         # 2026-11-16 dani · INFRA-1397 · diseno final: tres scale sets con la
         # etiqueta arc-k8s y 40 plazas: arc-k8s-atlantic 8 (min 8), arc-k8s
@@ -1259,7 +1257,7 @@ spec:
               # `guard-y-voz` tardaba 253 s aqui y 57 s en x86. Un pod de prueba
               # con estos volumenes escribio 0 bytes; con emptyDir en disco, 1144
               # MB en 33494 operaciones. Los topes: el job que mas escribe en
-              # `work` de los medidos usa ~2,6 GB; al llenarse, el job falla con
+              # `work` de los medidos usa ~3,3 GB; al llenarse, el job falla con
               # ENOSPC y el nodo no se entera.
               - name: work
                 emptyDir:
