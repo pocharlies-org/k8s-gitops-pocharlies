@@ -18,8 +18,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/orca-pods
-    # INFRA-1884: temporal, para probar las recetas en un pod antes de que lleguen a producción; vuelve a main al acabar.
-    targetRevision: INFRA-1884-devops
+    targetRevision: main
     path: chart/orca-pods
     helm:
       releaseName: orca-pods-test
