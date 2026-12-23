@@ -2195,7 +2195,10 @@ spec:
     # de Jordi (ressl L2-30, imagen glpressl1 sha256 87f0441e) elegido por Dani tras
     # medirlo: 8/60 StrongREJECT a lambda 0.65 frente a 15/60 de Mike7jaz.
     # ROLLBACK de esto: targetRevision 98c0dfd2d0cde57a5edf2c4961f00776d25a19dc (Mike7jaz).
-    targetRevision: ad35ef91c214324053a0df1e97887f902fca102a
+    # DGX-2450: ae248e4f = k8s-ai #457, sondas en los tres rangos ds41f-tp3 (el que pierde al resto se reinicia solo) y
+    # VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=120. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a.
+    targetRevision: ae248e4f0c0863de4c8d8a87b556f3a8e4be3bfa
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
