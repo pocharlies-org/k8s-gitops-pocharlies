@@ -98,8 +98,8 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_8_shared_plus_0_atlantic_plus_11_sauvage(self) -> None:
-        """19 plazas (INFRA-1996, 2026-12-24): 8 en arc-k8s (solo x86, min 6,
+    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_11_sauvage(self) -> None:
+        """17 plazas (INFRA-1996, 2026-12-24): 6 en arc-k8s (solo x86, min 6,
         para los trabajos pesados), 0 en arc-k8s-atlantic y 11 en
         arc-k8s-sauvage (min 0; volumenes en RAM, INFRA-1906). Ver los
         comentarios en infra/arc.yaml."""
@@ -108,13 +108,13 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         sauvage = rest.split("name: arc-skills-eval", 1)[0]
         # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
         # y un assert de subcadena a secas se auto-contradice con dos digitos.
-        self.assertIn("maxRunners: 8\n", shared)
+        self.assertIn("maxRunners: 6\n", shared)
         self.assertIn("minRunners: 6\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
         self.assertIn("maxRunners: 11\n", sauvage)
         self.assertIn("minRunners: 0\n", sauvage)
-        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 16", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 6", "maxRunners: 4", "maxRunners: 3"):
+        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 16", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
         # atlantic y sauvage ya no tienen sus topes de la primera version (8)
         self.assertNotIn("maxRunners: 8\n", atlantic)

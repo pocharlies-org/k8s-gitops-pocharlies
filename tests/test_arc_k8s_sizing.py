@@ -16,7 +16,7 @@ arc-k8s-sauvage 3 (min 0, tests/test_arc_k8s_sauvage.py). 2026-12-22
 (INFRA-1900): arc-k8s en x86 baja de 24 a 12 para dejar hueco de memoria a
 litellm en ubuntu durante su rollout, y sube a 15 al salir litellm de x86
 (INFRA-1746); atlantic baja a 0 (18 plazas; 25 con sauvage a 10, INFRA-1906). 2026-12-24 (INFRA-1996): x86
-baja a 8 y sauvage queda en 11 (19 plazas). Sobre la capacidad de x86
+baja a 8 y sauvage queda en 11; x86 baja despues a 6 (17 plazas). Sobre la capacidad de x86
 ver el riesgo anotado en el bloque 2026-11-16 de infra/arc.yaml.
 """
 
