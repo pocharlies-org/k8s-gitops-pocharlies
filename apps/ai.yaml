@@ -2198,7 +2198,10 @@ spec:
     # DGX-2450: ae248e4f = k8s-ai #457, sondas en los tres rangos ds41f-tp3 (el que pierde al resto se reinicia solo) y
     # VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=120. Efecto del sync: Recreate de los tres rangos.
     # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a.
-    targetRevision: ae248e4f0c0863de4c8d8a87b556f3a8e4be3bfa
+    # INFRA-1840: 8ed81b78 = k8s-ai #458, --scheduling-policy priority en el residente DeepSeek (la prioridad de Nova
+    # ordena la cola). Incluye DGX-2450, que aún no se ha sincronizado. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a (lo que corre antes de este sync).
+    targetRevision: 8ed81b78e0077ff5561f8aa4a36d5ca063d54469
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
