@@ -14,7 +14,8 @@ tiene prioridad explicita entre scale sets: atlantic > x86 > sauvage se
 aproxima con runners calientes.
 
 2026-12-22 (INFRA-1906): los volumenes van en RAM, el md3 deja de poner el tope y
-sauvage sube de 3 a 10 runners. Plazas: 15 (x86) + 0 (atlantic) + 10 = 25.
+sauvage sube de 3 a 10 runners. Plazas: 15 (x86) + 0 (atlantic) + 10 = 25;
+18 desde el 2026-12-24, con x86 a 8 (INFRA-1886).
 
 Este test es la puerta de esa division; el render real con helm lo comprueba
 scripts/verify_arc_runner_render.sh.
@@ -95,12 +96,12 @@ class ArcSauvageCapTest(unittest.TestCase):
     def test_cap_is_ten_and_total_is_twenty_five(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["maxRunners"], 10)
-        self.assertEqual(self.shared["maxRunners"], 15)
+        self.assertEqual(self.shared["maxRunners"], 8)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"],
-            25,
+            18,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:

@@ -418,7 +418,10 @@ spec:
         # de los 4 que pierde atlantic: 15 + 0 + 3 = 18 plazas (25 desde INFRA-1906,
         # con 10 en sauvage). Si litellm vuelve
         # a x86, vuelve a 12.
-        maxRunners: 15
+        # 2026-12-24 dani · INFRA-1886: 15 -> 8. Los pods de sesion de Orca pasan de atlantic (99 % de CPU) a x86 y
+        # necesitan sitio. Medido 19:00Z: 62659/64244Mi reservados con 15 runners, o sea 1 sesion. Con 8 quedan
+        # 12561Mi: caben 8 sesiones (~1150Mi cada una) y el surge de litellm-canary (2080Mi). 8 + 0 + 10 = 18 plazas.
+        maxRunners: 8
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
