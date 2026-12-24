@@ -16,7 +16,8 @@ aproxima con runners calientes.
 2026-12-22 (INFRA-1906): los volumenes van en RAM, el md3 deja de poner el tope y
 sauvage sube de 3 a 10 runners. Plazas: 15 (x86) + 0 (atlantic) + 10 = 25.
 
-2026-12-24 (INFRA-1996): la CI ligera va a sauvage. 8 (x86) + 0 + 16 = 24.
+2026-12-24 (INFRA-1996): la CI ligera va a sauvage. 8 (x86) + 0 + 11 = 19 (con 16
+no cabia el peor caso en la memoria del nodo).
 
 Este test es la puerta de esa division; el render real con helm lo comprueba
 scripts/verify_arc_runner_render.sh.
@@ -94,15 +95,15 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_sixteen_and_total_is_twenty_four(self) -> None:
+    def test_cap_is_eleven_and_total_is_nineteen(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 16)
+        self.assertEqual(self.sauvage["maxRunners"], 11)
         self.assertEqual(self.shared["maxRunners"], 8)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"],
-            24,
+            19,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
@@ -212,6 +213,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertIn("25 plazas", text)
         self.assertIn("INFRA-1996", text)
         self.assertIn("24 plazas", text)
+        self.assertIn("19 plazas", text)
 
 
 if __name__ == "__main__":

@@ -1067,7 +1067,13 @@ spec:
         # Medido 19:22Z: 104136 de unos 128700Mi reservados, caben 6 mas de
         # 3616Mi; CPU al 26 % de 48 nucleos. 24 plazas = atlantic 0 + x86 8 +
         # sauvage 16.
-        maxRunners: 16
+        # 2026-12-24 dani · INFRA-1996 (ACTUALIZA el bloque anterior): 16 -> 11.
+        # Con los jobs pesados aqui (Plugin, dashboard-js) el tope lo pone la
+        # memoria real, no la reservada: pico medido por runner 4,25 GiB y
+        # minimo libre sin runners en 7 dias 48,9 GiB (el nodo sirve la entrada
+        # de internet). 11 x 4,25 = 46,8 GiB. 19 plazas = atlantic 0 + x86 8 +
+        # sauvage 11.
+        maxRunners: 11
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
