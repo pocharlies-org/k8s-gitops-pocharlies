@@ -83,7 +83,6 @@ resources:
   - apps/shopify-affiliate.yaml
   - apps/gbp-festivos.yaml
   - apps/skirmshop-control-panel.yaml
-  - apps/skirmshop-drive-mirror.yaml
   - apps/skirmshopshopifyapp.yaml
   - apps/render3d.yaml
   - apps-disabled/shopify-back-in-stock.yaml
@@ -210,7 +209,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|keycloak-next|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshop-drive-mirror|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
+      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|hermes|horarios-alphalink|jarvis|k8s-infra|k8s-observability|keycloak-next|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
     patch: |-
       - op: add
         path: /spec/ignoreDifferences/-

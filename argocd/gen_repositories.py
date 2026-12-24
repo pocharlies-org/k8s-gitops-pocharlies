@@ -12,7 +12,6 @@ GIT_PUBLIC = [
     "https://github.com/pocharlies-org/k8s-gbp-festivos-pocharlies",
     "https://github.com/pocharlies-org/k8s-shopify-chatbot-pocharlies",
     "https://github.com/pocharlies-org/k8s-shopify-collections-tree-pocharlies",
-    "https://github.com/pocharlies-org/k8s-skirmshop-drive-mirror-pocharlies",
     "https://github.com/pocharlies-org/k8s-skirmbooks-pocharlies",
     "https://github.com/pocharlies-org/k8s-dgx-synapse-mcp-pocharlies",
     "https://github.com/pocharlies-org/dgx-messages",
