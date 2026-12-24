@@ -122,6 +122,7 @@ resources:
   - apps/objectstore-edge.yaml
   - apps/orca-atlantic.yaml
   - apps/orca-atlantic-pods.yaml
+  - apps/orca-x86.yaml
   - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
