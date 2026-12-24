@@ -1,0 +1,42 @@
+# INFRA-1997: el segundo Orca (decisión de Dani 74976, INFRA-1776), sesiones de ticket y chats en el x86 (nodo ubuntu),
+# segunda release del chart `orca-pods` en el ns `orca`. `orca-atlantic` se queda con el daemon y los bots. Nace PARADO
+# (`daemon.replicas: 0`) hasta que su semilla esté en el prefijo S3 `orca-x86` y quepa en ubuntu.
+#
+#   fuente 1 = el chart, FIJADO A UN COMMIT y no a main: un cambio en la plantilla del daemon reinicia todas sus
+#              sesiones, así que cada subida se elige.
+#   fuente 2 = k8s-orca-pocharlies (main): values/orca-x86.yaml (`$values`) y k8s/orca-x86 (NetworkPolicy y el RBAC
+#              del refresco). El Namespace y los Secrets y ConfigMaps de la casa son de `orca-atlantic-pods`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orca-x86
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-orca-pocharlies
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/pocharlies-org/orca-pods
+      targetRevision: a87dd3a7361d51adb35cd43dba8ba891774ab034
+      path: chart/orca-pods
+      helm:
+        releaseName: orca-x86
+        valueFiles:
+          - $values/values/orca-x86.yaml
+    - repoURL: https://github.com/pocharlies-org/k8s-orca-pocharlies
+      targetRevision: main
+      ref: values
+      path: k8s/orca-x86
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orca
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ServerSideApply=true
