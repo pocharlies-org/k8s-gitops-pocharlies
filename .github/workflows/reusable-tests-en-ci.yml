@@ -41,7 +41,8 @@ permissions:
 jobs:
   tests-en-ci:
     name: tests-en-ci
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     timeout-minutes: 5
     permissions:
       contents: read

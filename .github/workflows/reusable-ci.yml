@@ -233,7 +233,8 @@ jobs:
 
   manifests:
     name: Lint and validate manifests
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     if: ${{ inputs.run_kustomize }}
     timeout-minutes: 20
     steps:
@@ -533,7 +534,8 @@ jobs:
 
   contracts:
     name: Contract surface
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -630,7 +632,8 @@ jobs:
 
   notify:
     name: Notify OpenClaw on failure
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     needs: [app, manifests, docker, contracts]
     if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled' || needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled') }}
     timeout-minutes: 10

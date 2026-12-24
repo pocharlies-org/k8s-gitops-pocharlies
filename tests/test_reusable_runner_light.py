@@ -1,0 +1,35 @@
+"""INFRA-1996: los jobs ligeros de los reusables van a `arc-k8s-light` (sauvage) aunque el llamador pida `arc-k8s`;
+los pesados (app, docker, PR-Agent) se quedan donde diga `runner`."""
+
+from pathlib import Path
+import unittest
+
+import yaml
+
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
+LIGHT = "${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}"
+HEAVY = "${{ inputs.runner }}"
+
+
+def runs_on(name: str) -> dict:
+    jobs = yaml.safe_load((WORKFLOWS / f"reusable-{name}.yml").read_text(encoding="utf-8"))["jobs"]
+    return {job: spec["runs-on"] for job, spec in jobs.items()}
+
+
+class ReusableRunnerTest(unittest.TestCase):
+    def test_light_and_heavy_jobs(self) -> None:
+        expected = {
+            "pr-review": {"revisar_pr_agent": HEAVY, "revisar_pr_juez": LIGHT, "evaluar_juez": LIGHT,
+                          "motor_invalido": LIGHT, "avisar": LIGHT},
+            "ci": {"app": HEAVY, "docker": HEAVY, "manifests": LIGHT, "contracts": LIGHT, "notify": LIGHT},
+            "duplicados": {"duplicados": LIGHT},
+            "manifest-release": {"publish": LIGHT, "notify": LIGHT},
+            "tests-en-ci": {"tests-en-ci": LIGHT},
+            "alibaba-key-guard": {"alibaba-key-guard": LIGHT},
+        }
+        for name, jobs in expected.items():
+            self.assertEqual(runs_on(name), jobs, name)
+
+
+if __name__ == "__main__":
+    unittest.main()
