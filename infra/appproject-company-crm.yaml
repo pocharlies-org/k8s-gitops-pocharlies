@@ -1,5 +1,6 @@
 # INFRA-1978: quien escribe en el `deploy/prod` de k8s-company-crm-pocharlies solo despliega en `company-crm`.
-# De cluster, solo el Namespace que declara su k8s/. Lo namespaced queda libre dentro del suyo.
+# De cluster, solo el Namespace que declara su k8s/. Namespaced, solo los tipos que usa hoy: un VMServiceScrape
+# en su namespace bastaba para sacar el token de vmagent. Un tipo nuevo se añade aquí antes que en su repo.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -19,3 +20,19 @@ spec:
     - group: ""
       kind: Namespace
       name: company-crm
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: Job
+    - group: external-secrets.io
+      kind: ExternalSecret
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    # Hijos de Deployment y Job: sin ellos ArgoCD no los pinta en el árbol (no dan más poder que el padre).
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod

@@ -7,6 +7,16 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+# Los tipos namespaced que cada repo usa hoy; ampliarlo es una decisión revisada.
+BASE = {"Service", "apps/Deployment", "batch/Job", "external-secrets.io/ExternalSecret",
+        "networking.k8s.io/NetworkPolicy",
+        "apps/ReplicaSet", "Pod"}  # hijos: sin ellos no salen en el árbol de ArgoCD
+KINDS = {
+    "dgx-messages": BASE | {"ConfigMap", "ServiceAccount", "traefik.io/IngressRoute"},
+    "company-crm": BASE,
+}
+
+
 def _load(rel: str) -> dict:
     return yaml.safe_load((ROOT / rel).read_text())
 
@@ -14,7 +24,7 @@ def _load(rel: str) -> dict:
 class AppProjectPorApp(unittest.TestCase):
     def test_app_atada_a_su_repo_y_namespace(self) -> None:
         listed = _load("kustomization.yaml")["resources"]
-        for name in ("dgx-messages", "company-crm"):
+        for name, kinds in KINDS.items():
             with self.subTest(name):
                 app = _load(f"apps/{name}.yaml")["spec"]
                 project_file = f"infra/appproject-{name}.yaml"
@@ -27,6 +37,8 @@ class AppProjectPorApp(unittest.TestCase):
                 self.assertEqual(spec["destinations"], [app["destination"]])
                 self.assertEqual(spec["clusterResourceWhitelist"],
                                  [{"group": "", "kind": "Namespace", "name": namespace}])
+                self.assertEqual(
+                    {f"{r['group']}/{r['kind']}".lstrip("/") for r in spec["namespaceResourceWhitelist"]}, kinds)
 
 
 if __name__ == "__main__":

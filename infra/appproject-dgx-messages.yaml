@@ -1,5 +1,6 @@
 # INFRA-1978: quien escribe en el `main` de dgx-messages (sync automático) solo despliega en `messages`.
-# De cluster, solo el Namespace que declara su k8s/. Lo namespaced queda libre dentro del suyo.
+# De cluster, solo el Namespace que declara su k8s/. Namespaced, solo los tipos que usa hoy: un VMServiceScrape
+# en su namespace bastaba para sacar el token de vmagent. Un tipo nuevo se añade aquí antes que en su repo.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -19,3 +20,25 @@ spec:
     - group: ""
       kind: Namespace
       name: messages
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: Job
+    - group: external-secrets.io
+      kind: ExternalSecret
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: traefik.io
+      kind: IngressRoute
+    # Hijos de Deployment y Job: sin ellos ArgoCD no los pinta en el árbol (no dan más poder que el padre).
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod
