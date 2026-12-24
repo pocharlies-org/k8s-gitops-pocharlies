@@ -423,7 +423,11 @@ spec:
         # los ligeros piden arc-k8s-light y sauvage sube a 16. Libera memoria de
         # ubuntu para las sesiones de Orca en pods (INFRA-1886): 7 x 1568Mi =
         # 10976Mi. 24 plazas = atlantic 0 + x86 8 + sauvage 16.
-        maxRunners: 8
+        # 2026-12-24 dani · INFRA-1996 (ACTUALIZA el bloque anterior): 8 -> 6,
+        # con el Plugin y los dashboard-js ya en sauvage. INFRA-1997 (Orca en
+        # x86) pide 3 nucleos y 16Gi y con 8 quedaban 13 GiB sin reservar.
+        # 17 plazas = atlantic 0 + x86 6 + sauvage 11.
+        maxRunners: 6
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
