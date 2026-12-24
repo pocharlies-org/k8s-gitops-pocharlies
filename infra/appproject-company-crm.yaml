@@ -1,0 +1,21 @@
+# INFRA-1978: quien escribe en el `deploy/prod` de k8s-company-crm-pocharlies solo despliega en `company-crm`.
+# De cluster, solo el Namespace que declara su k8s/. Lo namespaced queda libre dentro del suyo.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: company-crm
+  namespace: argocd
+  annotations:
+    # Antes que la Application que lo nombra.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: company-crm, limitado a su repo y su namespace (INFRA-1978).
+  sourceRepos:
+    - https://github.com/pocharlies-org/k8s-company-crm-pocharlies
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: company-crm
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+      name: company-crm

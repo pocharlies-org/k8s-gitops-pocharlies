@@ -16,7 +16,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: company-crm
   source:
     repoURL: https://github.com/pocharlies-org/k8s-company-crm-pocharlies
     targetRevision: deploy/prod

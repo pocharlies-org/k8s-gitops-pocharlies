@@ -1,0 +1,21 @@
+# INFRA-1978: quien escribe en el `main` de dgx-messages (sync automático) solo despliega en `messages`.
+# De cluster, solo el Namespace que declara su k8s/. Lo namespaced queda libre dentro del suyo.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dgx-messages
+  namespace: argocd
+  annotations:
+    # Antes que la Application que lo nombra.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: dgx-messages, limitado a su repo y su namespace (INFRA-1978).
+  sourceRepos:
+    - https://github.com/pocharlies-org/dgx-messages
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: messages
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+      name: messages
