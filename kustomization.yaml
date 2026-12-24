@@ -4,6 +4,9 @@ resources:
   # DGX-825: el AppProject `default` abre el paso — sourceRepos cerrado, y las
   # Applications de abajo se validan contra él.
   - infra/appproject-default.yaml
+  # INFRA-1978: estas dos apps salen de `default`, atadas a su repo y su namespace.
+  - infra/appproject-dgx-messages.yaml
+  - infra/appproject-company-crm.yaml
   - legacy/cnpg-operator.yaml
   - legacy/postgres-shared.yaml
   - infra/infra.yaml
