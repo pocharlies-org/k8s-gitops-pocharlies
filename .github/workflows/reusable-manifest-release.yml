@@ -62,7 +62,8 @@ jobs:
     name: Publish manifest bundle and promote deploy branch
     permissions:
       contents: write
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -404,7 +405,8 @@ jobs:
     name: Notify OpenClaw on manifest release failure
     permissions:
       contents: read
-    runs-on: ${{ inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
+    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     needs: [publish]
     if: ${{ always() && (needs.publish.result == 'failure' || needs.publish.result == 'cancelled') }}
     timeout-minutes: 10
