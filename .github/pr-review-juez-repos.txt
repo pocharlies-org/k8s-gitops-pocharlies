@@ -60,7 +60,6 @@ pocharlies-org/k8s-skills-catalog-pocharlies	llama	SC
 pocharlies-org/k8s-skirmbooks-pocharlies	llama	SKIRM	
 pocharlies-org/k8s-skirmshop-competitor-crawler-pocharlies	llama	SKIRM	
 pocharlies-org/k8s-skirmshop-control-panel-pocharlies	llama	SKIRM	
-pocharlies-org/k8s-skirmshop-drive-mirror-pocharlies	llama	SKIRM	
 pocharlies-org/k8s-skirmshop-wiki-pocharlies	llama	SKIRM	
 pocharlies-org/k8s-skirmshopshopifyapp-pocharlies	llama	SKIRM	
 pocharlies-org/k8s-socialmedia-pocharlies	llama	SKIRM	
