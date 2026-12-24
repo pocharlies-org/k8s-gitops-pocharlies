@@ -124,7 +124,6 @@ pocharlies-org/k8s-skills-catalog-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-skirmbooks-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-skirmshop-competitor-crawler-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-skirmshop-control-panel-pocharlies	activo	default	main	secretos
-pocharlies-org/k8s-skirmshop-drive-mirror-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-skirmshop-wiki-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-skirmshopshopifyapp-pocharlies	activo	default	main	secretos
 pocharlies-org/k8s-socialmedia-pocharlies	activo	default	main	secretos

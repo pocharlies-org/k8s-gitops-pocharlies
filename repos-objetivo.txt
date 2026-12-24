@@ -87,7 +87,6 @@ k8s-skills-catalog-pocharlies
 k8s-skirmbooks-pocharlies
 k8s-skirmshop-competitor-crawler-pocharlies
 k8s-skirmshop-control-panel-pocharlies
-k8s-skirmshop-drive-mirror-pocharlies
 k8s-skirmshopshopifyapp-pocharlies
 k8s-skirmshop-wiki-pocharlies
 k8s-socialmedia-pocharlies
