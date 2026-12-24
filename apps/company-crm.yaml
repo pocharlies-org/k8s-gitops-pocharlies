@@ -1,8 +1,10 @@
-# SC-1771 (épica SC-1722): CRM propio. Sync MANUAL hasta que la CI de
-# company-crm (SC-1770) publique la primera imagen y k8s-infra-pocharlies #235
-# (base company_crm + rol) esté aplicado: un sync antes dejaría el hook de
-# migración en ImagePull/ConnectionRefused. Con imagen pineada y la base viva,
-# primer sync manual y pasar a automated{prune,selfHeal} como el resto de apps.
+# SC-1771 (épica SC-1722): CRM propio. Nació con sync manual hasta que hubiera
+# imagen pineada y la base viva (k8s-infra-pocharlies #235); ambas condiciones
+# se cumplen desde el pin de 0.1.4 (c7fa752). INFRA-1793: pasa a automated como
+# el resto de apps normales (selfHeal sin prune, ARCHITECTURE.md §5) para que
+# cada pin de deploy/prod llegue al clúster sin esperar un sync a mano.
+# El ignoreDifferences de /spec/suspend del Job de import va en un parche por
+# app de kustomization.yaml: el parche general lo reemplazaría.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -25,6 +27,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: company-crm
   syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

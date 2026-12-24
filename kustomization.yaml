@@ -826,3 +826,21 @@ patches:
           namespace: trellis
           jsonPointers:
             - /spec/replicas
+  # INFRA-1793: company-crm pasa a automated; el Job company-crm-import nace
+  # suspendido a propósito y se dispara a mano (`patch job ... suspend:false`).
+  # Sin este ignore, el selfHeal vería /spec/suspend como deriva y lo re-suspendería.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: company-crm
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: batch
+          kind: Job
+          name: company-crm-import
+          namespace: company-crm
+          jsonPointers:
+            - /spec/suspend
