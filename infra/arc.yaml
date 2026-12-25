@@ -41,6 +41,8 @@ kind: Application
 metadata:
   name: arc-openclaw
   namespace: argocd
+  # INFRA-2059: sin el finalizer, podar la Application dejaría su AutoscalingRunnerSet en arc-runners.
+  finalizers: [resources-finalizer.argocd.argoproj.io]
   labels:
     e-dani.com/tier: infra
   annotations:
