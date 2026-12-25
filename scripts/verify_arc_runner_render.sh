@@ -443,7 +443,7 @@ assert [container["name"] for container in skills_eval_spec["initContainers"]] =
     "dind",
 ]
 skills_eval_runner = skills_eval_spec["containers"][0]
-assert skills_eval_runner["image"] == runner_image
+assert skills_eval_runner["image"] == ci_runner_image
 skills_eval_env = {item["name"] for item in skills_eval_runner.get("env", [])}
 assert "DOCKER_HOST" in skills_eval_env
 skills_eval_dind = skills_eval_spec["initContainers"][1]
@@ -525,7 +525,7 @@ assert [container["name"] for container in llm_cache_spec["containers"]] == ["ru
 assert llm_cache_spec.get("initContainers", []) == []
 assert llm_cache_spec.get("volumes", []) == []
 llm_cache_runner = llm_cache_spec["containers"][0]
-assert llm_cache_runner["image"] == runner_image
+assert llm_cache_runner["image"] == ci_runner_image
 assert llm_cache_runner["imagePullPolicy"] == "IfNotPresent"
 assert not llm_cache_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in llm_cache_runner.get("env", [])}

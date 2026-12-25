@@ -6,8 +6,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
 # INFRA-1419 (2026-11-16): runner oficial + el entorno del CI horneado (apt del
 # Dockerfile del dashboard, playwright y chromium). Solo en los tres scale sets
-# que atienden `runs-on: arc-k8s`; openclaw, hermes y skills-eval siguen con la
-# imagen oficial. La construye build-ci-runner.yml de dgx-infra.
+# que atienden `runs-on: arc-k8s`; openclaw y hermes siguen con la
+# imagen oficial 2.337.0. La construye build-ci-runner.yml de dgx-infra. INFRA-2050:
+# mientras no haya ci-runner nueva, esta constante es la oficial 2.339.1, que
+# tambien usan skills-eval y llm-cache.
 CI_RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 DIND_IMAGE = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
 
@@ -160,8 +162,8 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # sin dind.
         # 2026-12-22 dani · INFRA-1906: -1 runner image y -1 IfNotPresent — sauvage
         # monta externals como volumen de imagen en vez de copiarlo con un init.
-        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 11)
-        self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 3)
+        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 8)
+        self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 6)
         self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
         self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 18)
         self.assertNotIn("image: docker:dind", self.manifest)
@@ -303,7 +305,7 @@ class ArcSkillsEvalPlacementTest(unittest.TestCase):
         self.assertNotIn("containerMode", self.values)
         text = self.application["spec"]["source"]["helm"]["values"]
         self.assertIn("--mtu=1230", text)
-        self.assertIn(f"image: {RUNNER_IMAGE}", text)
+        self.assertIn(f"image: {CI_RUNNER_IMAGE}", text)
         self.assertIn(f"image: {DIND_IMAGE}", text)
         self.assertIn("privileged: true", text)
 
