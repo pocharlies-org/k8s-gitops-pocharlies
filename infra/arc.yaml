@@ -151,6 +151,8 @@ kind: Application
 metadata:
   name: arc-hermes
   namespace: argocd
+  # DGX-2519: sin el finalizer, podar la Application dejaría su AutoscalingRunnerSet en arc-runners.
+  finalizers: [resources-finalizer.argocd.argoproj.io]
   labels:
     e-dani.com/tier: infra
   annotations:
