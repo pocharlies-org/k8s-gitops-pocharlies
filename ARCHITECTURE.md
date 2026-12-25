@@ -165,6 +165,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
   por encima quedan Pending (los requests no se tocaron).
+- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
 - Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
   un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
   `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).

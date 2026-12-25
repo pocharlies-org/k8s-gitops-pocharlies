@@ -172,6 +172,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
         runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
         expected["volumes"] = [
+            {"name": "hook-fork", "configMap": {"name": "arc-hook-fork"}},
             {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
             {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
             {"name": "dind-sock", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
