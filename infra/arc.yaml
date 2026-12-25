@@ -648,10 +648,7 @@ spec:
                 # salta setup-go/setup-python/setup-node, las deps pip, la cache
                 # de Playwright y la de MinIO (~256 s por pata). Una imagen sin
                 # la huella funciona igual: los pasos corren como antes.
-                # INFRA-2050 (25-12-2026): PUENTE. GitHub dejó de admitir 2.337.0 y sin colas
-                # no se puede construir ci-runner: las tres van a la oficial hasta que
-                # build-ci-runner publique la imagen 2.339.1 y se vuelva a pinear.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -961,7 +958,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1245,7 +1242,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
