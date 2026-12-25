@@ -23,10 +23,10 @@ Un solo «cliente»: ArgoCD.
   `k8s-observability-pocharlies` (`manifests/arc-scrape.yaml`, `manifests/arc-rules.yaml`).
 - **Dependen de él** — **todos los repos de la compañía**: su CI usa `reusable-ci.yml`; el chequeo de contratos es
   `scripts/check-contracts.py` (hook global y respaldo de CI); `docs/ci-cd-gitops-standard.md` es el estándar.
-- **Applications que posee este repo (16: las 15 medidas por el CTO + `ci-queue-exporter`)**: `root`, `argocd`, `cert-manager`, `descheduler`,
-  `external-dns`, `external-secrets`, `gpu-operator`, `harbor`, `kyverno`, `longhorn`, `metallb`, `nfs-cold`,
-  `nfs-warm`, `reflector`, `velero`. Las 15 son **multi-source**: chart Helm externo + `values` de este repo; la
-  16.ª, `ci-queue-exporter` (INFRA-550), es **single-source** `path: ci-queue` de este repo, sin chart (Kustomize
+- **Applications que posee este repo (15: las 14 medidas por el CTO + `ci-queue-exporter`)**: `root`, `argocd`, `cert-manager`, `descheduler`,
+  `external-dns`, `external-secrets`, `gpu-operator`, `harbor`, `kyverno`, `longhorn`, `metallb`,
+  `nfs-warm`, `reflector`, `velero`. Las 14 son **multi-source**: chart Helm externo + `values` de este repo; la
+  15.ª, `ci-queue-exporter` (INFRA-550), es **single-source** `path: ci-queue` de este repo, sin chart (Kustomize
   con `configMapGenerator`). Todas con
   `targetRevision: deploy/prod`. Charts medidos: argo-cd 9.5.14, cert-manager v1.20.2, descheduler 0.36.0,
   external-dns 1.21.1, external-secrets 2.5.0, gpu-operator v26.3.1, harbor 1.19.0, kyverno 3.8.1, longhorn 1.13.0,

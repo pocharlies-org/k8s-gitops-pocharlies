@@ -31,7 +31,6 @@ resources:
   - infra/ci-queue-exporter.yaml
   - infra/velero.yaml
   - infra/external-dns.yaml
-  - infra/nfs-cold.yaml
   - infra/nfs-warm.yaml
   - infra/gpu-operator.yaml
   - infra/cert-manager.yaml
