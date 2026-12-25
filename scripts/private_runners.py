@@ -10,18 +10,29 @@ import re
 import sys
 from pathlib import Path
 
-LABEL = r"(ubuntu|macos|windows)-(latest|[0-9])"
-LINE = re.compile(r"^[^#]*\b(runs-on|runner):.*" + LABEL)
+LABEL = r"(ubuntu|macos|windows)-(latest|slim|[0-9])"
+KEY = re.compile(r"^([ -]*)(runs-on|runner):")
 
 
 def violations(workflows: Path) -> list[str]:
     files = sorted([*workflows.glob("*.yml"), *workflows.glob("*.yaml")])
-    return [
-        f"{path.name}:{number}: {line.strip()}"
-        for path in files
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-        if LINE.search(line)
-    ]
+    found = []
+    for path in files:
+        indent = None  # columna de la clave `runs-on`/`runner` cuyo valor seguimos leyendo
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            code = re.sub(r"(^|\s)#.*", "", line).rstrip()
+            if not code:
+                continue
+            key = KEY.match(code)
+            if key:
+                indent = len(key[1])
+            elif indent is not None:
+                depth = len(code) - len(code.lstrip())
+                if depth < indent or (depth == indent and not code.lstrip().startswith("- ")):
+                    indent = None
+            if indent is not None and re.search(LABEL, code):
+                found.append(f"{path.name}:{number}: {line.strip()}")
+    return found
 
 
 def main(argv: list[str]) -> int:
