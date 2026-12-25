@@ -1,0 +1,13 @@
+# INFRA-2055: GitHub deja de admitir versiones viejas de actions-runner y la CI se para.
+# Lee main (rama por defecto) y abre la PR contra deploy/prod, el tronco de ArgoCD.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /infra
+    target-branch: deploy/prod
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: actions/actions-runner
+    commit-message:
+      prefix: INFRA-2055
