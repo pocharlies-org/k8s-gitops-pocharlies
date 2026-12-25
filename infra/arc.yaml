@@ -1082,7 +1082,12 @@ spec:
         # minimo libre sin runners en 7 dias 48,9 GiB (el nodo sirve la entrada
         # de internet). 11 x 4,25 = 46,8 GiB. 19 plazas = atlantic 0 + x86 8 +
         # sauvage 11.
-        maxRunners: 11
+        # 2026-12-25 dani · INFRA-2073 (ACTUALIZA el bloque anterior): 11 -> 14,
+        # la cola de CI era falta de plazas. Con 14 la memoria pedida queda en
+        # 107560Mi de 128763Mi (83,5 %) y la CPU en el 47 %; minimo real libre
+        # en 48 h con 11: 29,8 GiB, y 3 x 4,25 = 12,75 GiB. 20 plazas =
+        # atlantic 0 + x86 6 + sauvage 14.
+        maxRunners: 14
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el

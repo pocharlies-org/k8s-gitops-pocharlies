@@ -97,15 +97,15 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_eleven_and_total_is_seventeen(self) -> None:
+    def test_cap_is_fourteen_and_total_is_twenty(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 11)
+        self.assertEqual(self.sauvage["maxRunners"], 14)
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"],
-            17,
+            20,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
@@ -239,7 +239,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertIn("25 plazas", text)
         self.assertIn("INFRA-1996", text)
         self.assertIn("24 plazas", text)
-        self.assertIn("19 plazas", text)
+        self.assertIn("20 plazas", text)
 
 
 if __name__ == "__main__":
