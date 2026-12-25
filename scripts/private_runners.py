@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 LABEL = r"(ubuntu|macos|windows)-(latest|slim|[0-9])"
-KEY = re.compile(r"^([ -]*)(runs-on|runner):")
+KEY = re.compile(r"^(.*?)\b(runs-on|runner):")
 
 
 def violations(workflows: Path) -> list[str]:

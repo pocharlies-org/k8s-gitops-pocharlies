@@ -29,6 +29,8 @@ class PrivateRunnersTest(unittest.TestCase):
         self.assertEqual(guard("runner: ubuntu-24.04"), 1)
         self.assertEqual(guard("runs-on: arc-k8s", env="github-hosted"), 1)
         self.assertEqual(guard("runs-on: ubuntu-slim"), 1)
+        self.assertEqual(guard("with: { runner: ubuntu-latest }"), 1)
+        self.assertEqual(guard("u: { runs-on: ubuntu-latest }"), 1)
         self.assertEqual(guard("runs-on:\n      - ubuntu-latest"), 1)
         self.assertEqual(guard("runs-on:\n    - ubuntu-latest"), 1)
         self.assertEqual(guard("runs-on:\n      labels: ubuntu-latest"), 1)
