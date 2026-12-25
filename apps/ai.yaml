@@ -2203,7 +2203,10 @@ spec:
     # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a (lo que corre antes de este sync).
     # INFRA-1958: 419643ce = k8s-ai #459 sobre 8ed81b78 (solo cambia el hook PreSync llm-deploy-pause): el pase en vuelo
     # del vigilante ya no hace fallar el sync ni deja la voz a 0. Mismo efecto y mismo ROLLBACK que arriba.
-    targetRevision: 419643cea7a724e42d1c3c8181eed33d9dc54f96
+    # INFRA-2031: 061aa09f = k8s-ai #461 sobre 419643ce, la KV de DeepSeek baja 512 MiB por rango (4731174912) para que
+    # llm-mem-guard no pare OmniVoice en dgx1. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision 419643cea7a724e42d1c3c8181eed33d9dc54f96 (lo que corre antes de este sync).
+    targetRevision: 061aa09fb232e5f663ca24da3ecdd5c8b5770873
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
