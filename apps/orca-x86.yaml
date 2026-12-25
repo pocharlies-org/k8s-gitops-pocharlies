@@ -21,7 +21,7 @@ spec:
   project: default
   sources:
     - repoURL: https://github.com/pocharlies-org/orca-pods
-      targetRevision: 47d0075aa35c2cff86330169140d298f91dcd895
+      targetRevision: 5984a2091f3b64f9648be3d1535c897265994809
       path: chart/orca-pods
       helm:
         releaseName: orca-x86
