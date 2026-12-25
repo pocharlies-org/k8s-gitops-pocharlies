@@ -21,15 +21,19 @@ jobs:
   standard:
     uses: ./.github/workflows/reusable-ci.yml
     with:
-      runner: arc-k8s
+      # INFRA-2089: repo publico, las pruebas van a GitHub. Solo los secretos del aviso.
+      runner: ubuntu-latest
       run_node: false
       run_docker_build: false
       kustomize_paths: "."
-    secrets: inherit
+    secrets:
+      TELEGRAM_CI_BOT_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
+      TELEGRAM_CI_CHAT_ID: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
+      TELEGRAM_CI_THREAD_ID: ${{ secrets.TELEGRAM_CI_THREAD_ID }}
 
   release-contract:
     name: GitOps and release security contracts
-    runs-on: arc-k8s-light
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -102,6 +106,8 @@ jobs:
       - run: python3 -m unittest tests/test_duplicados.py
       - run: python3 -m unittest tests/test_tests_en_ci.py
       - run: python3 -m unittest tests/test_reusable_runner_light.py
+      # INFRA-2089: un repo privado no usa runners de GitHub.
+      - run: python3 -m unittest tests/test_private_runners.py
       # DGX-625: self-check del guard de keys de Alibaba (vive junto al script, no en tests/).
       - run: python3 scripts/test-alibaba-key-guard.py
       # INFRA-1298 (INFRA-536 C4): logica de tamano del guard de imagenes.

@@ -161,11 +161,19 @@ OpenClaw CLI and use these additional secrets:
 
 ## Runner Standard
 
-Workflows run on Actions Runner Controller scale sets in `arc-runners`.
-Because `pocharlies` is a personal GitHub account, runners are registered
-per-repository. Manifest-only repositories use their repo-specific scale-set
-(`arc-infra`, `arc-gitops`, etc.); `k8s-socialmedia-pocharlies` keeps the
-existing `arc-amd64` scale-set for image builds.
+The default is the Actions Runner Controller pool `arc-k8s` (organization level, namespace `arc-runners`).
+
+GitHub does not bill its standard runners to public repositories, so (INFRA-2089):
+
+| Goes to GitHub (`runner: ubuntu-latest`) | Stays on ARC |
+|---|---|
+| PR and trunk tests of a public repository that need no secrets and no home network | image builds, publishing, deploys, jobs with secrets or LAN/tailnet access, PR review, every private repository of the organization |
+
+`reusable-ci.yml` keeps `docker` and `notify` on ARC even when the caller asks for a GitHub runner.
+
+A private `pocharlies-org` repository that asks for a GitHub runner fails: `scripts/private_runners.py`, called from
+`reusable-ci.yml` and `reusable-duplicados.yml`. It does not see a repository that uses neither, or a runner chosen
+through `matrix`.
 
 Image-building runners use `containerMode.type: dind`. DinD is privileged and
 must stay isolated in the `arc-runners` namespace.

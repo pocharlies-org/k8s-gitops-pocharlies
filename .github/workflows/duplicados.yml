@@ -1,6 +1,7 @@
 # Detector de codigo copiado (jscpd), estandar de la org.
 #
-# Copia este fichero tal cual a `.github/workflows/duplicados.yml` de tu repo.
+# Copia `templates/ci/duplicados.yml` (no este) a tu repo: este es el de k8s-gitops, publico, que
+# corre en un runner de GitHub (INFRA-2089).
 # No necesita secretos: todo corre en local (jscpd sobre el arbol, git sobre
 # el diff), asi que tampoco `secrets` que repartir.
 #
@@ -36,4 +37,5 @@ permissions:
 jobs:
   duplicados:
     uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-duplicados.yml@main
-    secrets: inherit
+    with:
+      runner: ubuntu-latest

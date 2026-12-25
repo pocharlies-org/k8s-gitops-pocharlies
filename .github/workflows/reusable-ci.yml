@@ -417,7 +417,8 @@ jobs:
 
   docker:
     name: Build images
-    runs-on: ${{ inputs.runner }}
+    # INFRA-2089: el build necesita Harbor (LAN) y secretos; `runner: ubuntu-*` no lo saca de ARC.
+    runs-on: ${{ github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-') && 'arc-k8s' || inputs.runner }}
     if: ${{ inputs.run_docker_build && inputs.images != '[]' }}
     timeout-minutes: 90
     env:
@@ -581,7 +582,7 @@ jobs:
           "$RUNNER_TEMP/python/bin/python3" --version
 
       - name: Check out the contract checker
-        if: ${{ steps.detect.outputs.present == 'true' }}
+        if: ${{ steps.detect.outputs.present == 'true' || (github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false') }}
         id: checker
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -590,6 +591,12 @@ jobs:
           token: ${{ github.token }}
           persist-credentials: false
           path: .contracts-checker
+
+      - name: Forbid GitHub runners in private repositories
+        if: ${{ github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false' }}
+        env:
+          RUNNER_ENV: ${{ runner.environment }}
+        run: python3 .contracts-checker/scripts/private_runners.py .github/workflows
 
       - name: Enforce the contract rules
         if: ${{ steps.detect.outputs.present == 'true' }}
@@ -633,9 +640,10 @@ jobs:
   notify:
     name: Notify OpenClaw on failure
     # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-light` (x86 + sauvage).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
+    # INFRA-2089: lleva secretos, así que `runner: ubuntu-*` tampoco lo saca de ARC, y no corre en un PR de fork.
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || (github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-'))) && 'arc-k8s-light' || inputs.runner }}
     needs: [app, manifests, docker, contracts]
-    if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled' || needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled') }}
+    if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled' || needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 10
     steps:
       - name: Que paso se rompio

@@ -90,6 +90,12 @@ jobs:
           persist-credentials: false
           path: .duplicados-framework
 
+      - name: Forbid GitHub runners in private repositories
+        if: ${{ github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false' }}
+        env:
+          RUNNER_ENV: ${{ runner.environment }}
+        run: python3 .duplicados-framework/scripts/private_runners.py .github/workflows
+
       - name: Resolve the diff range
         env:
           # Del payload del evento y por entorno: los nombres de rama son
