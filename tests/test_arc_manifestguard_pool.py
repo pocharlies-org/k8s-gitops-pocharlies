@@ -17,10 +17,11 @@ guarda barata del YAML, al estilo de tests/test_arc_runner_ks5_placement.py.
 import unittest
 from pathlib import Path
 
+from arc_manifest import RUNNER_REF
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 SA_NAME = "arc-manifestguard-cr-reader"
 
 
@@ -44,7 +45,7 @@ class ArcManifestguardPoolTest(unittest.TestCase):
         self.assertEqual(
             self.application["spec"]["destination"]["namespace"], "arc-runners"
         )
-        self.values = yaml.safe_load(source["helm"]["values"])
+        self.values = source["helm"]["valuesObject"]
 
     def test_the_runner_identity_is_the_dedicated_service_account(self) -> None:
         self.assertEqual(self.values["template"]["spec"]["serviceAccountName"], SA_NAME)
@@ -65,7 +66,7 @@ class ArcManifestguardPoolTest(unittest.TestCase):
     def test_the_runner_image_is_pinned(self) -> None:
         runner = self.values["template"]["spec"]["containers"][0]
         self.assertEqual(runner["name"], "runner")
-        self.assertEqual(runner["image"], RUNNER_IMAGE)
+        self.assertRegex(runner["image"], f"^{RUNNER_REF}$")
         self.assertEqual(runner["imagePullPolicy"], "IfNotPresent")
 
     def test_it_sits_on_the_cpu_pool_off_the_control_planes(self) -> None:

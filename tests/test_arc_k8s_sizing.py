@@ -24,6 +24,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +50,7 @@ def arc_application(name: str) -> dict:
 class ArcK8sSizingTest(unittest.TestCase):
     def setUp(self) -> None:
         self.application = arc_application("arc-k8s")
-        self.values_text = self.application["spec"]["source"]["helm"]["values"]
+        self.values_text = helm_values_text("arc-k8s")
         self.values = yaml.safe_load(self.values_text)
 
     def test_max_runners_is_an_int(self) -> None:
@@ -105,7 +107,7 @@ class ArcK8sSizingTest(unittest.TestCase):
         2026-11-16)."""
         for name in ("arc-k8s",):
             values = yaml.safe_load(
-                arc_application(name)["spec"]["source"]["helm"]["values"]
+                helm_values_text(name)
             )
             tolerations = values["template"]["spec"]["tolerations"]
             self.assertTrue(tolerations, name)

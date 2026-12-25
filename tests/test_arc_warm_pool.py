@@ -22,6 +22,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,7 +49,7 @@ def arc_application(name: str) -> dict:
 
 def arc_values(name: str) -> dict:
     return yaml.safe_load(
-        arc_application(name)["spec"]["source"]["helm"]["values"]
+        helm_values_text(name)
     )
 
 
