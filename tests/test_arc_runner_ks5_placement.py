@@ -1,14 +1,11 @@
 from pathlib import Path
+import re
 import unittest
+
+from arc_manifest import RUNNER_REF, helm_values_text
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
-# INFRA-1419 (2026-11-16): runner oficial + el entorno del CI horneado (apt del
-# Dockerfile del dashboard, playwright y chromium). Solo en los tres scale sets
-# que atienden `runs-on: arc-k8s`; openclaw, hermes y skills-eval siguen con la
-# imagen oficial. La construye build-ci-runner.yml de dgx-infra.
-CI_RUNNER_IMAGE = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 DIND_IMAGE = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
 
 
@@ -132,7 +129,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertNotIn("containerMode:", self.openclaw_values)
         self.assertNotIn("name: dind", self.openclaw_values)
         self.assertNotIn("privileged: true", self.openclaw_values)
-        self.assertIn(f"image: {RUNNER_IMAGE}", self.openclaw_values)
+        self.assertRegex(self.openclaw_values, f"image: {RUNNER_REF}")
         self.assertIn("imagePullPolicy: IfNotPresent", self.openclaw_values)
 
     def test_all_runner_and_dind_images_are_digest_pinned(self) -> None:
@@ -160,12 +157,13 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # sin dind.
         # 2026-12-22 dani · INFRA-1906: -1 runner image y -1 IfNotPresent — sauvage
         # monta externals como volumen de imagen en vez de copiarlo con un init.
-        self.assertEqual(self.manifest.count(f"image: {RUNNER_IMAGE}"), 11)
-        self.assertEqual(self.manifest.count(f"image: {CI_RUNNER_IMAGE}"), 3)
+        refs = re.findall(r"image: (ghcr\.io/actions/actions-runner\S+)", self.manifest)
+        self.assertEqual(len(refs), 14)
+        for ref in refs:
+            self.assertRegex(ref, f"^{RUNNER_REF}$")
         self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
         self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 18)
         self.assertNotIn("image: docker:dind", self.manifest)
-        self.assertNotIn("image: ghcr.io/actions/actions-runner:2.335.1\n", self.manifest)
 
     def test_shared_dind_is_a_resource_bounded_restartable_init_container(self) -> None:
         self.assertNotIn("containerMode:", self.shared_values)
@@ -270,7 +268,7 @@ class ArcSkillsEvalPlacementTest(unittest.TestCase):
             and d.get("kind") == "Application"
             and d["metadata"]["name"] == "arc-skills-eval"
         )
-        self.values = yaml.safe_load(self.application["spec"]["source"]["helm"]["values"])
+        self.values = self.application["spec"]["source"]["helm"]["valuesObject"]
 
     def test_repo_scoped_to_the_skills_catalog(self) -> None:
         self.assertEqual(
@@ -301,9 +299,9 @@ class ArcSkillsEvalPlacementTest(unittest.TestCase):
         # containerMode sigue sin usarse (el chart descartaria los resources
         # del sidecar customizado); dind con --mtu=1230 e imagenes pineadas.
         self.assertNotIn("containerMode", self.values)
-        text = self.application["spec"]["source"]["helm"]["values"]
+        text = helm_values_text("arc-skills-eval")
         self.assertIn("--mtu=1230", text)
-        self.assertIn(f"image: {RUNNER_IMAGE}", text)
+        self.assertRegex(text, f"image: {RUNNER_REF}")
         self.assertIn(f"image: {DIND_IMAGE}", text)
         self.assertIn("privileged: true", text)
 

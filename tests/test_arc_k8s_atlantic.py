@@ -29,6 +29,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +59,7 @@ def arc_application(name: str) -> dict:
 
 def arc_values(name: str) -> dict:
     return yaml.safe_load(
-        arc_application(name)["spec"]["source"]["helm"]["values"]
+        helm_values_text(name)
     )
 
 
@@ -205,7 +207,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
     def test_atlantic_cap_carries_a_dated_comment(self) -> None:
         """Como arc-k8s: el bloque de comentarios justo encima de maxRunners
         lleva fecha y la razon del numero."""
-        values_text = arc_application("arc-k8s-atlantic")["spec"]["source"]["helm"]["values"]
+        values_text = helm_values_text("arc-k8s-atlantic")
         lines = values_text.splitlines()
         index = next(
             i for i, line in enumerate(lines) if re.match(r"\s*maxRunners:", line)
