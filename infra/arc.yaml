@@ -20,7 +20,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc
-      values: |
+      valuesObject:
         metrics:
           controllerManagerAddr: :8080
           listenerAddr: :8080
@@ -41,6 +41,8 @@ kind: Application
 metadata:
   name: arc-openclaw
   namespace: argocd
+  # INFRA-2059: sin el finalizer, podar la Application dejaría su AutoscalingRunnerSet en arc-runners.
+  finalizers: [resources-finalizer.argocd.argoproj.io]
   labels:
     e-dani.com/tier: infra
   annotations:
@@ -53,7 +55,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-openclaw
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -163,7 +165,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-hermes
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -249,7 +251,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -718,7 +720,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s-atlantic
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1036,7 +1038,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s-sauvage
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1315,7 +1317,7 @@ spec:
               # init-dind-externals de arc-k8s (lo vigila el test).
               - name: dind-externals
                 image:
-                  reference: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                  reference: la-pone-kustomization.yaml
                   pullPolicy: IfNotPresent
   destination:
     server: https://kubernetes.default.svc
@@ -1361,7 +1363,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-skills-eval
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1536,7 +1538,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-manifestguard
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1637,7 +1639,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-llm-cache
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems

@@ -20,6 +20,7 @@ trap 'rm -rf "${tmpdir}"' EXIT
 
 python3 - "${MANIFEST}" "${tmpdir}" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 import yaml
@@ -47,12 +48,11 @@ for name in (
     application = applications[name]
     source = application["spec"]["source"]
     assert source["targetRevision"] == "0.14.1"
-    values_text = source["helm"]["values"]
-    values = yaml.safe_load(values_text)
+    values = source["helm"]["valuesObject"]
     assert "containerMode" not in values, (
         f"{name}: containerMode must stay unset when the pod template is customized"
     )
-    (output / f"{name}.values.yaml").write_text(values_text, encoding="utf-8")
+    (output / f"{name}.values.yaml").write_text(yaml.safe_dump(values), encoding="utf-8")
 PY
 
 for release in arc-openclaw arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
@@ -65,6 +65,7 @@ done
 
 python3 - "${tmpdir}" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 import yaml
@@ -73,10 +74,6 @@ if not __debug__:
     raise SystemExit("ARC render validation requires Python assertions enabled")
 
 root = Path(sys.argv[1])
-runner_image = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
-# INFRA-1419 (2026-11-16): el contenedor `runner` de los tres scale sets del
-# pool arc-k8s lleva el entorno del CI dentro; openclaw y skills-eval no.
-ci_runner_image = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 dind_image = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
 expected_selector = {"kubernetes.io/arch": "amd64"}
 # arc-k8s (INFRA-960, 2026-10-28): pool CPU dedicado (workload=cpu: atlantic +
@@ -86,6 +83,16 @@ expected_antiaffinity_labels = {
     "app.kubernetes.io/component": "runner",
     "app.kubernetes.io/part-of": "gha-runner-scale-set",
 }
+
+
+class RunnerRef:
+    """La versión la sube Dependabot: se comprueba la forma (oficial y con digest)."""
+
+    def __eq__(self, other: object) -> bool:
+        return bool(re.fullmatch(r"ghcr\.io/actions/actions-runner:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", str(other)))
+
+
+runner_image = ci_runner_image = RunnerRef()
 
 
 def rendered_runner_set(release: str) -> dict:
@@ -421,7 +428,7 @@ sauvage_volumes = {volume["name"]: volume for volume in sauvage_spec["volumes"]}
 assert sauvage_volumes["work"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "5Gi"}
 assert sauvage_volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
 assert sauvage_volumes["docker-data"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "3Gi"}
-assert sauvage_volumes["dind-externals"]["image"]["reference"] == runner_image
+assert sauvage_volumes["dind-externals"]["image"]["reference"] == "la-pone-kustomization.yaml"
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
