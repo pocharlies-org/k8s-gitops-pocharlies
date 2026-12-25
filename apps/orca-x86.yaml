@@ -1,6 +1,6 @@
-# INFRA-1997: el segundo Orca (decisión de Dani 74976, INFRA-1776), sesiones de ticket y chats en el x86 (nodo ubuntu),
-# segunda release del chart `orca-pods` en el ns `orca`. `orca-atlantic` se queda con el daemon y los bots. Nace PARADO
-# (`daemon.replicas: 0`) hasta que su semilla esté en el prefijo S3 `orca-x86` y quepa en ubuntu.
+# INFRA-2028: el pod de sesiones (decisión de Dani 75322, INFRA-1776) en el x86 (nodo ubuntu): un sshd sin servidor Orca,
+# segunda release del chart `orca-pods` en el ns `orca` (INFRA-1997). El Orca de atlantic entra en él por SSH. Sus
+# values (réplicas, imagen, clave de host) van en k8s-orca-pocharlies.
 #
 #   fuente 1 = el chart, FIJADO A UN COMMIT y no a main: un cambio en la plantilla del daemon reinicia todas sus
 #              sesiones, así que cada subida se elige.
@@ -21,7 +21,7 @@ spec:
   project: default
   sources:
     - repoURL: https://github.com/pocharlies-org/orca-pods
-      targetRevision: a87dd3a7361d51adb35cd43dba8ba891774ab034
+      targetRevision: 47d0075aa35c2cff86330169140d298f91dcd895
       path: chart/orca-pods
       helm:
         releaseName: orca-x86
