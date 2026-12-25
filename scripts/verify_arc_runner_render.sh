@@ -76,7 +76,7 @@ root = Path(sys.argv[1])
 runner_image = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
 # INFRA-1419 (2026-11-16): el contenedor `runner` de los tres scale sets del
 # pool arc-k8s lleva el entorno del CI dentro; openclaw y skills-eval no.
-ci_runner_image = "harbor.lan.e-dani.com/homelab/ci-runner@sha256:d51c52b4d9c5a4583c558c6b800c6c68b823a58793ce893d0e5fc84bd0ee2189"
+ci_runner_image = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 dind_image = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
 expected_selector = {"kubernetes.io/arch": "amd64"}
 # arc-k8s (INFRA-960, 2026-10-28): pool CPU dedicado (workload=cpu: atlantic +
