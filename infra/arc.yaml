@@ -42,7 +42,7 @@ spec:
 # es el ÚNICO runner de la org con get/patch de la Application argocd/hermes, exec en ns hermes y
 # get de los ClusterSecretStore (RBAC: k8s-infra-pocharlies platform/arc/rbac-hermes-despliegue.yaml).
 # Ningún otro workflow usa la etiqueta arc-hermes, así que el privilegio no se filtra a la CI del
-# repo (que sigue en arc-openclaw, sin permisos). maxRunners 1: el workflow ya serializa con su
+# repo (que va en arc-k8s). maxRunners 1: el workflow ya serializa con su
 # group de concurrency; el job es kubectl+python esperando, no necesita más.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -76,7 +76,7 @@ spec:
               nodeAffinity:
                 requiredDuringSchedulingIgnoredDuringExecution:
                   nodeSelectorTerms:
-                    # SC-6076: mismo candado que arc-k8s y arc-openclaw (INFRA-960):
+                    # SC-6076: mismo candado que arc-k8s (INFRA-960):
                     # los ks5-cp-* no llevan taint y un runner aqui (hasta ~3,9 cores)
                     # desplaza al plano de control y al Postgres compartido.
                     - matchExpressions:
@@ -492,8 +492,8 @@ spec:
               # decide security). El digest debe ir en paso con PR_AGENT_IMAGE
               # de .github/workflows/reusable-pr-review.yml (main) y con la
               # entrada pr-agent de dgx-infra ci/update-watch.yaml; el bump de
-              # imagen es cambiar las dos. Solo en arc-k8s: arc-openclaw y
-              # arc-skills-eval no corren el motor pr-agent.
+              # imagen es cambiar las dos. Solo en arc-k8s:
+              # arc-skills-eval no corre el motor pr-agent.
               - name: warm-pr-agent
                 image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
                 imagePullPolicy: IfNotPresent
@@ -820,8 +820,8 @@ spec:
               # decide security). El digest debe ir en paso con PR_AGENT_IMAGE
               # de .github/workflows/reusable-pr-review.yml (main) y con la
               # entrada pr-agent de dgx-infra ci/update-watch.yaml; el bump de
-              # imagen es cambiar las dos. Solo en arc-k8s: arc-openclaw y
-              # arc-skills-eval no corren el motor pr-agent.
+              # imagen es cambiar las dos. Solo en arc-k8s:
+              # arc-skills-eval no corre el motor pr-agent.
               - name: warm-pr-agent
                 image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
                 imagePullPolicy: IfNotPresent
@@ -1104,8 +1104,8 @@ spec:
               # decide security). El digest debe ir en paso con PR_AGENT_IMAGE
               # de .github/workflows/reusable-pr-review.yml (main) y con la
               # entrada pr-agent de dgx-infra ci/update-watch.yaml; el bump de
-              # imagen es cambiar las dos. Solo en arc-k8s: arc-openclaw y
-              # arc-skills-eval no corren el motor pr-agent.
+              # imagen es cambiar las dos. Solo en arc-k8s:
+              # arc-skills-eval no corre el motor pr-agent.
               - name: warm-pr-agent
                 image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
                 imagePullPolicy: IfNotPresent
@@ -1412,7 +1412,7 @@ spec:
 # la etiqueta obtiene un runner capaz de LEER los CRDs del clúster (get/list/watch, sin escritura y
 # sin acceso a secretos). Los CRDs son esquemas: no contienen credenciales.
 #
-# SIN DinD (containerMode sin fijar, como arc-hermes y arc-openclaw): el guard no construye imágenes;
+# SIN DinD (containerMode sin fijar, como arc-hermes): el guard no construye imágenes;
 # no hay contenedor privilegiado en este pool. Colocado en el pool CPU (workload=cpu: atlantic + x86)
 # con el doble candado de arc-k8s sobre los control planes. Su egreso lo acota
 # `arc-manifestguard-cluster-egress` (k8s-infra, networking/arc-runners/): solo la API.
@@ -1513,7 +1513,7 @@ spec:
 # no crea su `*-gha-rs-no-permission`. El runner usa el token proyectado por kubelet (rota solo), sin
 # kubeconfig ni secreto que repartir.
 #
-# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw: solo los
+# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw-qwen36: solo los
 # workflows de ese repo pueden pedir `runs-on: arc-llm-cache`. Sin DinD ni nada privilegiado en el pod
 # del runner. Egreso acotado por `arc-llm-cache-cluster-egress` (k8s-infra, networking/arc-runners/):
 # solo la API de Kubernetes; sin Harbor, BuildKit ni tailnet. min 0 / max 2: el trabajo del runner es
