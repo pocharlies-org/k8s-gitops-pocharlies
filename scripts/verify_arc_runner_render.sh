@@ -88,11 +88,17 @@ expected_antiaffinity_labels = {
 class RunnerRef:
     """La versión la sube Dependabot: se comprueba la forma (oficial y con digest)."""
 
+    def __init__(self, name: str) -> None:
+        self.name = name
+
     def __eq__(self, other: object) -> bool:
-        return bool(re.fullmatch(r"ghcr\.io/actions/actions-runner:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", str(other)))
+        return bool(re.fullmatch(self.name + r"@sha256:[0-9a-f]{64}", str(other)))
 
 
-runner_image = ci_runner_image = RunnerRef()
+runner_image = RunnerRef(r"ghcr\.io/actions/actions-runner:\d+\.\d+\.\d+")
+# INFRA-1419: el contenedor `runner` de los tres scale sets del pool arc-k8s lleva el entorno del CI
+# dentro; la imagen la construye build-ci-runner.yml de dgx-infra y se pinea a mano.
+ci_runner_image = RunnerRef(r"harbor\.lan\.e-dani\.com/homelab/ci-runner")
 
 
 def rendered_runner_set(release: str) -> dict:
