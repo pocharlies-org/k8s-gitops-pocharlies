@@ -36,7 +36,6 @@ applications = {
 }
 
 for name in (
-    "arc-openclaw",
     "arc-k8s",
     "arc-k8s-atlantic",
     "arc-k8s-sauvage",
@@ -55,7 +54,7 @@ for name in (
     (output / f"{name}.values.yaml").write_text(values_text, encoding="utf-8")
 PY
 
-for release in arc-openclaw arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
+for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -75,10 +74,9 @@ if not __debug__:
 root = Path(sys.argv[1])
 runner_image = "ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4"
 # INFRA-1419 (2026-11-16): el contenedor `runner` de los tres scale sets del
-# pool arc-k8s lleva el entorno del CI dentro; openclaw y skills-eval no.
+# pool arc-k8s lleva el entorno del CI dentro; skills-eval no.
 ci_runner_image = "ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 dind_image = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
-expected_selector = {"kubernetes.io/arch": "amd64"}
 # arc-k8s (INFRA-960, 2026-10-28): pool CPU dedicado (workload=cpu: atlantic +
 # ubuntu). Los ks5-cp-* pierden el puesto de destino por defecto.
 expected_selector_shared = {"kubernetes.io/arch": "amd64", "workload": "cpu"}
@@ -105,7 +103,6 @@ def validate_common(
     release: str,
     expected_max: int,
     *,
-    edge_fallback: bool,
     selector: dict,
     hard_pinned_by_selector: bool = False,
     hostname_pinned: bool = False,
@@ -121,11 +118,6 @@ def validate_common(
     # etiqueta de pool.
     assert ("kubernetes.io/hostname" in pod_spec["nodeSelector"]) is hostname_pinned
 
-    ks5_term = {
-        "matchExpressions": [
-            {"key": "node-pool", "operator": "In", "values": ["ks5-nvme"]}
-        ]
-    }
     if hard_pinned_by_selector:
         # arc-skills-eval (SC-3635, security 2026-10-29): el nodeSelector
         # node-pool=ovh-heavy es el candado duro (atlantic es el unico nodo con
@@ -133,36 +125,6 @@ def validate_common(
         # Que el job haga cola si atlantic cae es el comportamiento querido.
         assert "nodeAffinity" not in pod_spec.get("affinity", {})
         assert not pod_spec.get("tolerations")
-    elif edge_fallback:
-        # arc-openclaw (SC-2019): KS5 solo PREFERIDO (el required no fija pool: si
-        # no cabe en ks5, desborda a ubuntu en vez de quedar Pending) y sin
-        # tolerar role=edge (sauvage, md3 saturado).
-        # SC-6076 (2026-11-19): el required solo excluye control-plane (los
-        # ks5-cp-* no llevan taint y dos runners de este pool saturaron
-        # ks5-cp-3, incidente Keep NODE-20064).
-        node_affinity = pod_spec["affinity"]["nodeAffinity"]
-        assert node_affinity["requiredDuringSchedulingIgnoredDuringExecution"] == {
-            "nodeSelectorTerms": [
-                {
-                    "matchExpressions": [
-                        {
-                            "key": "node-role.kubernetes.io/control-plane",
-                            "operator": "DoesNotExist",
-                        }
-                    ]
-                }
-            ]
-        }
-        node_preferences = node_affinity[
-            "preferredDuringSchedulingIgnoredDuringExecution"
-        ]
-        assert node_preferences == [{"weight": 100, "preference": ks5_term}]
-        assert {
-            "effect": "NoSchedule",
-            "key": "role",
-            "operator": "Equal",
-            "value": "edge",
-        } not in pod_spec["tolerations"]
     elif hostname_pinned:
         # arc-k8s-atlantic (2026-11-15; 4 desde 2026-11-16): los runners de atlantic. El
         # hostname va en el nodeSelector; el required de los control planes se
@@ -274,7 +236,7 @@ def scheduler_eligible(pod_spec: dict, labels: dict[str, str]) -> bool:
         return True
     required = node_affinity.get("requiredDuringSchedulingIgnoredDuringExecution")
     if required is None:
-        # Solo preferred (arc-openclaw): no excluye ningun nodo.
+        # Sin required: no excluye ningun nodo.
         return True
     terms = required["nodeSelectorTerms"]
     return any(
@@ -297,20 +259,8 @@ def scheduler_eligible(pod_spec: dict, labels: dict[str, str]) -> bool:
     )
 
 
-_, openclaw_spec = validate_common(
-    "arc-openclaw", 2, edge_fallback=True, selector=expected_selector
-)
-assert [container["name"] for container in openclaw_spec["containers"]] == ["runner"]
-assert openclaw_spec.get("initContainers", []) == []
-assert openclaw_spec.get("volumes", []) == []
-openclaw_runner = openclaw_spec["containers"][0]
-assert openclaw_runner["image"] == runner_image
-assert openclaw_runner["imagePullPolicy"] == "IfNotPresent"
-assert not openclaw_runner.get("securityContext", {}).get("privileged", False)
-assert "DOCKER_HOST" not in {item["name"] for item in openclaw_runner.get("env", [])}
-
 shared_set, shared_spec = validate_common(
-    "arc-k8s", 6, edge_fallback=False, selector=expected_selector_shared
+    "arc-k8s", 6, selector=expected_selector_shared
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
 # extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
@@ -332,7 +282,6 @@ expected_selector_atlantic = {
 atlantic_set, atlantic_spec = validate_common(
     "arc-k8s-atlantic",
     0,
-    edge_fallback=False,
     selector=expected_selector_atlantic,
     hostname_pinned=True,
 )
@@ -384,7 +333,6 @@ expected_selector_sauvage = {
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
     11,
-    edge_fallback=False,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,
@@ -433,7 +381,6 @@ expected_selector_skills_eval = {
 _, skills_eval_spec = validate_common(
     "arc-skills-eval",
     2,
-    edge_fallback=False,
     selector=expected_selector_skills_eval,
     hard_pinned_by_selector=True,
 )
@@ -461,7 +408,6 @@ expected_selector_manifestguard = {
 manifestguard_set, manifestguard_spec = validate_common(
     "arc-manifestguard",
     2,
-    edge_fallback=False,
     selector=expected_selector_manifestguard,
     control_plane_lock_only=True,
 )
@@ -501,7 +447,6 @@ assert "DOCKER_HOST" not in {item["name"] for item in manifestguard_runner.get("
 llm_cache_set, llm_cache_spec = validate_common(
     "arc-llm-cache",
     2,
-    edge_fallback=False,
     selector=expected_selector_manifestguard,
     control_plane_lock_only=True,
 )
@@ -574,19 +519,9 @@ eligibility_matrix = {
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
 # ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (11 plazas):
 # solo sauvage, el unico que tolera role=edge.
-# arc-openclaw: ks5 preferred y required que solo excluye control-plane
-# (SC-6076) — cualquier amd64 sin taint fuera de los cp le vale.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
 # otro nodo hace cola. Es el aislamiento pedido, no un defecto.
 expected_eligibility = {
-    "arc-openclaw": {
-        "ks5-cp": False,
-        "atlantic": True,
-        "atlantic-ovh-heavy": True,
-        "sauvage": False,
-        "ubuntu-gpu": True,
-        "arm-gpu": False,
-    },
     "arc-k8s": {
         "ks5-cp": False,
         "atlantic": False,
@@ -641,7 +576,6 @@ expected_eligibility = {
     },
 }
 for release, runner_spec in (
-    ("arc-openclaw", openclaw_spec),
     ("arc-k8s", shared_spec),
     ("arc-k8s-atlantic", atlantic_spec),
     ("arc-k8s-sauvage", sauvage_spec),
