@@ -489,7 +489,7 @@ assert [container["name"] for container in manifestguard_spec["containers"]] == 
 assert manifestguard_spec.get("initContainers", []) == []
 assert manifestguard_spec.get("volumes", []) == []
 manifestguard_runner = manifestguard_spec["containers"][0]
-assert manifestguard_runner["image"] == runner_image
+assert manifestguard_runner["image"] == ci_runner_image
 assert manifestguard_runner["imagePullPolicy"] == "IfNotPresent"
 assert not manifestguard_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in manifestguard_runner.get("env", [])}
