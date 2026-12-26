@@ -2212,7 +2212,10 @@ spec:
     # INFRA-2098: c035483d = k8s-ai #471 sobre 24dbee22: los tres rangos de DeepSeek piden 110Gi de memoria (antes 16Gi).
     # Va en el mismo sync pendiente que INFRA-2031.
     # ROLLBACK de esto: targetRevision 24dbee22b8b9a9c10e7681e0e8b9396d9778e4f6.
-    targetRevision: c035483d1aad059f491e616992acef5c904922ad
+    # INFRA-2126: f8afea72 = k8s-ai #484 sobre c035483d: imagen de DeepSeek con el arreglo del scheduler
+    # (UnboundLocalError request_id). Va en el mismo sync pendiente que INFRA-2031 e INFRA-2098.
+    # ROLLBACK de esto: targetRevision c035483d1aad059f491e616992acef5c904922ad.
+    targetRevision: f8afea722d41202065ed030666274cbf924c7980
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
