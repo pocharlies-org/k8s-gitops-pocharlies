@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from private_runners import LABEL
+
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -83,6 +85,24 @@ for workflow in workflows:
         )
 
 require(not violations, "mutable workflow dependencies:\n" + "\n".join(violations))
+
+# INFRA-2089: la guarda de repos privados sigue cableada y ningun reusable elige por si mismo un runner de GitHub.
+for name, checkout in (("ci", ".contracts-checker"), ("duplicados", ".duplicados-framework")):
+    require(
+        f"run: python3 {checkout}/scripts/private_runners.py .github/workflows"
+        in (WORKFLOWS / f"reusable-{name}.yml").read_text(encoding="utf-8"),
+        f"reusable-{name}.yml does not run the private-repo runner guard",
+    )
+for workflow in sorted(WORKFLOWS.glob("reusable-*.yml")):
+    document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    # PyYAML lee la clave `on` como el booleano True.
+    inputs = ((document.get(True) or {}).get("workflow_call") or {}).get("inputs") or {}
+    chosen = [job.get("runs-on") for job in document["jobs"].values()]
+    chosen.append((inputs.get("runner") or {}).get("default"))
+    require(
+        not any(re.search(LABEL, str(value)) for value in chosen),
+        f"{workflow.name} hard-codes a GitHub-hosted runner",
+    )
 
 ci_workflow = (WORKFLOWS / "reusable-ci.yml").read_text(encoding="utf-8")
 deploy_workflow = (WORKFLOWS / "reusable-deploy-stg.yml").read_text(encoding="utf-8")

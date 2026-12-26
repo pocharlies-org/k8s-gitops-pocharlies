@@ -23,14 +23,15 @@ jobs:
   ci:
     uses: ./.github/workflows/reusable-ci.yml
     with:
-      runner: arc-k8s
+      # INFRA-2089: repo publico, las pruebas van a GitHub. Solo los secretos del aviso.
+      runner: ubuntu-latest
       run_node: false
       run_docker_build: false
       kustomize_paths: "."
-    # inherit y no una lista: el notificador compartido necesita el token de
-    # Telegram, y enumerarlo aqui obligaria a tocar este fichero cada vez que
-    # el reusable cambie de secretos. Es lo que ya hacen los otros 83 llamantes.
-    secrets: inherit
+    secrets:
+      TELEGRAM_CI_BOT_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
+      TELEGRAM_CI_CHAT_ID: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
+      TELEGRAM_CI_THREAD_ID: ${{ secrets.TELEGRAM_CI_THREAD_ID }}
 
   release:
     needs: [ci]
