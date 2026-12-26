@@ -97,15 +97,15 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_eleven_and_total_is_seventeen(self) -> None:
+    def test_cap_is_fourteen_and_total_is_twenty(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 11)
+        self.assertEqual(self.sauvage["maxRunners"], 14)
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"],
-            17,
+            20,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
@@ -156,60 +156,28 @@ class ArcSauvageCapTest(unittest.TestCase):
         )
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU y sidecar: un solo template en tres sitios; si uno
-        cambia, cambian los otros. Lo unico propio de sauvage es que los
-        volumenes no tocan su HDD (INFRA-1906)."""
+        """Un solo template: sauvage es el de arc-k8s sin Docker (INFRA-2080) y
+        con los volumenes fuera de su HDD (INFRA-1906)."""
         expected = deepcopy(self.shared_spec)
-        externals, dind, _ = expected["initContainers"]
-        self.assertEqual(externals["name"], "init-dind-externals")
-        expected["initContainers"].remove(externals)
-        dind["volumeMounts"][-1].update(
-            subPath="home/runner/externals", readOnly=True
-        )
-        dind["volumeMounts"].append(
-            {"name": "docker-data", "mountPath": "/var/lib/docker"}
+        # Todo initContainer de arc-k8s es de Docker; uno nuevo obliga a decidir sauvage.
+        self.assertEqual(
+            [c["name"] for c in expected["initContainers"]], ["init-dind-externals", "dind"]
         )
         runner = expected["containers"][0]
-        runner["resources"]["requests"]["memory"] = "3Gi"
-        runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
+        runner["resources"]["requests"]["memory"] = "2Gi"
+        docker_env = ("DOCKER_HOST", "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS")
+        runner["env"] = [e for e in runner["env"] if e["name"] not in docker_env]
         runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
-        expected["volumes"] = [
-            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
-            {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
-            {"name": "dind-sock", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
-            {"name": "docker-data", "emptyDir": {"medium": "Memory", "sizeLimit": "3Gi"}},
-            {
-                "name": "dind-externals",
-                "image": {
-                    # La pone el `replacements` de kustomization.yaml (abajo).
-                    "reference": "la-pone-kustomization.yaml",
-                    "pullPolicy": "IfNotPresent",
-                },
-            },
-        ]
-        for key in ("initContainers", "containers", "volumes"):
-            self.assertEqual(self.sauvage_spec[key], expected[key], key)
-
-    def test_kustomize_copies_the_externals_image_from_arc_k8s(self) -> None:
-        """Dependabot no lee `reference:`: se copia del init de arc-k8s al renderizar."""
-        kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())
-        values = "spec.source.helm.valuesObject.template.spec"
+        runner["volumeMounts"] = [m for m in runner["volumeMounts"] if m["name"] != "dind-sock"]
+        runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
+        self.assertNotIn("initContainers", self.sauvage_spec)
+        self.assertEqual(self.sauvage_spec["containers"], expected["containers"])
         self.assertEqual(
-            kustomization["replacements"],
+            self.sauvage_spec["volumes"],
             [
-                {
-                    "source": {
-                        "kind": "Application",
-                        "name": "arc-k8s",
-                        "fieldPath": f"{values}.initContainers.[name=init-dind-externals].image",
-                    },
-                    "targets": [
-                        {
-                            "select": {"kind": "Application", "name": "arc-k8s-sauvage"},
-                            "fieldPaths": [f"{values}.volumes.[name=dind-externals].image.reference"],
-                        }
-                    ],
-                }
+                {"name": "hook-fork", "configMap": {"name": "arc-hook-fork"}},
+                {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
+                {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
             ],
         )
 
@@ -239,7 +207,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertIn("25 plazas", text)
         self.assertIn("INFRA-1996", text)
         self.assertIn("24 plazas", text)
-        self.assertIn("19 plazas", text)
+        self.assertIn("20 plazas", text)
 
 
 if __name__ == "__main__":

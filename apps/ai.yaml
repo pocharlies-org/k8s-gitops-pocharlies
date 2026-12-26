@@ -2206,7 +2206,13 @@ spec:
     # INFRA-2031: 061aa09f = k8s-ai #461 sobre 419643ce, la KV de DeepSeek baja 512 MiB por rango (4731174912) para que
     # llm-mem-guard no pare OmniVoice en dgx1. Efecto del sync: Recreate de los tres rangos.
     # ROLLBACK de esto: targetRevision 419643cea7a724e42d1c3c8181eed33d9dc54f96 (lo que corre antes de este sync).
-    targetRevision: 061aa09fb232e5f663ca24da3ecdd5c8b5770873
+    # INFRA-2063: 24dbee22 = k8s-ai #465 (y #464, NetworkPolicy de qwen4) sobre 061aa09f: qwen38 vuelve a 262144, con
+    # 500000 el head no arranca. Sync pendiente de Dani; arrastra el de INFRA-2031 (Recreate de los tres rangos DeepSeek).
+    # ROLLBACK de esto: targetRevision 061aa09fb232e5f663ca24da3ecdd5c8b5770873.
+    # INFRA-2098: c035483d = k8s-ai #471 sobre 24dbee22: los tres rangos de DeepSeek piden 110Gi de memoria (antes 16Gi).
+    # Va en el mismo sync pendiente que INFRA-2031.
+    # ROLLBACK de esto: targetRevision 24dbee22b8b9a9c10e7681e0e8b9396d9778e4f6.
+    targetRevision: c035483d1aad059f491e616992acef5c904922ad
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc

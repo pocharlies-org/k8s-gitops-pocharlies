@@ -86,17 +86,17 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_seventeen(self) -> None:
-        """6 (x86) + 0 (atlantic) + 11 (sauvage) = 17 (INFRA-1996, 2026-12-24)."""
+    def test_total_capacity_is_twenty(self) -> None:
+        """6 (x86) + 0 (atlantic) + 14 (sauvage) = 20 (INFRA-2073, 2026-12-25)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(self.atlantic["maxRunners"], 0)
-        self.assertEqual(sauvage["maxRunners"], 11)
+        self.assertEqual(sauvage["maxRunners"], 14)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"],
-            17,
+            20,
         )
 
     def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
@@ -142,7 +142,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
         self.assertNotIn("kubernetes.io/hostname", self.shared_spec["nodeSelector"])
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU, sidecar y volumenes: un solo template en dos
+        """DinD, limites, MTU y volumenes: un solo template en dos
         sitios; si uno cambia, cambia el otro.
 
         Excepcion unica (SC-6845, 27-11): los REQUESTS de cpu del runner y de

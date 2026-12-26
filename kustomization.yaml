@@ -53,6 +53,7 @@ resources:
   - apps/bambulab.yaml
   - apps/bge.yaml
   - apps/jev-cdm.yaml
+  - apps/dsv41-exl3-weights.yaml
   - apps/analisis.yaml
   - apps/skills-catalog.yaml
   - apps/voice.yaml
@@ -122,6 +123,7 @@ resources:
   - apps/orca-atlantic.yaml
   - apps/orca-atlantic-pods.yaml
   - apps/orca-x86.yaml
+  - apps/linux-qa.yaml
   - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
@@ -843,16 +845,3 @@ patches:
           namespace: company-crm
           jsonPointers:
             - /spec/suspend
-
-# INFRA-2055: Dependabot sube `image:` pero no el `reference:` de un volumen de imagen.
-replacements:
-  - source:
-      kind: Application
-      name: arc-k8s
-      fieldPath: spec.source.helm.valuesObject.template.spec.initContainers.[name=init-dind-externals].image
-    targets:
-      - select:
-          kind: Application
-          name: arc-k8s-sauvage
-        fieldPaths:
-          - spec.source.helm.valuesObject.template.spec.volumes.[name=dind-externals].image.reference
