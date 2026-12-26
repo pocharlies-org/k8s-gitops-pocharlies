@@ -5,9 +5,10 @@ updates:
   - package-ecosystem: docker
     directory: /infra
     target-branch: deploy/prod
+    # "daily" solo corre de lunes a viernes; el criterio pide cada dia.
     schedule:
-      interval: daily
-      time: "06:00"
+      interval: cron
+      cronjob: "0 6 * * *"
       timezone: Europe/Madrid
     allow:
       - dependency-name: actions/actions-runner
