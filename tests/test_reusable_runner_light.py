@@ -9,6 +9,10 @@ import yaml
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
 LIGHT = "${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}"
 HEAVY = "${{ inputs.runner }}"
+# INFRA-2089: con `runner: ubuntu-*`, lo que usa LAN o secretos sigue en ARC.
+CI_DOCKER = "${{ github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-') && 'arc-k8s' || inputs.runner }}"
+CI_NOTIFY = ("${{ (inputs.runner == 'arc-k8s' || (github.repository_owner == 'pocharlies-org' && "
+             "startsWith(inputs.runner, 'ubuntu-'))) && 'arc-k8s-light' || inputs.runner }}")
 
 
 def runs_on(name: str) -> dict:
@@ -21,7 +25,7 @@ class ReusableRunnerTest(unittest.TestCase):
         expected = {
             "pr-review": {"revisar_pr_agent": HEAVY, "revisar_pr_juez": LIGHT, "evaluar_juez": LIGHT,
                           "motor_invalido": LIGHT, "avisar": LIGHT},
-            "ci": {"app": HEAVY, "docker": HEAVY, "manifests": LIGHT, "contracts": LIGHT, "notify": LIGHT},
+            "ci": {"app": HEAVY, "docker": CI_DOCKER, "manifests": LIGHT, "contracts": LIGHT, "notify": CI_NOTIFY},
             "duplicados": {"duplicados": LIGHT},
             "manifest-release": {"publish": LIGHT, "notify": LIGHT},
             "tests-en-ci": {"tests-en-ci": LIGHT},
