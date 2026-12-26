@@ -34,6 +34,15 @@ class ReusableRunnerTest(unittest.TestCase):
         for name, jobs in expected.items():
             self.assertEqual(runs_on(name), jobs, name)
 
+    def test_notify_skips_cancelled_runs(self) -> None:
+        # INFRA-2097: run cancelado, sin aviso; job fallido o con el plazo agotado (`cancelled`), con aviso.
+        jobs = yaml.safe_load((WORKFLOWS / "reusable-ci.yml").read_text(encoding="utf-8"))["jobs"]
+        condition = jobs["notify"]["if"]
+        self.assertTrue(condition.startswith("${{ !cancelled() && ("), condition)
+        for job in jobs["notify"]["needs"]:
+            for result in ("failure", "cancelled"):
+                self.assertIn(f"needs.{job}.result == '{result}'", condition)
+
 
 if __name__ == "__main__":
     unittest.main()
