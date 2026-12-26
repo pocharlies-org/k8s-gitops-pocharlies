@@ -675,8 +675,8 @@ spec:
         # `runs-on: arc-k8s` lo casa igual que a arc-k8s y GitHub reparte los
         # jobs entre los dos. nodeSelector por hostname: atlantic es un nodo
         # solo (16 CPU). minRunners 0: los 2 runners calientes ya los pone
-        # arc-k8s. El template es el de arc-k8s tal cual (DinD, limites, MTU,
-        # sidecar); tests/test_arc_k8s_atlantic.py falla si divergen, salvo la
+        # arc-k8s. El template es el de arc-k8s tal cual (DinD, limites,
+        # MTU); tests/test_arc_k8s_atlantic.py falla si divergen, salvo la
         # unica excepcion registrada (SC-6845): los requests de cpu del runner
         # y de DinD son reales aqui (500m y 250m) porque estos runners comparten
         # nodo con supervisor-0 y orca-atlantic-0.

@@ -159,13 +159,17 @@ class ArcSauvageCapTest(unittest.TestCase):
         """Un solo template: sauvage es el de arc-k8s sin Docker (INFRA-2080) y
         con los volumenes fuera de su HDD (INFRA-1906)."""
         expected = deepcopy(self.shared_spec)
+        # Todo initContainer de arc-k8s es de Docker; uno nuevo obliga a decidir sauvage.
+        self.assertEqual(
+            [c["name"] for c in expected["initContainers"]], ["init-dind-externals", "dind"]
+        )
         runner = expected["containers"][0]
         runner["resources"]["requests"]["memory"] = "3Gi"
-        runner["env"] = [{"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"}]
-        runner["volumeMounts"] = [
-            {"name": "work", "mountPath": "/home/runner/_work"},
-            {"name": "tmp", "mountPath": "/tmp"},
-        ]
+        docker_env = ("DOCKER_HOST", "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS")
+        runner["env"] = [e for e in runner["env"] if e["name"] not in docker_env]
+        runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
+        runner["volumeMounts"] = [m for m in runner["volumeMounts"] if m["name"] != "dind-sock"]
+        runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
         self.assertNotIn("initContainers", self.sauvage_spec)
         self.assertEqual(self.sauvage_spec["containers"], expected["containers"])
         self.assertEqual(

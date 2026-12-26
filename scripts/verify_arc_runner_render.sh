@@ -353,7 +353,7 @@ assert atlantic_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-ligh
 assert atlantic_set["spec"]["runnerScaleSetName"] == "arc-k8s-atlantic"
 assert atlantic_set["spec"]["minRunners"] == 0
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-# Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU, sidecar.
+# Mismo pod que arc-k8s salvo la colocacion: DinD, limites, MTU.
 # Unica excepcion (SC-6845, 27-11): los REQUESTS de cpu del runner y de DinD son
 # reales solo en atlantic (500m y 250m frente a 100m y 50m), porque sus 4 runners
 # calientes comparten nodo con supervisor-0 y orca-atlantic-0 (SC-6795). Se compara sin
