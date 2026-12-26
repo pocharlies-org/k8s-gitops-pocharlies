@@ -15,7 +15,8 @@ Un solo «cliente»: ArgoCD.
 ## 2. Dependencias, en ambos sentidos
 
 - **Depende de** — cada repo `k8s-*` y `dgx-infra` (cada `Application` apunta a su repo/rama), charts externos
-  (Helm), Vault/external-secrets, runners ARC `arc-k8s`.
+  (Helm), Vault/external-secrets, runners ARC `arc-k8s` y, para las pruebas de este repo, los runners de GitHub
+  (INFRA-2089, §7).
 - **Medición de cola** — `ci-queue/ci_queue.py` es la librería canónica de medición de cola y clasificación de
   labels de CI. Ningún otro sitio mide la cola por su cuenta. Encima viven ya (INFRA-550) el exportador
   `ci-queue/exporter.py` (Deployment en ns `monitoring`, métricas `ci_queue_*`) y su Application
@@ -54,7 +55,7 @@ Un solo «cliente»: ArgoCD.
 
 | concepto | pieza canónica | ruta | quién la usa |
 |---|---|---|---|
-| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…) | `.github/workflows/` | todos los repos k8s |
+| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…; `docker` y `notify` se quedan en ARC) | `.github/workflows/` | todos los repos k8s |
 | Release de imágenes | `reusable-release.yml` | ídem | repos con imagen propia |
 | Release de manifiestos | `reusable-manifest-release.yml` | ídem | repos solo-manifiesto |
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
@@ -107,8 +108,12 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 
 ## 7. CI/CD y despliegue
 
-- `ci.yml` (`arc-k8s`): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
-- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local y publica.
+- `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
+- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
+  (en `arc-k8s`).
+- **Qué va a GitHub** (INFRA-2089): las pruebas de PR y de tronco de un repo **público** sin secretos ni red de casa.
+  En ARC quedan imágenes, publicación, despliegue, secretos, LAN, `pr-review` y todo repo privado de la org (la guarda
+  `scripts/private_runners.py` vive en `main` con los reusables; ver su §4 bis).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
   que lo pinnean por SHA no (p. ej. `ai`, `dgx-synapse-mcp` → `@ac96743b…`).
 - Despliegue: merge a `deploy/prod` → app `root` sincroniza (auto) → crea/actualiza Applications. **Validación en
@@ -123,6 +128,10 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 - `2026-08-14` · postmortem «renombrado y guerras del controlador» (`docs/postmortem-20260814-…md`): dos controladores
   peleando por el mismo recurso; leer antes de renombrar Applications.
 - `bootstrap/app-of-apps.yaml` es el arranque manual del `root`; no se aplica en el día a día.
+- Versión de actions-runner (INFRA-2055): la sube Dependabot a diario (`.github/dependabot.yml` en `main`, PR contra
+  `deploy/prod`). Por eso los values de `infra/arc.yaml` van en `valuesObject` (no lee `values: |`) y el `reference:`
+  del volumen de externals de `arc-k8s-sauvage` lo copia `replacements` en `kustomization.yaml`. Los tests no fijan
+  versión. La imagen `ci-runner` de Harbor no la sube Dependabot: se reconstruye desde `dgx-infra` y se pinea a mano.
 - La lista de pools ARC válidos = los `runnerScaleSetName` de `infra/arc.yaml`; fuente única, no se copia en ningún
   otro sitio. Los runners autoalojados (x86, x86-hermes, nexus-mac…) no están en la lista: el exporter los reconoce
   por `self-hosted` en el `runs-on` del job (`ci_queue.classify_job`, INFRA-1056).

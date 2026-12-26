@@ -20,10 +20,10 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc
-      values: |
+      valuesObject:
         metrics:
-          controllerManagerAddr: :8080
-          listenerAddr: :8080
+          controllerManagerAddr: ":8080"
+          listenerAddr: ":8080"
           listenerEndpoint: /metrics
   destination:
     server: https://kubernetes.default.svc
@@ -41,6 +41,8 @@ kind: Application
 metadata:
   name: arc-openclaw
   namespace: argocd
+  # INFRA-2059: sin el finalizer, podar la Application dejaría su AutoscalingRunnerSet en arc-runners.
+  finalizers: [resources-finalizer.argocd.argoproj.io]
   labels:
     e-dani.com/tier: infra
   annotations:
@@ -53,7 +55,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-openclaw
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -163,7 +165,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-hermes
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -249,7 +251,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -646,10 +648,7 @@ spec:
                 # salta setup-go/setup-python/setup-node, las deps pip, la cache
                 # de Playwright y la de MinIO (~256 s por pata). Una imagen sin
                 # la huella funciona igual: los pasos corren como antes.
-                # INFRA-2050 (25-12-2026): PUENTE. GitHub dejó de admitir 2.337.0 y sin colas
-                # no se puede construir ci-runner: las tres van a la oficial hasta que
-                # build-ci-runner publique la imagen 2.339.1 y se vuelva a pinear.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -726,7 +725,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s-atlantic
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -967,7 +966,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1052,7 +1051,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-k8s-sauvage
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1259,7 +1258,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
-                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1339,7 +1338,7 @@ spec:
               # init-dind-externals de arc-k8s (lo vigila el test).
               - name: dind-externals
                 image:
-                  reference: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                  reference: la-pone-kustomization.yaml
                   pullPolicy: IfNotPresent
   destination:
     server: https://kubernetes.default.svc
@@ -1385,7 +1384,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-skills-eval
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1420,7 +1419,7 @@ spec:
             # customized, otherwise Helm silently discards its resources.
             initContainers:
               - name: init-dind-externals
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
                 imagePullPolicy: IfNotPresent
                 command: ["cp"]
                 args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
@@ -1475,7 +1474,7 @@ spec:
                     mountPath: /home/runner/externals
             containers:
               - name: runner
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1560,7 +1559,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-manifestguard
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1595,7 +1594,7 @@ spec:
               workload: cpu
             containers:
               - name: runner
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1672,7 +1671,7 @@ spec:
     targetRevision: 0.14.1
     helm:
       releaseName: arc-llm-cache
-      values: |
+      valuesObject:
         controllerServiceAccount:
           name: arc-gha-rs-controller
           namespace: arc-systems
@@ -1707,7 +1706,7 @@ spec:
               workload: cpu
             containers:
               - name: runner
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 resources:

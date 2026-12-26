@@ -28,6 +28,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +64,7 @@ def arc_application(name: str) -> dict:
 
 def arc_values(name: str) -> dict:
     return yaml.safe_load(
-        arc_application(name)["spec"]["source"]["helm"]["values"]
+        helm_values_text(name)
     )
 
 
@@ -180,7 +182,8 @@ class ArcSauvageCapTest(unittest.TestCase):
             {
                 "name": "dind-externals",
                 "image": {
-                    "reference": externals["image"],
+                    # La pone el `replacements` de kustomization.yaml (abajo).
+                    "reference": "la-pone-kustomization.yaml",
                     "pullPolicy": "IfNotPresent",
                 },
             },
@@ -188,10 +191,33 @@ class ArcSauvageCapTest(unittest.TestCase):
         for key in ("initContainers", "containers", "volumes"):
             self.assertEqual(self.sauvage_spec[key], expected[key], key)
 
+    def test_kustomize_copies_the_externals_image_from_arc_k8s(self) -> None:
+        """Dependabot no lee `reference:`: se copia del init de arc-k8s al renderizar."""
+        kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())
+        values = "spec.source.helm.valuesObject.template.spec"
+        self.assertEqual(
+            kustomization["replacements"],
+            [
+                {
+                    "source": {
+                        "kind": "Application",
+                        "name": "arc-k8s",
+                        "fieldPath": f"{values}.initContainers.[name=init-dind-externals].image",
+                    },
+                    "targets": [
+                        {
+                            "select": {"kind": "Application", "name": "arc-k8s-sauvage"},
+                            "fieldPaths": [f"{values}.volumes.[name=dind-externals].image.reference"],
+                        }
+                    ],
+                }
+            ],
+        )
+
     def test_sauvage_cap_carries_a_dated_comment(self) -> None:
         """Como arc-k8s: el bloque de comentarios justo encima de maxRunners
         lleva fecha, el ticket y la razon del numero (md3, un HDD)."""
-        values_text = arc_application("arc-k8s-sauvage")["spec"]["source"]["helm"]["values"]
+        values_text = helm_values_text("arc-k8s-sauvage")
         lines = values_text.splitlines()
         index = next(
             i for i, line in enumerate(lines) if re.match(r"\s*maxRunners:", line)
