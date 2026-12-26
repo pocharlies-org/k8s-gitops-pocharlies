@@ -90,8 +90,9 @@ Tres capas, siempre en este orden — la lógica **nunca** se copia al repo cons
 Cada reutilizable se trae el framework con `actions/checkout` a un subdirectorio (`job.workflow_* ||` con
 fallback al framework) y ejecuta el script a mano — `uses: ./` dentro de un reutilizable se resuelve contra el
 workspace de quien llama, y `check-workflow-pins.py` lo rechazaría. Los inputs entran **por entorno**, nunca
-interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo; Node
-solo donde hace falta (duplicados), verificado por sha256.
+interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo;
+`arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Node solo donde hace
+falta (duplicados), verificado por sha256.
 
 **Qué va a los runners de GitHub y qué se queda en ARC** (INFRA-2089, sustituye en parte a la regla de 29-11-2026):
 
