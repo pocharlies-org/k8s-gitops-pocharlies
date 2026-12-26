@@ -36,117 +36,13 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
 ---
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: arc-openclaw
-  namespace: argocd
-  # INFRA-2059: sin el finalizer, podar la Application dejaría su AutoscalingRunnerSet en arc-runners.
-  finalizers: [resources-finalizer.argocd.argoproj.io]
-  labels:
-    e-dani.com/tier: infra
-  annotations:
-    argocd.argoproj.io/sync-wave: "-5"
-spec:
-  project: default
-  source:
-    repoURL: ghcr.io/actions/actions-runner-controller-charts
-    chart: gha-runner-scale-set
-    targetRevision: 0.14.1
-    helm:
-      releaseName: arc-openclaw
-      valuesObject:
-        controllerServiceAccount:
-          name: arc-gha-rs-controller
-          namespace: arc-systems
-        githubConfigSecret: arc-github-app
-        githubConfigUrl: https://github.com/pocharlies-org/k8s-openclaw-qwen36-pocharlies
-        # SC-2019: KS5 preferido, sin required de pool (desborda a ubuntu, no queda
-        # Pending); desde SC-6076 el required solo excluye control-plane (los cp no
-        # llevan taint y un runner aqui saturaba el plano de control). Sin fallback a
-        # sauvage (role=edge): md3 al 100 % de IO y 307 ms
-        # de escritura medidos el 07-10; el validate cayo alli y tardo el triple.
-        # Misma razon que arc-k8s. Si md3 se libera, se revierte.
-        # Dedicated OpenClaw pool. The shared arc-k8s pool is organization-wide
-        # and can be saturated by unrelated repos; beta deploys need deterministic
-        # access to the in-cluster BuildKit/Harbor network.
-        # Two repo-scoped runners let a beta deploy progress when a PR
-        # validation job is already running. Preferred pod anti-affinity below
-        # spreads runners across healthy KS5 hosts without deadlocking the pool
-        # when one control-plane node is unavailable.
-        maxRunners: 2
-        minRunners: 0
-        runnerScaleSetName: arc-openclaw
-        template:
-          spec:
-            affinity:
-              nodeAffinity:
-                requiredDuringSchedulingIgnoredDuringExecution:
-                  nodeSelectorTerms:
-                    # SC-6076: los runners de este pool cayeron en ks5-cp-3 (3,4-3,9
-                    # cores por pod sobre el nodo del plano de control + Postgres
-                    # compartido, ya al 100 %) y dispararon NodeSystemSaturation.
-                    # Mismo candado que arc-k8s/atlantic/sauvage (INFRA-960): los
-                    # ks5-cp-* no llevan taint, el selector es la unica barrera.
-                    - matchExpressions:
-                        - key: node-role.kubernetes.io/control-plane
-                          operator: DoesNotExist
-                preferredDuringSchedulingIgnoredDuringExecution:
-                  - weight: 100
-                    preference:
-                      matchExpressions:
-                        - key: node-pool
-                          operator: In
-                          values: [ks5-nvme]
-              podAntiAffinity:
-                preferredDuringSchedulingIgnoredDuringExecution:
-                  - weight: 100
-                    podAffinityTerm:
-                      labelSelector:
-                        matchLabels:
-                          app.kubernetes.io/component: runner
-                          app.kubernetes.io/part-of: gha-runner-scale-set
-                      topologyKey: kubernetes.io/hostname
-            nodeSelector:
-              kubernetes.io/arch: amd64
-            tolerations:
-              - effect: PreferNoSchedule
-                key: pool
-                operator: Equal
-                value: dev
-            containers:
-              - name: runner
-                image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
-                imagePullPolicy: IfNotPresent
-                command: ["/home/runner/run.sh"]
-                resources:
-                  # SC-2019: 500m = peso CFS minimo bajo contencion (ks5-cp-3 al 92 %);
-                  # el runner consume ~0,9 cores de media y el limit no estrangula
-                  # (0,5 % de periodos throttled). Se reserva lo que usa de verdad.
-                  requests:
-                    cpu: "1"
-                    memory: "1Gi"
-                  limits:
-                    cpu: "2"
-                    memory: "4Gi"
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: arc-runners
-  syncPolicy:
-    automated:
-      selfHeal: true
-      prune: false
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true
----
 # SC-5371 (security, 11-11-2026): pool DEDICADO al despliegue de Hermes. El workflow
 # "Hermes · despliegue ordenado" (k8s-openclaw-qwen36-pocharlies) sustituye aquí al runner
 # x86-hermes (SC-5299 C4). Su SA arc-hermes-gha-rs-no-permission es la identidad de despliegue:
 # es el ÚNICO runner de la org con get/patch de la Application argocd/hermes, exec en ns hermes y
 # get de los ClusterSecretStore (RBAC: k8s-infra-pocharlies platform/arc/rbac-hermes-despliegue.yaml).
 # Ningún otro workflow usa la etiqueta arc-hermes, así que el privilegio no se filtra a la CI del
-# repo (que sigue en arc-openclaw, sin permisos). maxRunners 1: el workflow ya serializa con su
+# repo (que va en arc-k8s). maxRunners 1: el workflow ya serializa con su
 # group de concurrency; el job es kubectl+python esperando, no necesita más.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -180,7 +76,7 @@ spec:
               nodeAffinity:
                 requiredDuringSchedulingIgnoredDuringExecution:
                   nodeSelectorTerms:
-                    # SC-6076: mismo candado que arc-k8s y arc-openclaw (INFRA-960):
+                    # SC-6076: mismo candado que arc-k8s (INFRA-960):
                     # los ks5-cp-* no llevan taint y un runner aqui (hasta ~3,9 cores)
                     # desplaza al plano de control y al Postgres compartido.
                     - matchExpressions:
@@ -1275,7 +1171,7 @@ spec:
 # la etiqueta obtiene un runner capaz de LEER los CRDs del clúster (get/list/watch, sin escritura y
 # sin acceso a secretos). Los CRDs son esquemas: no contienen credenciales.
 #
-# SIN DinD (containerMode sin fijar, como arc-hermes y arc-openclaw): el guard no construye imágenes;
+# SIN DinD (containerMode sin fijar, como arc-hermes): el guard no construye imágenes;
 # no hay contenedor privilegiado en este pool. Colocado en el pool CPU (workload=cpu: atlantic + x86)
 # con el doble candado de arc-k8s sobre los control planes. Su egreso lo acota
 # `arc-manifestguard-cluster-egress` (k8s-infra, networking/arc-runners/): solo la API.
@@ -1387,7 +1283,7 @@ spec:
 # no crea su `*-gha-rs-no-permission`. El runner usa el token proyectado por kubelet (rota solo), sin
 # kubeconfig ni secreto que repartir.
 #
-# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw: solo los
+# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw-qwen36: solo los
 # workflows de ese repo pueden pedir `runs-on: arc-llm-cache`. Sin DinD ni nada privilegiado en el pod
 # del runner. Egreso acotado por `arc-llm-cache-cluster-egress` (k8s-infra, networking/arc-runners/):
 # solo la API de Kubernetes; sin Harbor, BuildKit ni tailnet. min 0 / max 2: el trabajo del runner es

@@ -37,6 +37,8 @@ Un solo «cliente»: ArgoCD.
   guarda las desactivadas (`shopify-back-in-stock`, `shopify-sync`, `skirmshop-competitor-crawler`).
   Desde INFRA-987 registra también `jev-cdm` (`apps/jev-cdm.yaml`): `k8s-jev-cdm/` de `k8s-ai-pocharlies`
   en `main`, ns `llm`, `prune: false` (el PVC `ollaya-models` guarda los pesos descargados).
+  Desde DGX-2548 registra `dsv41-exl3-weights` (`apps/dsv41-exl3-weights.yaml`): `k8s-dsv41-exl3-weights/` de
+  `k8s-ai-pocharlies` en `main`, ns `llm`, `prune: false` (pesos EXL3 del modo `creative` en el NFS del x86).
   Desde SC-2956 registra `analisis` (`apps/analisis.yaml`): `k8s/` de `k8s-analisis-pocharlies` en `deploy/prod`
   (el pin de imagen lo escribe `reusable-manifest-release`), ns `analisis`, `prune: false`.
   Desde SC-3508 registra `skills-catalog` (`apps/skills-catalog.yaml`): `deploy/` de `k8s-skills-catalog-pocharlies`

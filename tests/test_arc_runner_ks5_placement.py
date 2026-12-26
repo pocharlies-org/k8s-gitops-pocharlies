@@ -12,7 +12,6 @@ DIND_IMAGE = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929a
 class ArcRunnerKs5PlacementTest(unittest.TestCase):
     def setUp(self) -> None:
         self.manifest = (ROOT / "infra/arc.yaml").read_text()
-        self.openclaw_values = self.manifest.split("name: arc-openclaw", 1)[1].split("---", 1)[0]
         self.shared_values = self.manifest.split("name: arc-k8s", 1)[1]
 
     def test_shared_runner_is_pinned_to_the_cpu_pool(self) -> None:
@@ -47,31 +46,6 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertNotIn("preference:", runner_values)
         # el hostname va en nodeAffinity, nunca fijado en el nodeSelector
         self.assertNotIn("kubernetes.io/hostname:", runner_values)
-
-    def test_openclaw_prefers_ks5_without_hard_pinning_or_edge(self) -> None:
-        """arc-openclaw (SC-2019): KS5 preferido, sin required que fije el pool
-        (desborda a ubuntu en vez de quedar Pending) y sin toleration de edge
-        (sauvage, md3 saturado).
-
-        SC-6076 (2026-11-19): el required que existía era Ninguno y dos runners
-        de este pool cayeron en ks5-cp-3 (3,4-3,9 cores por pod), saturando el
-        nodo del plano de control + Postgres compartido (NodeSystemSaturation,
-        incidente NODE-20064). Se añade el mismo candado que arc-k8s (INFRA-960):
-        required SOLO excluye control-plane; ks5 sigue preferido y ubuntu sigue
-        siendo destino de desborde (el required no menciona node-pool).
-        """
-        self.assertIn("preferredDuringSchedulingIgnoredDuringExecution:", self.openclaw_values)
-        self.assertIn("values: [ks5-nvme]", self.openclaw_values)
-        required = self.openclaw_values.split(
-            "requiredDuringSchedulingIgnoredDuringExecution:", 1
-        )[1].split("preferredDuring", 1)[0]
-        self.assertIn("node-role.kubernetes.io/control-plane", required)
-        self.assertIn("operator: DoesNotExist", required)
-        # el required no fija pool: ubuntu (sin etiqueta node-pool) sigue elegible
-        self.assertNotIn("node-pool", required)
-        self.assertNotIn("values: [edge]", self.openclaw_values)
-        self.assertNotIn("value: edge", self.openclaw_values)
-        self.assertNotIn("key: role", self.openclaw_values)
 
     def test_shared_pool_does_not_tolerate_edge(self) -> None:
         """arc-k8s NO tolera role=edge, y por eso no aterriza en sauvage.
@@ -119,19 +93,6 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertNotIn("maxRunners: 8\n", sauvage)
         self.assertNotIn("maxRunners: 3\n", sauvage)
 
-    def test_openclaw_has_dedicated_runner_pool(self) -> None:
-        self.assertIn("https://github.com/pocharlies-org/k8s-openclaw-qwen36-pocharlies", self.openclaw_values)
-        self.assertIn("maxRunners: 2", self.openclaw_values)
-        self.assertIn("runnerScaleSetName: arc-openclaw", self.openclaw_values)
-        self.assertIn("key: node-pool", self.openclaw_values)
-
-    def test_openclaw_runner_is_unprivileged_and_dind_free(self) -> None:
-        self.assertNotIn("containerMode:", self.openclaw_values)
-        self.assertNotIn("name: dind", self.openclaw_values)
-        self.assertNotIn("privileged: true", self.openclaw_values)
-        self.assertRegex(self.openclaw_values, f"image: {RUNNER_REF}")
-        self.assertIn("imagePullPolicy: IfNotPresent", self.openclaw_values)
-
     def test_all_runner_and_dind_images_are_digest_pinned(self) -> None:
         # 2026-10-29 security · SC-3635: anade arc-skills-eval (runner +
         # init-dind-externals comparten imagen de runner, dind la suya).
@@ -160,7 +121,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # 2026-12-26 devops · INFRA-2088: -3 runner image (sin warm-pr-agent), -1 dind
         # image (sauvage sin Docker) y -4 IfNotPresent.
         refs = re.findall(r"image: (ghcr\.io/actions/actions-runner\S+)", self.manifest)
-        self.assertEqual(len(refs), 8)
+        self.assertEqual(len(refs), 7)
         for ref in refs:
             self.assertRegex(ref, f"^{RUNNER_REF}$")
         # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los tres.
@@ -169,7 +130,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertEqual(len(set(ci_refs)), 1)
         self.assertRegex(ci_refs[0], r"@sha256:[0-9a-f]{64}$")
         self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 3)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 14)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 13)
         self.assertNotIn("image: docker:dind", self.manifest)
 
     def test_shared_dind_is_a_resource_bounded_restartable_init_container(self) -> None:
@@ -209,25 +170,6 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn('cpu: "50m"', dind)
         self.assertIn('cpu: "100m"', runner)
         self.assertNotIn('cpu: "500m"', runner)
-
-    def test_runner_pods_prefer_spread_but_tolerate_a_node_outage(self) -> None:
-        for values in (self.openclaw_values, self.shared_values):
-            pod_anti_affinity = values.split("podAntiAffinity:", 1)[1].split(
-                "nodeSelector:", 1
-            )[0]
-            self.assertIn(
-                "preferredDuringSchedulingIgnoredDuringExecution:", pod_anti_affinity
-            )
-            self.assertIn("weight: 100", pod_anti_affinity)
-            self.assertNotIn(
-                "requiredDuringSchedulingIgnoredDuringExecution:", pod_anti_affinity
-            )
-            self.assertIn(
-                "app.kubernetes.io/part-of: gha-runner-scale-set", pod_anti_affinity
-            )
-            self.assertIn(
-                "topologyKey: kubernetes.io/hostname", pod_anti_affinity
-            )
 
     def test_dind_bridge_mtu_matches_the_pod_network(self) -> None:
         """El bridge de DinD baja a 1230 para no exceder la MTU del pod.
