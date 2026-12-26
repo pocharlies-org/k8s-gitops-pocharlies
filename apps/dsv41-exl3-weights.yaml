@@ -11,17 +11,14 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
-    # Rama, no SHA, como `jev-cdm`. Pesos del modo `creative` (DGX-2548): se bajan al NFS del x86, sin tocar los Sparks.
+    # Rama, no SHA, como `jev-cdm`. Pesos del modo `creative` (DGX-2548): se bajan al disco de sauvage.
     targetRevision: main
     path: k8s-dsv41-exl3-weights
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
   syncPolicy:
-    automated:
-      # prune: false: el PVC guarda unos 200 GB de pesos.
-      prune: false
-      selfHeal: true
+    # Sin sync automático (INFRA-2120): solo se sincroniza a mano, para lanzar una descarga.
     syncOptions:
       - CreateNamespace=false
       - ServerSideApply=true
