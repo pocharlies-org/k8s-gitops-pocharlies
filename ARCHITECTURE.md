@@ -179,6 +179,10 @@ kustomize build .
 
 ## 8. Decisiones y trampas
 
+- **`nfs-warm` desde `ubuntu`** (INFRA-2125): `ubuntu` exporta ese NFS. Un pod de `ubuntu` no monta un PVC de
+  `nfs-warm` por NFS: usa en local el directorio del PVC (bajo `/var/lib/rancher/k3s/nfs-k8s-warm`) y no hace ahí
+  escrituras grandes y sostenidas por NFS. El 26-12-2026 ese bucle colgó `nfsd` y reinició el nodo dos veces
+  (`hung_task_panic`). Los demás nodos siguen por NFS.
 - **Dos ramas, dos verdades** (§1): el documento existía solo en `deploy/prod` y el marco de CI solo en `main`
   (medido 06-10-2026). Un PR a `main` no despliega nada; un merge a `deploy/prod` no publica ningún reusable. Tras
   el merge de este documento, llevarlo también a `deploy/prod` (PR aparte, inocuo para ArgoCD).
