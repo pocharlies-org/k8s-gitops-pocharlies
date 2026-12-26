@@ -182,6 +182,9 @@ kustomize build .
 - **Dos ramas, dos verdades** (§1): el documento existía solo en `deploy/prod` y el marco de CI solo en `main`
   (medido 06-10-2026). Un PR a `main` no despliega nada; un merge a `deploy/prod` no publica ningún reusable. Tras
   el merge de este documento, llevarlo también a `deploy/prod` (PR aparte, inocuo para ArgoCD).
+- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. La
+  clave solo lleva la versión de kubeconform y la de k8s y una caché no se reescribe: un tipo de recurso nuevo se baja
+  de la red en cada run hasta que cambie la clave.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`, `opencode`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).

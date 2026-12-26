@@ -237,6 +237,8 @@ jobs:
     runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-light' || inputs.runner }}
     if: ${{ inputs.run_kustomize }}
     timeout-minutes: 20
+    env:
+      KUBECONFORM_VERSION: v0.6.7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -318,7 +320,6 @@ jobs:
             | sha256sum --check --strict
           tar xzf "$KUSTOMIZE_TGZ" -C "$RUNNER_TEMP/bin" kustomize
 
-          KUBECONFORM_VERSION=v0.6.7
           KUBECONFORM_TGZ="$RUNNER_TEMP/kubeconform.tar.gz"
           download_file \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
@@ -345,6 +346,12 @@ jobs:
 
           python3 -m yamllint -d '{extends: relaxed, rules: {line-length: {max: 220}}}' "${yaml_files[@]}"
 
+      # INFRA-2099: sin caché, cada run baja los esquemas y un fallo de red lo pone rojo.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-cache
+          key: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0
+
       - name: kubeconform raw manifests
         run: |
           set -euo pipefail
@@ -363,7 +370,9 @@ jobs:
             exit 0
           fi
 
+          mkdir -p "$RUNNER_TEMP/kubeconform-cache"
           kubeconform \
+            -cache "$RUNNER_TEMP/kubeconform-cache" \
             -kubernetes-version 1.32.0 \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
@@ -404,7 +413,9 @@ jobs:
 
             out="$RUNNER_TEMP/$(echo "$path" | tr '/ ' '__').yaml"
             kustomize build "$path" > "$out"
+            mkdir -p "$RUNNER_TEMP/kubeconform-cache"
             kubeconform \
+              -cache "$RUNNER_TEMP/kubeconform-cache" \
               -kubernetes-version 1.32.0 \
               -schema-location default \
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
