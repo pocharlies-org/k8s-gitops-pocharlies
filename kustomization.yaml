@@ -55,6 +55,7 @@ resources:
   - apps/jev-cdm.yaml
   - apps/dsv41-exl3-build.yaml
   - apps/dsv41-exl3-weights.yaml
+  - apps/spark-ds41f-sched45-build.yaml
   - apps/analisis.yaml
   - apps/skills-catalog.yaml
   - apps/voice.yaml
