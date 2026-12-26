@@ -95,7 +95,7 @@ class RunnerRef:
 
 
 runner_image = RunnerRef(r"ghcr\.io/actions/actions-runner:\d+\.\d+\.\d+")
-# INFRA-1419: el contenedor `runner` de los tres scale sets del pool arc-k8s lleva el entorno del CI
+# INFRA-1419: el contenedor `runner` de los cuatro scale sets del pool arc-k8s lleva el entorno del CI
 # dentro; la imagen la construye build-ci-runner.yml de dgx-infra y se pinea a mano.
 ci_runner_image = RunnerRef(r"harbor\.lan\.e-dani\.com/homelab/ci-runner")
 
@@ -144,7 +144,7 @@ def validate_common(
         # hostname va en el nodeSelector; el required de los control planes se
         # conserva como en arc-k8s y no hace falta tolerar role=edge.
         # arc-k8s-sauvage (2026-11-16, INFRA-1397): los 3 runners de sauvage.
-        # Mismo esquema, pero ESTE es el unico scale set que tolera el taint
+        # Mismo esquema, pero los de sauvage son los unicos que toleran el taint
         # role=edge de sauvage (edge_tolerated=True).
         assert pod_spec["affinity"]["nodeAffinity"] == {
             "requiredDuringSchedulingIgnoredDuringExecution": {
@@ -278,7 +278,7 @@ shared_set, shared_spec = validate_common(
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
 # extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
-# sauvage.
+# sauvage-docker.
 assert shared_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s", "arc-k8s-light"]
 
 # arc-k8s-atlantic (2026-11-15): runners fijados a atlantic con la etiqueta
@@ -335,10 +335,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
         if field != "cpu":
             assert atl_req[field] == shared_req[field], (name, field)
 
-# arc-k8s-sauvage (2026-11-16, INFRA-1397): 14 runners fijados a sauvage, con la
-# etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
-# scale set que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 6 + 14 = 20 (INFRA-2073, 2026-12-25). La prioridad
+# arc-k8s-sauvage (2026-11-16, INFRA-1397): 12 runners fijados a sauvage, con la
+# etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Junto a
+# arc-k8s-sauvage-docker es el unico que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
+# en RAM lo pone la memoria. 0 + 6 + 12 + 2 = 20 (INFRA-2134, 2026-12-26). La prioridad
 # atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -550,8 +550,8 @@ eligibility_matrix = {
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
 # hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (14 plazas):
-# solo sauvage, el unico que tolera role=edge.
+# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (12 plazas):
+# solo sauvage y tolerando role=edge.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
 # otro nodo hace cola. Es el aislamiento pedido, no un defecto.
 expected_eligibility = {

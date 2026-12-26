@@ -127,7 +127,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertEqual(len(refs), 8)
         for ref in refs:
             self.assertRegex(ref, f"^{RUNNER_REF}$")
-        # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los tres.
+        # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los cuatro.
         ci_refs = re.findall(r"image: (harbor\.lan\.e-dani\.com/homelab/ci-runner\S+)", self.manifest)
         self.assertEqual(len(ci_refs), 4)
         self.assertEqual(len(set(ci_refs)), 1)

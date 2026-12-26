@@ -741,7 +741,7 @@ spec:
                     mountPath: /home/runner/externals
             containers:
               - name: runner
-                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cuatro.
                 image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
@@ -923,7 +923,7 @@ spec:
                 value: edge
             containers:
               - name: runner
-                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las tres.
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cuatro.
                 image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]

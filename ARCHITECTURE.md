@@ -157,7 +157,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   fijado a sauvage con `maxRunners: 12` (14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
   arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` es el único que tolera `role=edge`. Desde
   el 2026-12-24 (INFRA-1996) (y desde el 2026-12-25, INFRA-2073) son 20 plazas: 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
-  de casa) + 14 sauvage (solo ligeras, sin daemon de Docker); los ligeros piden `arc-k8s-light`. Diseño del
+  de casa) + 12 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
   atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
