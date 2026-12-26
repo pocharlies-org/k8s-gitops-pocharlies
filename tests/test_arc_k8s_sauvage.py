@@ -170,7 +170,7 @@ class ArcSauvageCapTest(unittest.TestCase):
             {"name": "docker-data", "mountPath": "/var/lib/docker"}
         )
         runner = expected["containers"][0]
-        runner["resources"]["requests"]["memory"] = "3Gi"
+        runner["resources"]["requests"]["memory"] = "2Gi"
         runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
         runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
         expected["volumes"] = [

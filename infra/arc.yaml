@@ -1179,9 +1179,11 @@ spec:
                     # request lets two anti-affine runners schedule on KS5;
                     # the unchanged 2-core limit protects build throughput.
                     cpu: "100m"
-                    # INFRA-1906: 1Gi del proceso + 2Gi de `work` y `/tmp`, que
-                    # aqui son RAM y cuentan en este cgroup (limite, 8Gi).
-                    memory: "3Gi"
+                    # INFRA-2107: 2Gi (antes 3Gi). `work` y `/tmp` son RAM y
+                    # cuentan en este cgroup (limite, 8Gi). Pico por pod en 7
+                    # dias: p50 334Mi, p95 2595Mi, maximo 5121Mi. Se acepta que
+                    # el que pase de 2Gi sea de los primeros desalojables.
+                    memory: "2Gi"
                     # INFRA-972: what a job writes outside `work` and `/tmp`
                     # (the npm cache) lands on the node's root disk. Bounded
                     # so one job cannot wedge md3.
