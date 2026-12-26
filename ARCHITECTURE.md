@@ -40,6 +40,7 @@ Un solo «cliente»: ArgoCD.
   Desde DGX-2548 registra `dsv41-exl3-weights` (`apps/dsv41-exl3-weights.yaml`): `k8s-dsv41-exl3-weights/` de
   `k8s-ai-pocharlies` en `main`, ns `llm`, sync solo a mano (pesos EXL3 del modo `creative`, en sauvage).
   También `dsv41-exl3-build` (`k8s-dsv41-exl3-build/`, ns `buildkit`, sync solo a mano): compila la imagen de ese motor.
+  También `spark-ds41f-sched45-build` (`images/spark-ds41f-sched45/` de k8s-ai, ns `buildkit`, sync solo a mano): compila la imagen de `llm-ds` fuera de `buildkitd-amd64` (INFRA-2147).
   Desde SC-2956 registra `analisis` (`apps/analisis.yaml`): `k8s/` de `k8s-analisis-pocharlies` en `deploy/prod`
   (el pin de imagen lo escribe `reusable-manifest-release`), ns `analisis`, `prune: false`.
   Desde SC-3508 registra `skills-catalog` (`apps/skills-catalog.yaml`): `deploy/` de `k8s-skills-catalog-pocharlies`
