@@ -1072,7 +1072,9 @@ spec:
                     memory: "32Mi"
                   limits:
                     cpu: "100m"
-                    memory: "128Mi"
+                    # INFRA-2134: la copia va a un volumen en RAM y cuenta en este
+                    # cgroup; con 128Mi moria por OOM y el runner no arrancaba.
+                    memory: "2Gi"
                 volumeMounts:
                   - name: dind-externals
                     mountPath: /home/runner/tmpDir
