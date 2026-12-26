@@ -334,10 +334,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
         if field != "cpu":
             assert atl_req[field] == shared_req[field], (name, field)
 
-# arc-k8s-sauvage (2026-11-16, INFRA-1397): 11 runners fijados a sauvage, con la
+# arc-k8s-sauvage (2026-11-16, INFRA-1397): 14 runners fijados a sauvage, con la
 # etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Es el unico
 # scale set que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 6 + 11 = 17 (INFRA-1996, 2026-12-24). La prioridad
+# en RAM lo pone la memoria. 0 + 6 + 14 = 20 (INFRA-2073, 2026-12-25). La prioridad
 # atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -345,7 +345,7 @@ expected_selector_sauvage = {
 }
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
-    11,
+    14,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,
@@ -372,7 +372,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    == 17
+    == 20
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
@@ -531,7 +531,7 @@ eligibility_matrix = {
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
 # hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (11 plazas):
+# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (14 plazas):
 # solo sauvage, el unico que tolera role=edge.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
 # otro nodo hace cola. Es el aislamiento pedido, no un defecto.
