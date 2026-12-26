@@ -196,6 +196,12 @@ class ArcSauvageCapTest(unittest.TestCase):
                 self.assertEqual(ours[key], shared[key], key)
         on_disk = [v["name"] for v in spec["volumes"] if v.get("emptyDir") == {}]
         self.assertEqual(on_disk, ["dind-sock"])
+        # la copia a RAM cuenta en el cgroup del init: su limite cubre el volumen
+        externals = next(v for v in spec["volumes"] if v["name"] == "dind-externals")
+        self.assertEqual(
+            spec["initContainers"][0]["resources"]["limits"]["memory"],
+            externals["emptyDir"]["sizeLimit"],
+        )
         dind = spec["initContainers"][1]
         self.assertIn(
             {"name": "docker-data", "mountPath": "/var/lib/docker"}, dind["volumeMounts"]
