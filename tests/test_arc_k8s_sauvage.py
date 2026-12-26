@@ -156,60 +156,23 @@ class ArcSauvageCapTest(unittest.TestCase):
         )
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU y sidecar: un solo template en tres sitios; si uno
-        cambia, cambian los otros. Lo unico propio de sauvage es que los
-        volumenes no tocan su HDD (INFRA-1906)."""
+        """Un solo template: sauvage es el de arc-k8s sin Docker (INFRA-2080) y
+        con los volumenes fuera de su HDD (INFRA-1906)."""
         expected = deepcopy(self.shared_spec)
-        externals, dind, _ = expected["initContainers"]
-        self.assertEqual(externals["name"], "init-dind-externals")
-        expected["initContainers"].remove(externals)
-        dind["volumeMounts"][-1].update(
-            subPath="home/runner/externals", readOnly=True
-        )
-        dind["volumeMounts"].append(
-            {"name": "docker-data", "mountPath": "/var/lib/docker"}
-        )
         runner = expected["containers"][0]
         runner["resources"]["requests"]["memory"] = "3Gi"
-        runner["volumeMounts"].append({"name": "tmp", "mountPath": "/tmp"})
-        runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
-        expected["volumes"] = [
-            {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
-            {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
-            {"name": "dind-sock", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
-            {"name": "docker-data", "emptyDir": {"medium": "Memory", "sizeLimit": "3Gi"}},
-            {
-                "name": "dind-externals",
-                "image": {
-                    # La pone el `replacements` de kustomization.yaml (abajo).
-                    "reference": "la-pone-kustomization.yaml",
-                    "pullPolicy": "IfNotPresent",
-                },
-            },
+        runner["env"] = [{"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"}]
+        runner["volumeMounts"] = [
+            {"name": "work", "mountPath": "/home/runner/_work"},
+            {"name": "tmp", "mountPath": "/tmp"},
         ]
-        for key in ("initContainers", "containers", "volumes"):
-            self.assertEqual(self.sauvage_spec[key], expected[key], key)
-
-    def test_kustomize_copies_the_externals_image_from_arc_k8s(self) -> None:
-        """Dependabot no lee `reference:`: se copia del init de arc-k8s al renderizar."""
-        kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())
-        values = "spec.source.helm.valuesObject.template.spec"
+        self.assertNotIn("initContainers", self.sauvage_spec)
+        self.assertEqual(self.sauvage_spec["containers"], expected["containers"])
         self.assertEqual(
-            kustomization["replacements"],
+            self.sauvage_spec["volumes"],
             [
-                {
-                    "source": {
-                        "kind": "Application",
-                        "name": "arc-k8s",
-                        "fieldPath": f"{values}.initContainers.[name=init-dind-externals].image",
-                    },
-                    "targets": [
-                        {
-                            "select": {"kind": "Application", "name": "arc-k8s-sauvage"},
-                            "fieldPaths": [f"{values}.volumes.[name=dind-externals].image.reference"],
-                        }
-                    ],
-                }
+                {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
+                {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
             ],
         )
 

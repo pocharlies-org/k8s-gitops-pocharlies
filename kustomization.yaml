@@ -843,16 +843,3 @@ patches:
           namespace: company-crm
           jsonPointers:
             - /spec/suspend
-
-# INFRA-2055: Dependabot sube `image:` pero no el `reference:` de un volumen de imagen.
-replacements:
-  - source:
-      kind: Application
-      name: arc-k8s
-      fieldPath: spec.source.helm.valuesObject.template.spec.initContainers.[name=init-dind-externals].image
-    targets:
-      - select:
-          kind: Application
-          name: arc-k8s-sauvage
-        fieldPaths:
-          - spec.source.helm.valuesObject.template.spec.volumes.[name=dind-externals].image.reference

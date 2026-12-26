@@ -124,8 +124,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   peleando por el mismo recurso; leer antes de renombrar Applications.
 - `bootstrap/app-of-apps.yaml` es el arranque manual del `root`; no se aplica en el día a día.
 - Versión de actions-runner (INFRA-2055): la sube Dependabot a diario (`.github/dependabot.yml` en `main`, PR contra
-  `deploy/prod`). Por eso los values de `infra/arc.yaml` van en `valuesObject` (no lee `values: |`) y el `reference:`
-  del volumen de externals de `arc-k8s-sauvage` lo copia `replacements` en `kustomization.yaml`. Los tests no fijan
+  `deploy/prod`). Por eso los values de `infra/arc.yaml` van en `valuesObject` (no lee `values: |`). Los tests no fijan
   versión. La imagen `ci-runner` de Harbor no la sube Dependabot: se reconstruye desde `dgx-infra` y se pinea a mano.
 - La lista de pools ARC válidos = los `runnerScaleSetName` de `infra/arc.yaml`; fuente única, no se copia en ningún
   otro sitio. Los runners autoalojados (x86, x86-hermes, nexus-mac…) no están en la lista: el exporter los reconoce
@@ -146,7 +145,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min; la media de 7 días con la que se decidió midió el nodo sin
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
-- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
+- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
   fijado a sauvage con `maxRunners: 11` y `minRunners: 0` (el tope lo pone la memoria real: 4,25 GiB de pico por runner; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
   arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Es el único scale set que tolera `role=edge`. Desde
   el 2026-12-24 (INFRA-1996) son 17 plazas: 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
@@ -157,10 +156,12 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   request, así que con contención —CPU pressure 88 %— pierde; los requests de CPU de atlantic ya están al 99 %, así
   que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
   el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
-  deriva de todos los `runnerScaleSetName`. El template de los tres debe ser idéntico (lo vigilan
-  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`), salvo los volúmenes de sauvage: desde el
-  2026-12-22 (INFRA-1906) `work`, `/tmp` y los datos de Docker van en RAM y `externals` se monta de la imagen del runner, para que
-  un job no escriba en el HDD. Los topes (5Gi, 1Gi y 3Gi) dejan fuera los builds de imagen grandes: van a x86. Subir cualquiera de los dos topes exige medir
+  deriva de todos los `runnerScaleSetName`. Sauvage
+  registra solo `arc-k8s-light` y no tiene Docker (INFRA-2080): sin initContainers ni `DOCKER_HOST`; `work` y `/tmp` van
+  en RAM (INFRA-1906). `arc-k8s-light` lo sirven también `arc-k8s` y `arc-k8s-atlantic`, que sí tienen dind, así que un
+  job que use `docker`, `container:`, `services:`, una action de tipo Docker o `engine: pr-agent` pide `arc-k8s`; con la
+  etiqueta ligera fallaría solo al caer en sauvage. `arc-k8s` y `arc-k8s-atlantic` comparten template (lo vigila
+  `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker (`tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,

@@ -429,12 +429,13 @@ assert (
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
 # mantienen a los runners fuera del HDD de sauvage.
-assert [c["name"] for c in sauvage_spec["initContainers"]] == ["dind", "warm-pr-agent"]
+assert sauvage_spec.get("initContainers", []) == []
+assert [container["name"] for container in sauvage_spec["containers"]] == ["runner"]
+assert "DOCKER_HOST" not in {item["name"] for item in sauvage_spec["containers"][0]["env"]}
 sauvage_volumes = {volume["name"]: volume for volume in sauvage_spec["volumes"]}
 assert sauvage_volumes["work"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "5Gi"}
 assert sauvage_volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
-assert sauvage_volumes["docker-data"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "3Gi"}
-assert sauvage_volumes["dind-externals"]["image"]["reference"] == "la-pone-kustomization.yaml"
+assert set(sauvage_volumes) == {"work", "tmp"}
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
@@ -671,7 +672,6 @@ assert [container["name"] for container in shared_spec["containers"]] == ["runne
 assert [container["name"] for container in shared_spec["initContainers"]] == [
     "init-dind-externals",
     "dind",
-    "warm-pr-agent",
 ]
 externals_init = shared_spec["initContainers"][0]
 assert externals_init["image"] == runner_image
@@ -724,28 +724,6 @@ assert dind["resources"] == {
     },
     "limits": {"cpu": "2", "memory": "4Gi", "ephemeral-storage": "40Gi"},
 }
-# INFRA-334 (p95 del job de review): sidecar que pre-tira la imagen pineada del
-# motor pr-agent en el dind del runner. Las tres invariants que no deben perderse:
-# sidecar nativo (no bloquea el arranque del runner), acotado (timeout) y
-# best-effort (|| true, sin modo de fallo nuevo). Y el digest, en paso con
-# PR_AGENT_IMAGE de .github/workflows/reusable-pr-review.yml (main).
-warm = shared_spec["initContainers"][2]
-assert warm["name"] == "warm-pr-agent"
-assert warm["restartPolicy"] == "Always"
-assert warm["image"] == runner_image
-assert warm["imagePullPolicy"] == "IfNotPresent"
-assert warm["command"] == ["bash", "-c"]
-warm_script = " ".join(warm["args"])
-assert "timeout 240 docker pull" in warm_script
-assert "|| true" in warm_script
-assert 'DOCKER_HOST=unix:///var/run/docker.sock' in warm_script
-warm_env = {item["name"]: item.get("value") for item in warm["env"]}
-assert warm_env["PR_AGENT_IMAGE"] == (
-    "harbor.e-dani.com/homelab/pr-agent:0.46.0-github_action"
-    "@sha256:42c7833a3fbdf354387ab3469fe67c34e11b38f9b90370553398a36b47ad6bc0"
-)
-assert [vm["name"] for vm in warm["volumeMounts"]] == ["dind-sock"]
-assert not warm.get("securityContext", {}).get("privileged", False)
 assert {volume["name"] for volume in shared_spec["volumes"]} == {
     "work",
     "dind-sock",

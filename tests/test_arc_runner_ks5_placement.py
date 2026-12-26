@@ -157,8 +157,10 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # sin dind.
         # 2026-12-22 dani · INFRA-1906: -1 runner image y -1 IfNotPresent — sauvage
         # monta externals como volumen de imagen en vez de copiarlo con un init.
+        # 2026-12-26 devops · INFRA-2088: -3 runner image (sin warm-pr-agent), -1 dind
+        # image (sauvage sin Docker) y -4 IfNotPresent.
         refs = re.findall(r"image: (ghcr\.io/actions/actions-runner\S+)", self.manifest)
-        self.assertEqual(len(refs), 11)
+        self.assertEqual(len(refs), 8)
         for ref in refs:
             self.assertRegex(ref, f"^{RUNNER_REF}$")
         # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los tres.
@@ -166,8 +168,8 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertEqual(len(ci_refs), 3)
         self.assertEqual(len(set(ci_refs)), 1)
         self.assertRegex(ci_refs[0], r"@sha256:[0-9a-f]{64}$")
-        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 18)
+        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 3)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 14)
         self.assertNotIn("image: docker:dind", self.manifest)
 
     def test_shared_dind_is_a_resource_bounded_restartable_init_container(self) -> None:

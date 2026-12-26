@@ -142,7 +142,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
         self.assertNotIn("kubernetes.io/hostname", self.shared_spec["nodeSelector"])
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU, sidecar y volumenes: un solo template en dos
+        """DinD, limites, MTU y volumenes: un solo template en dos
         sitios; si uno cambia, cambia el otro.
 
         Excepcion unica (SC-6845, 27-11): los REQUESTS de cpu del runner y de
