@@ -15,7 +15,7 @@ clavados en el timeout de 240 s del paso del workflow. El motor cumple (p95
      (timeout) y es best-effort (|| true: sin Harbor el runner arranca igual);
   3. no introduce credenciales en el pod del runner (el proyecto Harbor se
      sirve anonimo; un secretKeyRef aqui seria una superficie nueva);
-  4. solo en arc-k8s: arc-openclaw y arc-skills-eval no corren el motor.
+  4. solo en arc-k8s: arc-skills-eval no corre el motor.
 """
 
 from pathlib import Path
@@ -104,9 +104,8 @@ class ArcWarmPoolTest(unittest.TestCase):
         )
 
     def test_only_the_shared_pool_warms_pr_agent(self) -> None:
-        """arc-openclaw y arc-skills-eval no corren el motor pr-agent: no
-        arrastran el sidecar."""
-        for name in ("arc-openclaw", "arc-skills-eval"):
+        """arc-skills-eval no corre el motor pr-agent: no arrastra el sidecar."""
+        for name in ("arc-skills-eval",):
             names = [
                 c["name"]
                 for c in arc_values(name)["template"]["spec"].get(

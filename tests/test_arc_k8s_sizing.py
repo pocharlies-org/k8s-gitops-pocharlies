@@ -100,12 +100,12 @@ class ArcK8sSizingTest(unittest.TestCase):
         self.assertIn("INFRA-547", self.values_text[:index])
 
     def test_edge_node_stays_out_of_the_shared_pool(self) -> None:
-        """La rafaga no se lanza contra sauvage: ni arc-k8s ni arc-openclaw
-        toleran role=edge. El 2026-11-15 se probo devolverlo a arc-k8s (con la
+        """La rafaga no se lanza contra sauvage: arc-k8s no
+        tolera role=edge. El 2026-11-15 se probo devolverlo a arc-k8s (con la
         media de 7 dias como unica senal) y 24 arranques en frio llevaron su md3
         (HDD) al 100 % de utilizacion y el iowait al 26-31 % (INFRA-1397,
         2026-11-16)."""
-        for name in ("arc-openclaw", "arc-k8s"):
+        for name in ("arc-k8s",):
             values = yaml.safe_load(
                 helm_values_text(name)
             )
