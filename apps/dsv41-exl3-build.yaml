@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dsv41-exl3-build
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-ai-pocharlies
+  labels:
+    e-dani.com/tier: app
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
+    # Rama, como `dsv41-exl3-weights`. Compila la imagen del motor de `creative` en sauvage (DGX-2548).
+    targetRevision: main
+    path: k8s-dsv41-exl3-build
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: buildkit
+  syncPolicy:
+    # Sin sync automático: sincronizarla a mano lanza un intento de compilación (dos como mucho).
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+      - ApplyOutOfSyncOnly=true
