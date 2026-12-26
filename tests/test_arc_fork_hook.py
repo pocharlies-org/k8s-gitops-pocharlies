@@ -17,7 +17,7 @@ def _org_scale_sets():
     for app in yaml.safe_load_all((ROOT / "infra/arc.yaml").read_text()):
         if not app or app["spec"]["source"].get("chart") != "gha-runner-scale-set":
             continue
-        values = yaml.safe_load(app["spec"]["source"]["helm"]["values"])
+        values = app["spec"]["source"]["helm"]["valuesObject"]
         if values["githubConfigUrl"].rstrip("/") == ORG_URL:
             yield app["metadata"]["name"], values["template"]["spec"]
 
