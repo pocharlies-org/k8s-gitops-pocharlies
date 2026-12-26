@@ -500,7 +500,8 @@ assert manifestguard_spec["serviceAccountName"] == "arc-manifestguard-cr-reader"
 # Sin DinD: nada privilegiado en este pool (el guard renderiza y valida, no construye).
 assert [container["name"] for container in manifestguard_spec["containers"]] == ["runner"]
 assert manifestguard_spec.get("initContainers", []) == []
-assert manifestguard_spec.get("volumes", []) == []
+# INFRA-1994: el unico volumen es el hook contra PRs de fork (lo vigila tests/test_arc_fork_hook.py).
+assert [volume["name"] for volume in manifestguard_spec["volumes"]] == ["hook-fork"]
 manifestguard_runner = manifestguard_spec["containers"][0]
 assert manifestguard_runner["image"] == runner_image
 assert manifestguard_runner["imagePullPolicy"] == "IfNotPresent"
@@ -750,6 +751,7 @@ assert {volume["name"] for volume in shared_spec["volumes"]} == {
     "work",
     "dind-sock",
     "dind-externals",
+    "hook-fork",
 }
 
 print("ARC runner render contract: OK")
