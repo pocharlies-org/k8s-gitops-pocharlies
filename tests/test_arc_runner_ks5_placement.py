@@ -69,10 +69,10 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_14_sauvage(self) -> None:
+    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_12_sauvage_plus_2_docker(self) -> None:
         """20 plazas (INFRA-2073, 2026-12-25): 6 en arc-k8s (solo x86, min 6,
-        para los trabajos pesados), 0 en arc-k8s-atlantic y 14 en
-        arc-k8s-sauvage (min 0; volumenes en RAM, INFRA-1906). Ver los
+        para los trabajos pesados), 0 en arc-k8s-atlantic, 12 en
+        arc-k8s-sauvage y 2 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
         atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
@@ -83,7 +83,8 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn("minRunners: 6\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
-        self.assertIn("maxRunners: 14\n", sauvage)
+        self.assertIn("maxRunners: 12\n", sauvage)
+        self.assertIn("maxRunners: 2\n", sauvage)
         self.assertIn("minRunners: 0\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 16", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
@@ -120,17 +121,19 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # monta externals como volumen de imagen en vez de copiarlo con un init.
         # 2026-12-26 devops · INFRA-2088: -3 runner image (sin warm-pr-agent), -1 dind
         # image (sauvage sin Docker) y -4 IfNotPresent.
+        # 2026-12-26 devops · INFRA-2134: arc-k8s-sauvage-docker suma 1 runner
+        # image (init), 1 ci-runner, 1 dind y 3 IfNotPresent.
         refs = re.findall(r"image: (ghcr\.io/actions/actions-runner\S+)", self.manifest)
-        self.assertEqual(len(refs), 7)
+        self.assertEqual(len(refs), 8)
         for ref in refs:
             self.assertRegex(ref, f"^{RUNNER_REF}$")
-        # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los tres.
+        # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los cuatro.
         ci_refs = re.findall(r"image: (harbor\.lan\.e-dani\.com/homelab/ci-runner\S+)", self.manifest)
-        self.assertEqual(len(ci_refs), 3)
+        self.assertEqual(len(ci_refs), 4)
         self.assertEqual(len(set(ci_refs)), 1)
         self.assertRegex(ci_refs[0], r"@sha256:[0-9a-f]{64}$")
-        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 3)
-        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 13)
+        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 16)
         self.assertNotIn("image: docker:dind", self.manifest)
 
     def test_shared_dind_is_a_resource_bounded_restartable_init_container(self) -> None:
