@@ -87,15 +87,16 @@ class ArcAtlanticCapTest(unittest.TestCase):
         )
 
     def test_total_capacity_is_twenty(self) -> None:
-        """6 (x86) + 0 (atlantic) + 14 (sauvage) = 20 (INFRA-2073, 2026-12-25)."""
+        """6 (x86) + 0 (atlantic) + 12 + 2 (sauvage) = 20 (INFRA-2134, 2026-12-26)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(self.atlantic["maxRunners"], 0)
-        self.assertEqual(sauvage["maxRunners"], 14)
+        self.assertEqual(sauvage["maxRunners"], 12)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
-            + sauvage["maxRunners"],
+            + sauvage["maxRunners"]
+            + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
             20,
         )
 

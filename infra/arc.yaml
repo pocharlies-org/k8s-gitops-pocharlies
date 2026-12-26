@@ -876,7 +876,10 @@ spec:
         # 107560Mi de 128763Mi (83,5 %) y la CPU en el 47 %; minimo real libre
         # en 48 h con 11: 29,8 GiB, y 3 x 4,25 = 12,75 GiB. 20 plazas =
         # atlantic 0 + x86 6 + sauvage 14.
-        maxRunners: 14
+        # 2026-12-26 devops · INFRA-2134 (ACTUALIZA el bloque anterior): 14 -> 12,
+        # deja la RAM a los 2 runners de arc-k8s-sauvage-docker. Las plazas siguen
+        # siendo 20 = atlantic 0 + x86 6 + sauvage 12 + sauvage-docker 2.
+        maxRunners: 12
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
@@ -981,6 +984,191 @@ spec:
                 emptyDir:
                   medium: Memory
                   sizeLimit: 1Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-sauvage-docker
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-sauvage-docker
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-12-26 devops · INFRA-2134 · segundo sitio CON Docker de `arc-k8s`,
+        # fuera de ubuntu (97 % de memoria pedida; atlantic 99 % de CPU; los ks5
+        # son control plane). Todo lo que escribe un job va a RAM, tambien
+        # /var/lib/docker: el md3 de sauvage va al 81 % de uso en mediana (p95
+        # 98 %) y 154 ms de escritura. Tope 2: la RAM libre minima en 24 h fue
+        # 27 GiB (21 %) y el indicador 2 de INFRA-2070 salta por debajo del 15 %;
+        # a cambio `arc-k8s-sauvage` baja de 14 a 12. Subirlo exige medir esa RAM.
+        maxRunners: 2
+        minRunners: 0
+        runnerScaleSetName: arc-k8s-sauvage-docker
+        scaleSetLabels:
+          - arc-k8s
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: sauvage
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+              - effect: NoSchedule
+                key: role
+                operator: Equal
+                value: edge
+            initContainers:
+              - name: init-dind-externals
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                resources:
+                  requests:
+                    cpu: "5m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "100m"
+                    memory: "128Mi"
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
+                imagePullPolicy: IfNotPresent
+                args:
+                  - dockerd
+                  - --host=unix:///var/run/docker.sock
+                  - --group=$(DOCKER_GROUP_GID)
+                  - --mtu=1230
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                restartPolicy: Always
+                resources:
+                  requests:
+                    cpu: "50m"
+                    memory: "4Gi"
+                    ephemeral-storage: "10Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "16Gi"
+                    ephemeral-storage: "40Gi"
+                securityContext:
+                  privileged: true
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  initialDelaySeconds: 0
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+                  - name: docker-data
+                    mountPath: /var/lib/docker
+            containers:
+              - name: runner
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                  - name: PIP_CACHE_DIR
+                    value: /tmp/pip-cache
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "2Gi"
+                    ephemeral-storage: "2Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "12Gi"
+                    ephemeral-storage: "20Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: tmp
+                    mountPath: /tmp
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 8Gi
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 1Gi
+              - name: docker-data
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 10Gi
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 2Gi
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners

@@ -97,14 +97,15 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_fourteen_and_total_is_twenty(self) -> None:
+    def test_cap_is_twelve_and_total_is_twenty(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 14)
+        self.assertEqual(self.sauvage["maxRunners"], 12)
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
-            + self.sauvage["maxRunners"],
+            + self.sauvage["maxRunners"]
+            + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
             20,
         )
 
@@ -143,7 +144,7 @@ class ArcSauvageCapTest(unittest.TestCase):
             ],
         )
 
-    def test_only_the_sauvage_set_tolerates_edge(self) -> None:
+    def test_only_the_sauvage_sets_tolerate_edge(self) -> None:
         """arc-k8s no puede caer en sauvage por su cuenta: si recupera la
         toleration de role=edge (o una preferencia por sauvage), este test corta."""
         self.assertNotIn(EDGE_TOLERATION, self.shared_spec["tolerations"])
@@ -179,6 +180,25 @@ class ArcSauvageCapTest(unittest.TestCase):
                 {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
                 {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
             ],
+        )
+
+    def test_docker_set_is_capped_and_keeps_docker_off_the_hdd(self) -> None:
+        """INFRA-2134: segundo sitio de `arc-k8s` con Docker, todo en RAM."""
+        docker = arc_values("arc-k8s-sauvage-docker")
+        self.assertEqual((docker["minRunners"], docker["maxRunners"]), (0, 2))
+        self.assertEqual(docker["scaleSetLabels"], ["arc-k8s"])
+        spec = docker["template"]["spec"]
+        self.assertEqual(spec["nodeSelector"], self.sauvage_spec["nodeSelector"])
+        self.assertEqual(spec["tolerations"], self.sauvage_spec["tolerations"])
+        # mismo Docker que arc-k8s: solo cambian memoria y el volumen de datos
+        for ours, shared in zip(spec["initContainers"], self.shared_spec["initContainers"]):
+            for key in ("name", "image", "args"):
+                self.assertEqual(ours[key], shared[key], key)
+        on_disk = [v["name"] for v in spec["volumes"] if v.get("emptyDir") == {}]
+        self.assertEqual(on_disk, ["dind-sock"])
+        dind = spec["initContainers"][1]
+        self.assertIn(
+            {"name": "docker-data", "mountPath": "/var/lib/docker"}, dind["volumeMounts"]
         )
 
     def test_sauvage_cap_carries_a_dated_comment(self) -> None:

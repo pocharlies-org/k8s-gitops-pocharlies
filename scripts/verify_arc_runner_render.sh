@@ -40,6 +40,7 @@ for name in (
     "arc-k8s",
     "arc-k8s-atlantic",
     "arc-k8s-sauvage",
+    "arc-k8s-sauvage-docker",
     "arc-skills-eval",
     "arc-manifestguard",
     "arc-llm-cache",
@@ -54,7 +55,7 @@ for name in (
     (output / f"{name}.values.yaml").write_text(yaml.safe_dump(values), encoding="utf-8")
 PY
 
-for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-skills-eval arc-manifestguard arc-llm-cache; do
+for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-k8s-sauvage-docker arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -345,7 +346,7 @@ expected_selector_sauvage = {
 }
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
-    14,
+    12,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,
@@ -372,6 +373,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
+    + 2  # arc-k8s-sauvage-docker (INFRA-2134), validado abajo
     == 20
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
@@ -384,6 +386,22 @@ sauvage_volumes = {volume["name"]: volume for volume in sauvage_spec["volumes"]}
 assert sauvage_volumes["work"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "5Gi"}
 assert sauvage_volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
 assert set(sauvage_volumes) == {"hook-fork", "work", "tmp"}
+
+# arc-k8s-sauvage-docker (INFRA-2134): segundo sitio de `arc-k8s` con Docker; helm
+# no puede perder los volumenes en RAM que dejan el HDD fuera.
+docker_set, docker_spec = validate_common(
+    "arc-k8s-sauvage-docker",
+    2,
+    selector=expected_selector_sauvage,
+    hostname_pinned=True,
+    edge_tolerated=True,
+)
+assert docker_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s"]
+assert docker_set["spec"]["minRunners"] == 0
+assert [c["name"] for c in docker_spec["initContainers"]] == ["init-dind-externals", "dind"]
+docker_volumes = {volume["name"]: volume.get("emptyDir") for volume in docker_spec["volumes"]}
+for name in ("work", "tmp", "docker-data", "dind-externals"):
+    assert docker_volumes[name]["medium"] == "Memory", name
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
