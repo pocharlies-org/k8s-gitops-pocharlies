@@ -22,11 +22,23 @@ jobs:
   ci:
     uses: ./.github/workflows/reusable-ci.yml
     with:
-      runner: arc-k8s
+      # INFRA-2089: repo publico, las pruebas van a GitHub.
+      runner: ubuntu-latest
       run_node: false
       run_docker_build: false
       kustomize_paths: "."
-    secrets: inherit
+    # INFRA-2089: solo los del aviso, que corre en ARC. Los jobs de GitHub no reciben ninguno.
+    secrets:
+      OPENCLAW_GITHUB_NOTIFY_URL: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_URL }}
+      OPENCLAW_GITHUB_NOTIFY_TOKEN: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_TOKEN }}
+      OPENCLAW_GATEWAY_URL: ${{ secrets.OPENCLAW_GATEWAY_URL }}
+      OPENCLAW_GATEWAY_TOKEN: ${{ secrets.OPENCLAW_GATEWAY_TOKEN }}
+      OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${{ secrets.OPENCLAW_ALLOW_INSECURE_PRIVATE_WS }}
+      OPENCLAW_TELEGRAM_BOT_TOKEN: ${{ secrets.OPENCLAW_TELEGRAM_BOT_TOKEN }}
+      OPENCLAW_TELEGRAM_ACCOUNT: ${{ secrets.OPENCLAW_TELEGRAM_ACCOUNT }}
+      OPENCLAW_TELEGRAM_TARGET: ${{ secrets.OPENCLAW_TELEGRAM_TARGET }}
+      OPENCLAW_TELEGRAM_THREAD_ID: ${{ secrets.OPENCLAW_TELEGRAM_THREAD_ID }}
+      OPENCLAW_IDENTITY_B64: ${{ secrets.OPENCLAW_IDENTITY_B64 }}
 
   release:
     needs: [ci]
