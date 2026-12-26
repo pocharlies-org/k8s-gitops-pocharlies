@@ -378,7 +378,8 @@ jobs:
 
   docker:
     name: Build images
-    runs-on: ${{ inputs.runner }}
+    # INFRA-2089: el build necesita Harbor (LAN) y secretos; `runner: ubuntu-*` no lo saca de ARC.
+    runs-on: ${{ github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-') && 'arc-k8s' || inputs.runner }}
     if: ${{ inputs.run_docker_build && inputs.images != '[]' }}
     timeout-minutes: 90
     steps:
@@ -417,9 +418,10 @@ jobs:
 
   notify:
     name: Notify OpenClaw on failure
-    runs-on: ${{ inputs.runner }}
+    # INFRA-2089: lleva secretos, así que `runner: ubuntu-*` tampoco lo saca de ARC, y no corre en un PR de fork.
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || (github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-'))) && 'arc-k8s-light' || inputs.runner }}
     needs: [app, manifests, docker]
-    if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled') }}
+    if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 10
     steps:
       - name: Send failure report

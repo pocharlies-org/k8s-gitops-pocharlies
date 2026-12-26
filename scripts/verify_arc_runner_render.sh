@@ -435,7 +435,7 @@ assert "DOCKER_HOST" not in {item["name"] for item in sauvage_spec["containers"]
 sauvage_volumes = {volume["name"]: volume for volume in sauvage_spec["volumes"]}
 assert sauvage_volumes["work"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "5Gi"}
 assert sauvage_volumes["tmp"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
-assert set(sauvage_volumes) == {"work", "tmp"}
+assert set(sauvage_volumes) == {"hook-fork", "work", "tmp"}
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
@@ -457,7 +457,7 @@ assert [container["name"] for container in skills_eval_spec["initContainers"]] =
     "dind",
 ]
 skills_eval_runner = skills_eval_spec["containers"][0]
-assert skills_eval_runner["image"] == ci_runner_image
+assert skills_eval_runner["image"] == runner_image
 skills_eval_env = {item["name"] for item in skills_eval_runner.get("env", [])}
 assert "DOCKER_HOST" in skills_eval_env
 skills_eval_dind = skills_eval_spec["initContainers"][1]
@@ -501,9 +501,10 @@ assert manifestguard_spec["serviceAccountName"] == "arc-manifestguard-cr-reader"
 # Sin DinD: nada privilegiado en este pool (el guard renderiza y valida, no construye).
 assert [container["name"] for container in manifestguard_spec["containers"]] == ["runner"]
 assert manifestguard_spec.get("initContainers", []) == []
-assert manifestguard_spec.get("volumes", []) == []
+# INFRA-1994: el unico volumen es el hook contra PRs de fork (lo vigila tests/test_arc_fork_hook.py).
+assert [volume["name"] for volume in manifestguard_spec["volumes"]] == ["hook-fork"]
 manifestguard_runner = manifestguard_spec["containers"][0]
-assert manifestguard_runner["image"] == ci_runner_image
+assert manifestguard_runner["image"] == runner_image
 assert manifestguard_runner["imagePullPolicy"] == "IfNotPresent"
 assert not manifestguard_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in manifestguard_runner.get("env", [])}
@@ -539,7 +540,7 @@ assert [container["name"] for container in llm_cache_spec["containers"]] == ["ru
 assert llm_cache_spec.get("initContainers", []) == []
 assert llm_cache_spec.get("volumes", []) == []
 llm_cache_runner = llm_cache_spec["containers"][0]
-assert llm_cache_runner["image"] == ci_runner_image
+assert llm_cache_runner["image"] == runner_image
 assert llm_cache_runner["imagePullPolicy"] == "IfNotPresent"
 assert not llm_cache_runner.get("securityContext", {}).get("privileged", False)
 assert "DOCKER_HOST" not in {item["name"] for item in llm_cache_runner.get("env", [])}
@@ -728,6 +729,7 @@ assert {volume["name"] for volume in shared_spec["volumes"]} == {
     "work",
     "dind-sock",
     "dind-externals",
+    "hook-fork",
 }
 
 print("ARC runner render contract: OK")

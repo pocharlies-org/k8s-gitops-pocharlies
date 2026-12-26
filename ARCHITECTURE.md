@@ -15,7 +15,8 @@ Un solo «cliente»: ArgoCD.
 ## 2. Dependencias, en ambos sentidos
 
 - **Depende de** — cada repo `k8s-*` y `dgx-infra` (cada `Application` apunta a su repo/rama), charts externos
-  (Helm), Vault/external-secrets, runners ARC `arc-k8s`.
+  (Helm), Vault/external-secrets, runners ARC `arc-k8s` y, para las pruebas de este repo, los runners de GitHub
+  (INFRA-2089, §7).
 - **Medición de cola** — `ci-queue/ci_queue.py` es la librería canónica de medición de cola y clasificación de
   labels de CI. Ningún otro sitio mide la cola por su cuenta. Encima viven ya (INFRA-550) el exportador
   `ci-queue/exporter.py` (Deployment en ns `monitoring`, métricas `ci_queue_*`) y su Application
@@ -54,7 +55,7 @@ Un solo «cliente»: ArgoCD.
 
 | concepto | pieza canónica | ruta | quién la usa |
 |---|---|---|---|
-| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…) | `.github/workflows/` | todos los repos k8s |
+| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…; `docker` y `notify` se quedan en ARC) | `.github/workflows/` | todos los repos k8s |
 | Release de imágenes | `reusable-release.yml` | ídem | repos con imagen propia |
 | Release de manifiestos | `reusable-manifest-release.yml` | ídem | repos solo-manifiesto |
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
@@ -107,8 +108,12 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 
 ## 7. CI/CD y despliegue
 
-- `ci.yml` (`arc-k8s`): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
-- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local y publica.
+- `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
+- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
+  (en `arc-k8s`).
+- **Qué va a GitHub** (INFRA-2089): las pruebas de PR y de tronco de un repo **público** sin secretos ni red de casa.
+  En ARC quedan imágenes, publicación, despliegue, secretos, LAN, `pr-review` y todo repo privado de la org (la guarda
+  `scripts/private_runners.py` vive en `main` con los reusables; ver su §4 bis).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
   que lo pinnean por SHA no (p. ej. `ai`, `dgx-synapse-mcp` → `@ac96743b…`).
 - Despliegue: merge a `deploy/prod` → app `root` sincroniza (auto) → crea/actualiza Applications. **Validación en
@@ -170,6 +175,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
   por encima quedan Pending (los requests no se tocaron).
+- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
 - Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
   un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
   `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).

@@ -175,6 +175,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(
             self.sauvage_spec["volumes"],
             [
+                {"name": "hook-fork", "configMap": {"name": "arc-hook-fork"}},
                 {"name": "work", "emptyDir": {"medium": "Memory", "sizeLimit": "5Gi"}},
                 {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "1Gi"}},
             ],

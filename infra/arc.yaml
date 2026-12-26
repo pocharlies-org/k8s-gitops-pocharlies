@@ -591,6 +591,8 @@ spec:
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
                   - name: DOCKER_HOST
                     value: unix:///var/run/docker.sock
                   - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
@@ -617,11 +619,17 @@ spec:
                     memory: "8Gi"
                     ephemeral-storage: "20Gi"
                 volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
                   - name: work
                     mountPath: /home/runner/_work
                   - name: dind-sock
                     mountPath: /var/run
             volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
               - name: work
                 emptyDir: {}
               - name: dind-sock
@@ -842,6 +850,8 @@ spec:
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
                   - name: DOCKER_HOST
                     value: unix:///var/run/docker.sock
                   - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
@@ -876,11 +886,17 @@ spec:
                     memory: "8Gi"
                     ephemeral-storage: "20Gi"
                 volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
                   - name: work
                     mountPath: /home/runner/_work
                   - name: dind-sock
                     mountPath: /var/run
             volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
               - name: work
                 emptyDir: {}
               - name: dind-sock
@@ -1008,6 +1024,8 @@ spec:
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
                   # INFRA-1906: por defecto va a ~/.cache/pip, en el HDD: el `pip
                   # install` de guard-y-voz tardaba 194 s con el md3 ocupado.
                   - name: PIP_CACHE_DIR
@@ -1034,11 +1052,17 @@ spec:
                     memory: "8Gi"
                     ephemeral-storage: "20Gi"
                 volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
                   - name: work
                     mountPath: /home/runner/_work
                   - name: tmp
                     mountPath: /tmp
             volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
               # 2026-12-22 dani · INFRA-1906: lo que escribe un job va a RAM, no
               # al md3 (HDD). Medido: con 1 runner md3 al 86 % y con 2 al 99 %;
               # `guard-y-voz` tardaba 253 s aqui y 57 s en x86. Un pod de prueba
@@ -1311,6 +1335,13 @@ spec:
                 image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
                 resources:
                   # El job renderiza (kustomize), baja kubectl/kubeconform a $RUNNER_TEMP y valida.
                   # No compila: se reserva lo que usa y se acota el disco efímero (INFRA-972: el
@@ -1323,6 +1354,10 @@ spec:
                     cpu: "1"
                     memory: 1Gi
                     ephemeral-storage: 4Gi
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners
