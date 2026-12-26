@@ -123,6 +123,7 @@ resources:
   - apps/orca-atlantic.yaml
   - apps/orca-atlantic-pods.yaml
   - apps/orca-x86.yaml
+  - apps/linux-qa.yaml
   - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
