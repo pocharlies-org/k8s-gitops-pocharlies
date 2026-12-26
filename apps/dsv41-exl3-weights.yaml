@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dsv41-exl3-weights
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-ai-pocharlies
+  labels:
+    e-dani.com/tier: app
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
+    # Rama, no SHA, como `jev-cdm`. Pesos del modo `creative` (DGX-2548): se bajan al NFS del x86, sin tocar los Sparks.
+    targetRevision: main
+    path: k8s-dsv41-exl3-weights
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: llm
+  syncPolicy:
+    automated:
+      # prune: false: el PVC guarda unos 200 GB de pesos.
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+      - ApplyOutOfSyncOnly=true

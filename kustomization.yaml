@@ -53,6 +53,7 @@ resources:
   - apps/bambulab.yaml
   - apps/bge.yaml
   - apps/jev-cdm.yaml
+  - apps/dsv41-exl3-weights.yaml
   - apps/analisis.yaml
   - apps/skills-catalog.yaml
   - apps/voice.yaml
