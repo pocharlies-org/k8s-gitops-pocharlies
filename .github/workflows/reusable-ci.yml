@@ -643,7 +643,8 @@ jobs:
     # INFRA-2089: lleva secretos, así que `runner: ubuntu-*` tampoco lo saca de ARC, y no corre en un PR de fork.
     runs-on: ${{ (inputs.runner == 'arc-k8s' || (github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-'))) && 'arc-k8s-light' || inputs.runner }}
     needs: [app, manifests, docker, contracts]
-    if: ${{ always() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled' || needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # INFRA-2097: `!cancelled()` y no `always()`: un run cancelado por otro no avisa ni retiene su turno.
+    if: ${{ !cancelled() && (needs.app.result == 'failure' || needs.app.result == 'cancelled' || needs.manifests.result == 'failure' || needs.manifests.result == 'cancelled' || needs.docker.result == 'failure' || needs.docker.result == 'cancelled' || needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 10
     steps:
       - name: Que paso se rompio
