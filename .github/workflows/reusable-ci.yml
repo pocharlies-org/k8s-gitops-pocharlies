@@ -372,7 +372,7 @@ jobs:
 
           mkdir -p "$RUNNER_TEMP/kubeconform-cache"
           kubeconform \
-            -cache "$RUNNER_TEMP/kubeconform-cache" -debug \
+            -cache "$RUNNER_TEMP/kubeconform-cache" \
             -kubernetes-version 1.32.0 \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
@@ -415,7 +415,7 @@ jobs:
             kustomize build "$path" > "$out"
             mkdir -p "$RUNNER_TEMP/kubeconform-cache"
             kubeconform \
-              -cache "$RUNNER_TEMP/kubeconform-cache" -debug \
+              -cache "$RUNNER_TEMP/kubeconform-cache" \
               -kubernetes-version 1.32.0 \
               -schema-location default \
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
