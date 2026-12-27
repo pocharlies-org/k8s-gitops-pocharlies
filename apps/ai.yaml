@@ -2215,7 +2215,10 @@ spec:
     # INFRA-2126: f8afea72 = k8s-ai #484 sobre c035483d: imagen de DeepSeek con el arreglo del scheduler
     # (UnboundLocalError request_id). Va en el mismo sync pendiente que INFRA-2031 e INFRA-2098.
     # ROLLBACK de esto: targetRevision c035483d1aad059f491e616992acef5c904922ad.
-    targetRevision: f8afea722d41202065ed030666274cbf924c7980
+    # DGX-2548: 084ff10 = k8s-ai #489 sobre f8afea72: suma DeepSeek EXL3 (modo creative) a 0 réplicas. Los pins anteriores
+    # siguen sin sincronizar: para estrenar EXL3 se sincronizan SOLO sus recursos; un Sync entero reinicia el residente.
+    # ROLLBACK de esto: targetRevision f8afea722d41202065ed030666274cbf924c7980.
+    targetRevision: 084ff10b294bcb758d38c08fa20e6002a6a9a0d4
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
