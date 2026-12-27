@@ -505,6 +505,13 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: ds41f-tp3-rank2 }
+      # DGX-2548: los dos rangos de DeepSeek EXL3 del modo creative (k8s-ai#489) nacen a 0 y sus réplicas son del árbitro.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank1 }
       # 14-08 F2/F3: el 27B fusionado.
       - op: add
         path: /spec/ignoreDifferences/-
