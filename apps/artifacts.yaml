@@ -1,0 +1,41 @@
+# INFRA-2175: https://artifacts.e-dani.com — artifacts privados con login Google.
+#   fuente 1 = chart helm/artifacts del repo público artifacts (commit fijado; al subirlo se cambian
+#              también los digest de imagen en la fuente 2), values de la fuente 2.
+#   fuente 2 = k8s-artifacts-pocharlies (overlay privado): `$values` y k8s/platform.
+# Las rutas viven en k8s-infra-pocharlies (networking/traefik-lan/artifacts-host-lan.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: artifacts
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-artifacts-pocharlies
+    # Kyverno añade refreshPolicy a los ExternalSecret en admisión (dex-secrets lo rinde el chart sin él).
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  labels:
+    e-dani.com/tier: app
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/pocharlies-org/artifacts
+      path: helm/artifacts
+      targetRevision: e3e336f8e6a78662a2c43641ffd5595608870227
+      helm:
+        releaseName: artifacts
+        valueFiles:
+          - $values/k8s/values.yaml
+    - repoURL: https://github.com/pocharlies-org/k8s-artifacts-pocharlies
+      targetRevision: main
+      ref: values
+      path: k8s/platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: artifacts
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
