@@ -179,6 +179,10 @@ kustomize build .
 
 ## 8. Decisiones y trampas
 
+- **Reparto entre `atlantic` y `sauvage`** (INFRA-2156, orden de Dani): `atlantic` para lo que pide disco rápido y poca
+  CPU; `sauvage` para lo que pide mucha CPU y tolera disco lento. Una carga se lleva a `sauvage` con tolerancia
+  `role=edge` y **preferencia**, sin atadura. Lo que habla mucho con Postgres o ClickHouse gana unos 10 ms por llamada
+  allí; `sauvage` no es nodo Longhorn.
 - **`nfs-warm` desde `ubuntu`** (INFRA-2125): `ubuntu` exporta ese NFS. Un pod de `ubuntu` no monta un PVC de
   `nfs-warm` por NFS: usa en local el directorio del PVC (bajo `/var/lib/rancher/k3s/nfs-k8s-warm`) y no hace ahí
   escrituras grandes y sostenidas por NFS. El 26-12-2026 ese bucle colgó `nfsd` y reinició el nodo dos veces
