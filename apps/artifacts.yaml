@@ -20,7 +20,7 @@ spec:
   sources:
     - repoURL: https://github.com/pocharlies-org/artifacts
       path: helm/artifacts
-      targetRevision: e3e336f8e6a78662a2c43641ffd5595608870227
+      targetRevision: e4506f0914951bbeb5c008efe89716169bbf6294
       helm:
         releaseName: artifacts
         valueFiles:
