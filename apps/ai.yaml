@@ -2218,7 +2218,10 @@ spec:
     # DGX-2548: 084ff10 = k8s-ai #489 sobre f8afea72: suma DeepSeek EXL3 (modo creative) a 0 réplicas. Los pins anteriores
     # siguen sin sincronizar: para estrenar EXL3 se sincronizan SOLO sus recursos; un Sync entero reinicia el residente.
     # ROLLBACK de esto: targetRevision f8afea722d41202065ed030666274cbf924c7980.
-    targetRevision: 084ff10b294bcb758d38c08fa20e6002a6a9a0d4
+    # DGX-2548: e69575e = k8s-ai #490 sobre 084ff10: fuera los Deployments head y worker del TP=2 de qwen38. Se podan con un
+    # sync selectivo; los pins anteriores al EXL3 siguen sin sincronizar.
+    # ROLLBACK de esto: targetRevision 084ff10b294bcb758d38c08fa20e6002a6a9a0d4.
+    targetRevision: e69575e3891001ff2c6810292985835c02d1c61d
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
