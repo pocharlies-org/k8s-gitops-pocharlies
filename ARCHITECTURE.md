@@ -174,7 +174,8 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
 - `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
   `maxRunners: 2`, `minRunners: 0`, fijado a sauvage. `work`, `/tmp`, `/var/lib/docker` y los externals van en RAM: el
-  md3 no aguanta otro dind. Plazas: 6 x86 + 12 sauvage ligero + 2 sauvage Docker = 20. **Indicador a vigilar: el 2 de
+  md3 no aguanta otro dind. `/tmp` es tmpfs de 4 GiB (INFRA-2194; con 1 GiB fallaban jobs de `arc-k8s` que piden 2, que en
+  ubuntu usan disco). Plazas: 6 x86 + 12 sauvage ligero + 2 sauvage Docker = 20. **Indicador a vigilar: el 2 de
   INFRA-2070 (RAM disponible de sauvage, umbral 15 %)**; antes de subir el tope, medir ese mínimo con el pool lleno.
   Su egreso al clúster lo da `arc-k8s-cluster-egress` (k8s-infra `networking/arc-runners`), por nombre de scale set.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita

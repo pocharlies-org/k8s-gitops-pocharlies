@@ -1157,10 +1157,13 @@ spec:
                 emptyDir:
                   medium: Memory
                   sizeLimit: 8Gi
+              # INFRA-2194 (2026-12-27): 4Gi, no 1Gi. Este pool registra `arc-k8s` y
+              # sus jobs esperan el /tmp de ubuntu (disco): con 1Gi fallaban los que
+              # piden 2 GiB. Sigue en RAM (md3) y cuenta en el limite del runner.
               - name: tmp
                 emptyDir:
                   medium: Memory
-                  sizeLimit: 1Gi
+                  sizeLimit: 4Gi
               - name: docker-data
                 emptyDir:
                   medium: Memory
