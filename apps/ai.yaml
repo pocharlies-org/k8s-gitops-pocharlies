@@ -2221,7 +2221,9 @@ spec:
     # DGX-2548: e69575e = k8s-ai #490 sobre 084ff10: fuera los Deployments head y worker del TP=2 de qwen38. Se podan con un
     # sync selectivo; los pins anteriores al EXL3 siguen sin sincronizar.
     # ROLLBACK de esto: targetRevision 084ff10b294bcb758d38c08fa20e6002a6a9a0d4.
-    targetRevision: e69575e3891001ff2c6810292985835c02d1c61d
+    # DGX-2548: 852b39f = k8s-ai #491 sobre e69575e: el secreto entre rangos EXL3 en 0400. Solo sync selectivo de ds41f-exl3-rank0/1.
+    # ROLLBACK de esto: targetRevision e69575e3891001ff2c6810292985835c02d1c61d.
+    targetRevision: 852b39f8c213c110d546ba32e0d8e03f31d4e4cb
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
