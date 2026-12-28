@@ -1,6 +1,7 @@
 """2026-11-16 (INFRA-1397): sauvage es el ultimo recurso del pool arc-k8s, con un
 tope de 3 runners (8 en la primera version del dia) y ninguno caliente (16 y
-todos calientes desde el 2026-12-28, INFRA-2314).
+todos calientes desde el 2026-12-28, INFRA-2314; 19 de tope y 16 calientes desde
+INFRA-2331).
 
 El md3 de sauvage es un HDD (RAID sda/sdb). Con 24 runners de arc-k8s
 arrancando en frio a la vez (re-admision de #765, 2026-11-15) paso de ~30 % a
