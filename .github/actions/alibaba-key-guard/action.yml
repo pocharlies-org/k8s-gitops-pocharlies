@@ -1,0 +1,27 @@
+name: alibaba-key-guard
+description: >
+  Ninguna key directa de Alibaba (INFRA-2317). El llamador hace antes el checkout.
+
+inputs:
+  permitidos:
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Guard direct Alibaba keys
+      env:
+        # El input entra por entorno, nunca interpolado en el `run`:
+        # `check-workflow-pins.py` lo rechaza y es texto de terceros.
+        GUARD_PERMITIDOS: ${{ inputs.permitidos }}
+      shell: bash
+      run: |
+        set -uo pipefail
+        guard="$GITHUB_ACTION_PATH/../../../scripts/alibaba-key-guard.py"
+        if [ ! -f "$guard" ]; then
+          echo "::error::no se pudo traer el framework de alibaba-key-guard"
+          exit 1
+        fi
+        # `--permitidos` se pasa siempre: vacio, ningun hit se declara.
+        python3 "$guard" --workdir . --permitidos "$GUARD_PERMITIDOS"

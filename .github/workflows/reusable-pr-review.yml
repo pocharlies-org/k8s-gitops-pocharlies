@@ -643,6 +643,21 @@ jobs:
             echo "::warning::review ${status}: no bloquea nada (D3). Detalle en el resumen del job."
           fi
 
+      # INFRA-2317: el aviso es el ultimo paso, no otro trabajo. `!cancelled()`: un push que adelanta a este no avisa; y un
+      # aviso perdido se ve en rojo en el paso, pero no tumba la review.
+      - name: Aviso en Telegram
+        if: ${{ !cancelled() && inputs.notificar && steps.guarda.outputs.fork != 'true' }}
+        continue-on-error: true
+        uses: ./.llm-review-framework/.github/actions/aviso-review
+        with:
+          veredicto: ${{ steps.estado.outputs.veredicto || 'omitido' }}
+          resumen: ${{ steps.estado.outputs.resumen }}
+          n_hallazgos: ${{ steps.estado.outputs.n_hallazgos || '0' }}
+          bot_token: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
+          chat_id: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
+          topic: ${{ inputs.telegram_topic }}
+          thread_id: ${{ inputs.telegram_thread_id || secrets.TELEGRAM_CI_THREAD_ID }}
+
   # Motor juez (SC-2182): contrasta el PR con los criterios de su ticket y publica el marcador
   # v3 (SC-2285). Mismos permisos que `revisar_pr_agent` (un job llamado que pide mas de lo que concede el
   # llamador tumba el run entero al arrancar). Solo `pull_request`: no hay juicio de un commit.
@@ -764,6 +779,21 @@ jobs:
           fi
           python3 "$revisor" --juez
 
+      # INFRA-2317: el aviso es el ultimo paso, no otro trabajo. `!cancelled()`: un push que adelanta a este no avisa; y un
+      # aviso perdido se ve en rojo en el paso, pero no tumba la review.
+      - name: Aviso en Telegram
+        if: ${{ !cancelled() && inputs.notificar && steps.guarda.outputs.fork != 'true' }}
+        continue-on-error: true
+        uses: ./.llm-review-framework/.github/actions/aviso-review
+        with:
+          veredicto: ${{ steps.revisar.outputs.veredicto || 'omitido' }}
+          resumen: ${{ steps.revisar.outputs.resumen }}
+          n_hallazgos: ${{ steps.revisar.outputs.n_hallazgos || '0' }}
+          bot_token: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
+          chat_id: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
+          topic: ${{ inputs.telegram_topic }}
+          thread_id: ${{ inputs.telegram_thread_id || secrets.TELEGRAM_CI_THREAD_ID }}
+
   # Modo validacion del juez: mide su acierto contra el corpus commiteado del framework
   # (tests/fixtures/juez: los 15 casos de SC-2229 y los casos medidos de SC-2285, uno por clase de
   # fallo) con el modelo real. Es el `workflow_dispatch` del motor juez; no corre en cada PR.
@@ -816,119 +846,3 @@ jobs:
           set -uo pipefail
           echo "::error::inputs.engine='${ENGINE}' no es un motor: usa 'pr-agent' o 'juez'"
           exit 2
-
-  avisar:
-    name: Aviso en Telegram
-    needs: [revisar_pr_agent, revisar_pr_juez]
-    # Los motores son excluyentes: todos menos uno quedan SIEMPRE en
-    # `skipped`, y un need saltado salta tambien a quien depende de el salvo
-    # que la condicion diga otra cosa. Se avisa cuando el que toco ejecutar
-    # termino, con exito o con fallo (un 401 de LiteLLM es justo el aviso que
-    # hace falta). `skipped` es el otro modo y `cancelled` es un push que
-    # adelanto a este: ninguno de los dos merece aviso.
-    # `always()` NO es decoracion: `needs` incluye TODOS los motores y solo uno
-    # corre, asi que los otros quedan `skipped` — y un job cuyo `needs` tiene un
-    # skipped se salta entero, por mucho que la condicion de despues sea
-    # cierta. Medido en el primer PR piloto: review publicada y aviso mudo.
-    if: >-
-      ${{ always() && inputs.notificar && (
-          needs.revisar_pr_agent.result == 'success' ||
-          needs.revisar_pr_agent.result == 'failure' ||
-          needs.revisar_pr_juez.result == 'success' ||
-          needs.revisar_pr_juez.result == 'failure') }}
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Check out the review framework
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository || 'pocharlies-org/k8s-gitops-pocharlies' }}
-          ref: ${{ job.workflow_sha || 'main' }}
-          token: ${{ github.token }}
-          persist-credentials: false
-          path: .llm-review-framework
-
-      - name: Compose the notice
-        id: componer
-        env:
-          # El contexto `secrets` no existe en un `if:`, asi que la ausencia de
-          # secretos se resuelve aqui: sin ellos no se avisa, y el job no
-          # inventa un fallo por algo que el repo no ha configurado.
-          TG_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
-          TG_CHAT: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
-          # `resumen` es TEXTO DEL MODELO: entra por entorno, jamas por `${{ }}`
-          # dentro del `run`.
-          VEREDICTO: ${{ needs.revisar_pr_agent.outputs.veredicto || needs.revisar_pr_juez.outputs.veredicto }}
-          # Con pr-agent, RESUMEN es `.review/notify.txt` de review-distribute.py:
-          # ese script no envia Telegram, lo envia este job (diseño §6).
-          RESUMEN: ${{ needs.revisar_pr_agent.outputs.resumen || needs.revisar_pr_juez.outputs.resumen }}
-          N_HALLAZGOS: ${{ needs.revisar_pr_agent.outputs.n_hallazgos || needs.revisar_pr_juez.outputs.n_hallazgos }}
-          PR_NUMERO: ${{ github.event.pull_request.number }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -uo pipefail
-          if [ -z "${TG_TOKEN}" ] || [ -z "${TG_CHAT}" ]; then
-            echo "::notice::sin secretos de Telegram; no se avisa"
-            echo "hay=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # `omitido` NO es "sin novedades": es que la review NO SE HIZO. Con
-          # `sin_cambios` el aviso salia "sin novedades / no hay que hacer
-          # nada" encima de un 503, que es mentir en dos lineas seguidas.
-          case "${VEREDICTO}" in
-            ok)        estado=ok ;;
-            hallazgos) estado=fallo ;;
-            omitido)   estado=no_hecho ;;
-            *)         estado=fallo; VEREDICTO="sin veredicto (review no ejecutada)" ;;
-          esac
-          destino="commit ${GITHUB_SHA:0:12}"
-          [ -n "${PR_NUMERO}" ] && destino="PR #${PR_NUMERO}"
-          # El RESUMEN puede ser un volcado JSON de LiteLLM. Se recorta a lo
-          # que se entiende: el resto esta en el run.
-          motivo="$(printf '%s' "${RESUMEN}" | head -c 300 | tr '\n' ' ')"
-          {
-            case "${VEREDICTO}" in
-              ok)        echo "He revisado ${destino} y no he visto nada que corregir." ;;
-              hallazgos) echo "He revisado ${destino} y hay ${N_HALLAZGOS:-0} cosa(s) que mirar." ;;
-              omitido)   echo "No he podido revisar ${destino}." ;;
-              *)         echo "La revisión de ${destino} no llegó a hacerse." ;;
-            esac
-            [ -n "${motivo}" ] && echo "${motivo}"
-            echo "run: ${RUN_URL}"
-          } > "$RUNNER_TEMP/aviso.txt"
-          echo "hay=true" >> "$GITHUB_OUTPUT"
-          echo "estado=${estado}" >> "$GITHUB_OUTPUT"
-
-      - name: Notify Telegram
-        # `strict: true` + `continue-on-error: true`: un aviso perdido se ve en
-        # rojo en el paso, pero no tumba el job ni inventa un exito.
-        if: ${{ steps.componer.outputs.hay == 'true' }}
-        continue-on-error: true
-        env:
-          NOTIFY_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
-          NOTIFY_CHAT_ID: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
-          NOTIFY_STATE: ${{ steps.componer.outputs.estado }}
-          NOTIFY_TOPIC: ${{ inputs.telegram_topic }}
-          # El input gana; si viene vacio, el secreto de ORGANIZACION
-          # TELEGRAM_CI_THREAD_ID pone el thread para los 113 repos sin tocar
-          # sus plantillas. Sin ninguno de los dos, el topic `ci` no se puede
-          # resolver (el mapa vive en el repo del release-bot) y el aviso caeria
-          # en General marcado como no disponible.
-          # Tercer escalon en claro a proposito: la organizacion esta en plan
-          # FREE, donde los secretos de organizacion NO alcanzan a los repos
-          # privados — y 65 de los 113 activos lo son. Un id de topic no abre
-          # nada por si solo, asi que el destino sigue funcionando ahi sin
-          # replicar un secreto en 65 repos.
-          NOTIFY_THREAD_ID: ${{ inputs.telegram_thread_id || secrets.TELEGRAM_CI_THREAD_ID || '63' }}
-          NOTIFY_STRICT: 'true'
-        run: |
-          set -uo pipefail
-          notificador=.llm-review-framework/.github/actions/notify-telegram/notify_telegram.py
-          if [ ! -f "$notificador" ]; then
-            echo "::error::no se pudo traer el notificador"
-            exit 1
-          fi
-          NOTIFY_TEXT="$(cat "$RUNNER_TEMP/aviso.txt")" python3 "$notificador"

@@ -75,16 +75,6 @@ jobs:
           path: .alibaba-key-guard-framework
 
       - name: Guard direct Alibaba keys
-        env:
-          # El input entra por entorno, nunca interpolado en el `run`:
-          # `check-workflow-pins.py` lo rechaza y es texto de terceros.
-          GUARD_PERMITIDOS: ${{ inputs.permitidos }}
-        run: |
-          set -uo pipefail
-          guard=.alibaba-key-guard-framework/scripts/alibaba-key-guard.py
-          if [ ! -f "$guard" ]; then
-            echo "::error::no se pudo traer el framework de alibaba-key-guard"
-            exit 1
-          fi
-          # `--permitidos` se pasa siempre: vacio, ningun hit se declara.
-          python3 "$guard" --workdir . --permitidos "$GUARD_PERMITIDOS"
+        uses: ./.alibaba-key-guard-framework/.github/actions/alibaba-key-guard
+        with:
+          permitidos: ${{ inputs.permitidos }}

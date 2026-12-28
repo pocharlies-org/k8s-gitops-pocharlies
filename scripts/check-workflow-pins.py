@@ -68,7 +68,8 @@ for mutant in inline_mutants:
     )
 
 workflows = sorted({*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")})
-for workflow in workflows:
+ACTIONS = sorted((ROOT / ".github" / "actions").glob("*/action.yml"))   # INFRA-2317: los pasos que salieron de los reusables
+for workflow in (*workflows, *ACTIONS):
     text = workflow.read_text(encoding="utf-8")
     document = yaml.safe_load(text)
     for path, target in action_uses(document):
@@ -87,12 +88,18 @@ for workflow in workflows:
 require(not violations, "mutable workflow dependencies:\n" + "\n".join(violations))
 
 # INFRA-2089: la guarda de repos privados sigue cableada y ningun reusable elige por si mismo un runner de GitHub.
-for name, checkout in (("ci", ".contracts-checker"), ("duplicados", ".duplicados-framework")):
-    require(
-        f"run: python3 {checkout}/scripts/private_runners.py .github/workflows"
-        in (WORKFLOWS / f"reusable-{name}.yml").read_text(encoding="utf-8"),
-        f"reusable-{name}.yml does not run the private-repo runner guard",
-    )
+require(
+    "run: python3 .contracts-checker/scripts/private_runners.py .github/workflows"
+    in (WORKFLOWS / "reusable-ci.yml").read_text(encoding="utf-8"),
+    "reusable-ci.yml does not run the private-repo runner guard",
+)
+require(
+    "uses: ./.duplicados-framework/.github/actions/duplicados"
+    in (WORKFLOWS / "reusable-duplicados.yml").read_text(encoding="utf-8")
+    and 'run: python3 "$GITHUB_ACTION_PATH/../../../scripts/private_runners.py" .github/workflows'
+    in (ROOT / ".github/actions/duplicados/action.yml").read_text(encoding="utf-8"),
+    "reusable-duplicados.yml does not run the private-repo runner guard",
+)
 for workflow in sorted(WORKFLOWS.glob("reusable-*.yml")):
     document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
     # PyYAML lee la clave `on` como el booleano True.

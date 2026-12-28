@@ -24,7 +24,7 @@ class ReusableRunnerTest(unittest.TestCase):
     def test_light_and_heavy_jobs(self) -> None:
         expected = {
             "pr-review": {"revisar_pr_agent": HEAVY, "revisar_pr_juez": LIGHT, "evaluar_juez": LIGHT,
-                          "motor_invalido": LIGHT, "avisar": LIGHT},
+                          "motor_invalido": LIGHT},
             "ci": {"app": HEAVY, "docker": CI_DOCKER, "manifests": LIGHT, "contracts": LIGHT, "notify": CI_NOTIFY},
             "duplicados": {"duplicados": LIGHT},
             "manifest-release": {"publish": LIGHT, "notify": LIGHT},

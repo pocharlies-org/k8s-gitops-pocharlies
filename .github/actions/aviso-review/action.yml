@@ -1,0 +1,112 @@
+name: aviso-review
+description: >
+  Aviso en Telegram del resultado de la review del PR (INFRA-2317): ultimo paso del job del motor, no un trabajo aparte.
+
+inputs:
+  veredicto:
+    required: false
+    default: ''
+  resumen:
+    required: false
+    default: ''
+  n_hallazgos:
+    required: false
+    default: ''
+  bot_token:
+    required: false
+    default: ''
+  chat_id:
+    required: false
+    default: ''
+  topic:
+    required: false
+    default: ''
+  thread_id:
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Compose the notice
+      id: componer
+      env:
+        # El contexto `secrets` no existe en un `if:`, asi que la ausencia de
+        # secretos se resuelve aqui: sin ellos no se avisa, y el job no
+        # inventa un fallo por algo que el repo no ha configurado.
+        TG_TOKEN: ${{ inputs.bot_token }}
+        TG_CHAT: ${{ inputs.chat_id }}
+        # `resumen` es TEXTO DEL MODELO: entra por entorno, jamas por `${{ }}`
+        # dentro del `run`.
+        VEREDICTO: ${{ inputs.veredicto }}
+        # Con pr-agent, RESUMEN es `.review/notify.txt` de review-distribute.py:
+        # ese script no envia Telegram, lo envia este job (diseño §6).
+        RESUMEN: ${{ inputs.resumen }}
+        N_HALLAZGOS: ${{ inputs.n_hallazgos }}
+        PR_NUMERO: ${{ github.event.pull_request.number }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      shell: bash
+      run: |
+        set -uo pipefail
+        if [ -z "${TG_TOKEN}" ] || [ -z "${TG_CHAT}" ]; then
+          echo "::notice::sin secretos de Telegram; no se avisa"
+          echo "hay=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        # `omitido` NO es "sin novedades": es que la review NO SE HIZO. Con
+        # `sin_cambios` el aviso salia "sin novedades / no hay que hacer
+        # nada" encima de un 503, que es mentir en dos lineas seguidas.
+        case "${VEREDICTO}" in
+          ok)        estado=ok ;;
+          hallazgos) estado=fallo ;;
+          omitido)   estado=no_hecho ;;
+          *)         estado=fallo; VEREDICTO="sin veredicto (review no ejecutada)" ;;
+        esac
+        destino="commit ${GITHUB_SHA:0:12}"
+        [ -n "${PR_NUMERO}" ] && destino="PR #${PR_NUMERO}"
+        # El RESUMEN puede ser un volcado JSON de LiteLLM. Se recorta a lo
+        # que se entiende: el resto esta en el run.
+        motivo="$(printf '%s' "${RESUMEN}" | head -c 300 | tr '\n' ' ')"
+        {
+          case "${VEREDICTO}" in
+            ok)        echo "He revisado ${destino} y no he visto nada que corregir." ;;
+            hallazgos) echo "He revisado ${destino} y hay ${N_HALLAZGOS:-0} cosa(s) que mirar." ;;
+            omitido)   echo "No he podido revisar ${destino}." ;;
+            *)         echo "La revisión de ${destino} no llegó a hacerse." ;;
+          esac
+          [ -n "${motivo}" ] && echo "${motivo}"
+          echo "run: ${RUN_URL}"
+        } > "$RUNNER_TEMP/aviso.txt"
+        echo "hay=true" >> "$GITHUB_OUTPUT"
+        echo "estado=${estado}" >> "$GITHUB_OUTPUT"
+
+    - name: Notify Telegram
+      # `strict: true` + `continue-on-error: true`: un aviso perdido se ve en
+      # rojo en el paso, pero no tumba el job ni inventa un exito.
+      if: ${{ steps.componer.outputs.hay == 'true' }}
+      env:
+        NOTIFY_TOKEN: ${{ inputs.bot_token }}
+        NOTIFY_CHAT_ID: ${{ inputs.chat_id }}
+        NOTIFY_STATE: ${{ steps.componer.outputs.estado }}
+        NOTIFY_TOPIC: ${{ inputs.topic }}
+        # El input gana; si viene vacio, el secreto de ORGANIZACION
+        # TELEGRAM_CI_THREAD_ID pone el thread para los 113 repos sin tocar
+        # sus plantillas. Sin ninguno de los dos, el topic `ci` no se puede
+        # resolver (el mapa vive en el repo del release-bot) y el aviso caeria
+        # en General marcado como no disponible.
+        # Tercer escalon en claro a proposito: la organizacion esta en plan
+        # FREE, donde los secretos de organizacion NO alcanzan a los repos
+        # privados — y 65 de los 113 activos lo son. Un id de topic no abre
+        # nada por si solo, asi que el destino sigue funcionando ahi sin
+        # replicar un secreto en 65 repos.
+        NOTIFY_THREAD_ID: ${{ inputs.thread_id || '63' }}
+        NOTIFY_STRICT: 'true'
+      shell: bash
+      run: |
+        set -uo pipefail
+        notificador="$GITHUB_ACTION_PATH/../notify-telegram/notify_telegram.py"
+        if [ ! -f "$notificador" ]; then
+          echo "::error::no se pudo traer el notificador"
+          exit 1
+        fi
+        NOTIFY_TEXT="$(cat "$RUNNER_TEMP/aviso.txt")" python3 "$notificador"
