@@ -106,6 +106,7 @@ jobs:
       - run: python3 -m unittest tests/test_duplicados.py
       - run: python3 -m unittest tests/test_tests_en_ci.py
       - run: python3 -m unittest tests/test_reusable_runner_light.py
+      - run: python3 -m unittest tests/test_reusable_ci_contracts.py
       # INFRA-2089: un repo privado no usa runners de GitHub.
       - run: python3 -m unittest tests/test_private_runners.py
       # DGX-625: self-check del guard de keys de Alibaba (vive junto al script, no en tests/).
