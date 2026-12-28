@@ -1,0 +1,33 @@
+# INFRA-2308: buildkit/ sale de la Application k8s-infra a la suya. El árbitro (DGX-2548) mueve las réplicas de los
+# builders arm64 y k8s-infra las revertía en cada sync; aquí se ignoran (parche de ignoreDifferences en el raíz).
+#
+# prune: false como en infra: adopta los recursos vivos y nunca borra los PVC de caché.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: buildkit
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-infra-pocharlies
+    argocd.argoproj.io/manifest-generate-paths: .
+  labels:
+    e-dani.com/tier: infra
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-infra-pocharlies
+    targetRevision: main
+    path: buildkit
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    retry:
+      limit: 0
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - ApplyOutOfSyncOnly=true

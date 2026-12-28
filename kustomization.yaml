@@ -12,6 +12,7 @@ resources:
   - infra/infra.yaml
   - infra/keycloak-sso.yaml
   - infra/keycloak-next.yaml
+  - infra/buildkit.yaml
   - infra/keda.yaml
   - infra/observability.yaml
   - infra/backup-hub.yaml
@@ -198,7 +199,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(ai|ai-lab|bge|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+      name: ^(ai|ai-lab|bge|buildkit|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
     patch: |-
       - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
       - {op: remove, path: /spec/ignoreDifferences/2}
@@ -334,6 +335,29 @@ patches:
             - /spec/volumeClaimTemplates
           managedFieldsManagers:
             - kube-controller-manager
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: buildkit
+    patch: |-
+      # INFRA-2308 (DGX-2548): las réplicas de los builders arm64 las mueve el árbitro, no git.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: buildkitd-arm64
+          namespace: buildkit
+          jsonPointers: [/spec/replicas]
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: buildkitd-arm64-dgx3
+          namespace: buildkit
+          jsonPointers: [/spec/replicas]
   - target:
       group: argoproj.io
       version: v1alpha1
