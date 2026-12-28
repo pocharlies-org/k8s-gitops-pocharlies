@@ -28,6 +28,7 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - PruneLast=true
       # Con el patch de frigate en kustomization.yaml (ignoreDifferences /spec/replicas, el park del arbiter
       # durante un entreno): sin esta opción solo se oculta el diff y un sync por otro motivo reaplicaría
       # replicas: 1 y pisaría el park (igual que ai y comfyui).
