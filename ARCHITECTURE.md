@@ -126,9 +126,9 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 
 ## 8. Decisiones y trampas
 
-- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. La
-  clave solo lleva la versión de kubeconform y la de k8s y una caché no se reescribe: un tipo de recurso nuevo se baja
-  de la red en cada run hasta que cambie la clave.
+- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
+  caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
+  fija, los tipos que no sembró el primer run se bajaban de la red siempre.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
