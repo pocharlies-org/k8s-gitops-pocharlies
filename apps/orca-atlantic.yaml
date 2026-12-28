@@ -2,7 +2,9 @@
 # cuyo daemon se retiró el 14-12-2026 (SC-7943). El piloto `orca` (ns `orca`, home propio) se retiró en INFRA-1658.
 # INFRA-1686: se llama `orca-atlantic` (StatefulSet, Services, host) y su manifiesto vive en `k8s/` de k8s-orca-pocharlies;
 # el ns `paseo` y el PVC `paseo-home` conservan el nombre (renombrarlos movería datos).
-# `prune: false` como las apps normales (ARCHITECTURE.md §5); el namespace `paseo` ya lo crea su Application.
+# `prune: true` + `PruneLast` (INFRA-2337, ARCHITECTURE.md §5): `k8s/` genera `orca-activador` con un `configMapGenerator`
+# con sufijo de hash y sin poda cada rotación dejaba un ConfigMap huérfano y la app OutOfSync. Lo que no deba morir lleva
+# en git `Prune=false,Delete=false`. El namespace `paseo` ya lo crea su Application.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -26,6 +28,7 @@ spec:
   syncPolicy:
     automated:
       selfHeal: true
-      prune: false
+      prune: true
     syncOptions:
       - ServerSideApply=true
+      - PruneLast=true
