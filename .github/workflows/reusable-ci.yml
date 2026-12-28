@@ -274,7 +274,9 @@ jobs:
           # INFRA-2315: la imagen ci-runner ya las trae; si falta una o cambia la versión, se bajan.
           if [ "$(kustomize version 2>/dev/null)" = v5.5.0 ] \
             && [ "$(kubeconform -v 2>/dev/null)" = "$KUBECONFORM_VERSION" ] \
-            && python3 -m yamllint --version 2>/dev/null | grep -q ' 1\.37\.1$'; then
+            && [ "$(yamllint --version 2>/dev/null)" = 'yamllint 1.37.1' ]; then
+            # Por su ejecutable: el Python verificado del PATH no ve los paquetes del de la imagen.
+            echo "YAMLLINT=yamllint" >> "$GITHUB_ENV"
             echo "Herramientas ya presentes en la imagen del runner."
             exit 0
           fi
@@ -354,7 +356,7 @@ jobs:
             exit 0
           fi
 
-          python3 -m yamllint -d '{extends: relaxed, rules: {line-length: {max: 220}}}' "${yaml_files[@]}"
+          ${YAMLLINT:-python3 -m yamllint} -d '{extends: relaxed, rules: {line-length: {max: 220}}}' "${yaml_files[@]}"
 
       # INFRA-2099: sin caché, cada run baja los esquemas y un fallo de red lo pone rojo.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
