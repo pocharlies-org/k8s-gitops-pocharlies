@@ -9,7 +9,7 @@ Trabajos de GitHub Actions no saltados por PR (evento `pull_request`), media de 
 | dgx-infra | 11,9 | alibaba-key-guard, duplicados | juez | 10 |
 | dgx-messages | 9 | lint de manifiestos y contratos, duplicados, tests-en-ci | PR-Agent | 6 |
 | x86-host-runtime-pocharlies | 6 | solo duplicados: no cambia | juez | 5 |
-| charlies-harness | 4,9 | sin `pr-checks.yml`: gitleaks y roles siguen como están | PR-Agent | 4 |
+| charlies-harness | 4,9 | sin `pr-checks.yml`: gitleaks pasa a paso de «Plugin · validar y probar»; roles sigue en su trabajo | PR-Agent | 3 |
 | company-roles | 5 | architecture-check, duplicados | juez | 3 |
 
 ## La review queda en su trabajo
@@ -18,9 +18,12 @@ El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de s
 
 `elegir` (dgx-infra) tampoco entra: produce la matriz de los trabajos pesados, que pasarían a esperar a las comprobaciones.
 
-## Excepción: charlies-harness
+## charlies-harness
 
-`company-roles vs plugin/roles` se queda en `roles-fuente.yml`: la puerta lo excluye por el nombre de su check porque está en rojo hasta fusionar company-roles, y dentro de un job común se formaría un ciclo. Sin él solo queda gitleaks, que ya es un trabajo. El criterio 1 necesita esta excepción escrita.
+- `company-roles vs plugin/roles` sigue en `roles-fuente.yml` sin cambios: la puerta lo excluye por el nombre de su check y dentro de un job común se formaría un ciclo. Es el único trabajo pequeño que queda.
+- gitleaks pasa a ser un paso de «Plugin · validar y probar» (`ci.yml`), antes de cualquier paso que ejecute código de la PR, con `fetch-depth: 0` (ya lo tiene) para mirar todo el historial. Él y los demás pasos llevan `if: !cancelled()`: ningún fallo tapa a otro. Se borra el job `secretos`.
+- Lectores del check `Secretos · gitleaks` por nombre: ninguno (búsqueda en la organización y en las dos copias de la puerta, 28-12-2026).
+- INFRA-2316 cambia el mismo `ci.yml`: se trae su cambio del tronco antes de tocarlo.
 
 ## Forma
 
