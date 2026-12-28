@@ -118,6 +118,8 @@ resources:
   - apps/picqer-mcp.yaml
   - apps/shopify-admin-mcp.yaml
   - apps/playwright-mcp.yaml
+  # DGX-2616: la misma base, sin red privada, para los usuarios del chat.
+  - apps/playwright-mcp-chat.yaml
   - apps/paseo.yaml
   - apps/nova.yaml
   - apps/photos-mcp.yaml
