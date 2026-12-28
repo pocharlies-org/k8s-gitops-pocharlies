@@ -158,7 +158,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
-  fijado a sauvage con `maxRunners: 16` (12 hasta el 2026-12-28, INFRA-2296; 14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
+  fijado a sauvage con `maxRunners: 16` (12 hasta el 2026-12-28, INFRA-2296; 14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 16` (INFRA-2314, 2026-12-28: todas siempre calientes, antes 0 y cada trabajo pagaba 12-53 s de arranque; `limits.cpu` 8, antes 2, con el request en 100m para ceder ante los servicios del nodo) (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
   arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` y `arc-k8s-despliegue` es el único que tolera `role=edge`. Desde
   el 2026-12-28 (INFRA-2296) son 24 plazas (20 desde el 2026-12-24 y 25, INFRA-1996 e INFRA-2073): 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
   de casa) + 16 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
@@ -173,7 +173,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   en RAM (INFRA-1906). `arc-k8s-light` lo sirven también `arc-k8s` y `arc-k8s-atlantic`, que sí tienen dind, así que un
   job que use `docker`, `container:`, `services:`, una action de tipo Docker o `engine: pr-agent` pide `arc-k8s`; con la
   etiqueta ligera fallaría solo al caer en sauvage. `arc-k8s` y `arc-k8s-atlantic` comparten template (lo vigila
-  `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker (`tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
+  `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker, con `limits.cpu` 8 y 2 GiB de request de memoria (`tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
 - `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
   `maxRunners: 2`, `minRunners: 0`, fijado a sauvage. `work`, `/tmp`, `/var/lib/docker` y los externals van en RAM: el
@@ -188,7 +188,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   egreso (SSH al x86) lo da `arc-k8s-cluster-egress`, por nombre de scale set.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
-  `min` 6 en x86, 0 en sauvage; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
+  `min` 6 en x86; sauvage, que solo registra `arc-k8s-light`, tiene `min == max` 16 desde INFRA-2314; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
   registrados, así que atlantic atiende
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods

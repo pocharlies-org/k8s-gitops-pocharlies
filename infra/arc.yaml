@@ -837,7 +837,7 @@ spec:
         # ultimo recurso del pool arc-k8s: 40 plazas = atlantic 8 + x86 24 +
         # sauvage 8 (la prioridad atlantic > x86 > sauvage y sus limites, en el
         # bloque 2026-11-16 de arc-k8s). Sin runners calientes (minRunners 0):
-        # solo arranca los que hagan falta. Motivo del 8: el md3 de sauvage es
+        # solo arranca los que hagan falta (hasta INFRA-2314, abajo). Motivo del 8: el md3 de sauvage es
         # un HDD (RAID sda/sdb) y 24 runners arrancando en frio desde las 00:02
         # CET lo llevaron al 89-100 % de utilizacion (iowait 26-31 %), con
         # skirmshop y minio en el mismo disco. Solo este scale set tolera
@@ -885,8 +885,13 @@ spec:
         # disponible minima de sauvage 42,5 %, CPU p95 63 %; 4 x 4,25 GiB de pico
         # la dejarian en ~29 %, sobre el umbral del 15 %. 24 plazas = atlantic 0 +
         # x86 6 + sauvage 16 + sauvage-docker 2.
+        # 2026-12-28 devops · INFRA-2314: 16 siempre calientes (min == max; antes
+        # 0 y cada trabajo pagaba el arranque del pod, 12-53 s) y limits.cpu 2 -> 8
+        # (el tope frenaba hasta el 100 % de los periodos, con 20 de 48 CPU en uso).
+        # El request sigue en 100m: el runner cede ante los servicios del nodo.
+        # El tope de plazas no sube.
         maxRunners: 16
-        minRunners: 0
+        minRunners: 16
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
         # mundo. Este nodo "no falla, se arrastra" (HDD md3) y un solo job
@@ -942,9 +947,8 @@ spec:
                     value: /tmp/pip-cache
                 resources:
                   requests:
-                    # ARC runners are ephemeral and burst-bound. A small CPU
-                    # request lets two anti-affine runners schedule on KS5;
-                    # the unchanged 2-core limit protects build throughput.
+                    # INFRA-2314: request bajo y limite 8: usa la CPU libre
+                    # sin quitarsela a los servicios del nodo.
                     cpu: "100m"
                     # INFRA-2107: 2Gi (antes 3Gi). `work` y `/tmp` son RAM y
                     # cuentan en este cgroup (limite, 8Gi). Pico por pod en 7
@@ -960,7 +964,7 @@ spec:
                     # (test_arc_k8s_sauvage). Limite, no request: si un job desborda
                     # el md3, kubelet evicta el runner (INFRA-972).
                   limits:
-                    cpu: "2"
+                    cpu: "8"
                     memory: "8Gi"
                     ephemeral-storage: "20Gi"
                 volumeMounts:

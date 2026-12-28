@@ -109,11 +109,11 @@ class ArcSauvageCapTest(unittest.TestCase):
             24,
         )
 
-    def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
-        """Sin calientes: los calientes los pone arc-k8s (6, en
-        x86, INFRA-1424); sauvage solo arranca los runners que hagan falta."""
+    def test_sauvage_set_keeps_every_runner_warm(self) -> None:
+        """INFRA-2314: las 16 siempre calientes (min == max); arc-k8s mantiene
+        sus 6 en x86 (INFRA-1424)."""
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["minRunners"], 0)
+        self.assertEqual(self.sauvage["minRunners"], 16)
         self.assertEqual(self.shared["minRunners"], 6)
         self.assertEqual(atlantic["minRunners"], 0)
 
@@ -166,6 +166,7 @@ class ArcSauvageCapTest(unittest.TestCase):
         )
         runner = expected["containers"][0]
         runner["resources"]["requests"]["memory"] = "2Gi"
+        runner["resources"]["limits"]["cpu"] = "8"  # INFRA-2314
         docker_env = ("DOCKER_HOST", "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS")
         runner["env"] = [e for e in runner["env"] if e["name"] not in docker_env]
         runner["env"].append({"name": "PIP_CACHE_DIR", "value": "/tmp/pip-cache"})
