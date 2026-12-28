@@ -104,13 +104,12 @@ class ArcAtlanticCapTest(unittest.TestCase):
         """Calentamiento repartido (ARC no tiene prioridad explicita): atlantic
         min == max (0 desde el 2026-12-22: ahogaba el pod de sesiones, INFRA-1397), x86 6 desde
         INFRA-1424 (la oleada del CI de dgx-infra ya son 13 jobs y atlantic no
-        puede crecer), sauvage sin ninguno."""
+        puede crecer), sauvage las 16 (INFRA-2314)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.atlantic["minRunners"], 0)
         self.assertEqual(self.atlantic["minRunners"], self.atlantic["maxRunners"])
         self.assertEqual(self.shared["minRunners"], 6)
-        self.assertEqual(sauvage["minRunners"], 0)
-        self.assertGreater(self.shared["minRunners"], sauvage["minRunners"])
+        self.assertEqual(sauvage["minRunners"], sauvage["maxRunners"])
 
     def test_atlantic_set_is_pinned_to_atlantic_only(self) -> None:
         self.assertEqual(
