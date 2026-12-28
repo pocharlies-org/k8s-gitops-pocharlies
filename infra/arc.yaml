@@ -389,7 +389,7 @@ spec:
                 # salta setup-go/setup-python/setup-node, las deps pip, la cache
                 # de Playwright y la de MinIO (~256 s por pata). Una imagen sin
                 # la huella funciona igual: los pasos corren como antes.
-                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -648,7 +648,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
-                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -841,7 +841,7 @@ spec:
             containers:
               - name: runner
                 # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
-                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1034,7 +1034,7 @@ spec:
                     mountPath: /var/lib/docker
             containers:
               - name: runner
-                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
@@ -1170,7 +1170,7 @@ spec:
                 value: edge
             containers:
               - name: runner
-                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
                 env:
