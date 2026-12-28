@@ -20,6 +20,10 @@ on:
       pnpm_version:
         type: string
         default: "8.15.0"
+      ref:
+        description: "Ref del repo llamante que se prueba (vacío: la del run). INFRA-2316."
+        type: string
+        default: ""
       app_path:
         type: string
         default: "."
@@ -77,6 +81,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Detect package.json
         id: package
@@ -243,6 +249,8 @@ jobs:
       KUBECONFORM_VERSION: v0.6.7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install verified Python
         env:
@@ -451,6 +459,8 @@ jobs:
       HARBOR_USER: ${{ secrets.HARBOR_USER }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install verified Node.js
         env:
@@ -567,6 +577,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref }}
           # The push rules compare against the previous commit, so a shallow
           # clone of depth 1 cannot see what actually changed.
           fetch-depth: 0

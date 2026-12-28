@@ -108,7 +108,7 @@ falta (duplicados), verificado por sha256.
 - `private_runners.py` hace fallar al privado que pida un runner de GitHub. **No lo ve** si el privado no usa
   `reusable-ci` ni `duplicados`, o si pide el runner por `matrix`.
 
-**Capacidad de `arc-k8s` en ubuntu** (medido el 28-12-2026, INFRA-2281): el pool está fijo en 6 y no admite más.
+**Capacidad de `arc-k8s` en ubuntu** (28-12-2026): el pool está fijo en 3 (INFRA-2325; era 6) y no admite más.
 La CPU real del nodo pasa del 90 % con `orca-x86` y los runners como mayores consumidores, así que liberar
 *peticiones* evita `FailedScheduling` en los relevos, pero no acorta la cola de CI. Cada runner pide 1536Mi/150m
 contando su sidecar y usa hasta ~2,9 cores (p95).
@@ -173,10 +173,13 @@ kustomize build .
 - `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: "."`; con
   `synapse-sre-foundation-contract` dentro de las suites) + el job `release-contract`, que lista cada suite (`check-*.py`, los `tests/test_*.py` y desde DGX-625/INFRA-620 también
   `scripts/test-alibaba-key-guard.py` y `scripts/test-pr-agent-auth-check.py`).
-  En el tronco no se cancela la ejecución en marcha; queda como mucho una pendiente, que la fusión siguiente
-  sustituye (sale `cancelled`). La tanda de un fallo es `git log <sha del push anterior cuya ejecución de ese
-  workflow acabó en success o failure>..<sha que falla>` (INFRA-2082). El `notify` de `reusable-ci` no corre en un
-  run cancelado (INFRA-2097).
+- **Las pruebas no se repiten al fusionar** (INFRA-2316). Un repo prueba en la PR y, entero, en un solo workflow
+  nocturno (`schedule` + `workflow_dispatch`). El `push` al tronco solo construye, publica o despliega; si el despliegue
+  cuelga de la CI (`x86-host-runtime`), se prueba solo cuando el árbol fusionado no es el ya probado. Un nocturno en rojo
+  llega a Keep como `NightlyCIFailed` (`incident_notify.NIGHTLY_WORKFLOWS`, dgx-infra) y uno que deja de correr, como
+  `TrunkCIStale` (`CRITICAL_SCHEDULES`, x86 `ops-watch`): un repo nuevo con nocturno se da de alta en las dos listas.
+  `reusable-ci` acepta `ref` para que un nocturno de la rama por defecto pruebe otra rama. El `notify` de `reusable-ci`
+  no corre en un run cancelado (INFRA-2097).
 - `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
   (en `arc-k8s`).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
