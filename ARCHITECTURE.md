@@ -91,7 +91,9 @@ Cada reutilizable se trae el framework con `actions/checkout` a un subdirectorio
 fallback al framework) y ejecuta el script a mano — `uses: ./` dentro de un reutilizable se resuelve contra el
 workspace de quien llama, y `check-workflow-pins.py` lo rechazaría. Los inputs entran **por entorno**, nunca
 interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo;
-`arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Node solo donde hace
+`arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Los jobs ligeros
+de los reusables piden `arc-k8s-sauvage`, que solo sirve sauvage (INFRA-2296): `arc-k8s-light` también cae en ubuntu, que
+no tiene margen. Si sauvage cae, esos jobs esperan en cola; no desbordan. Node solo donde hace
 falta (duplicados), verificado por sha256.
 
 **Qué va a los runners de GitHub y qué se queda en ARC** (INFRA-2089, sustituye en parte a la regla de 29-11-2026):

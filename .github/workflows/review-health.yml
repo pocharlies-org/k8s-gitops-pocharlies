@@ -39,7 +39,7 @@ concurrency:
 jobs:
   repos:
     name: Repos a medir
-    runs-on: arc-k8s-light
+    runs-on: arc-k8s-sauvage
     timeout-minutes: 5
     outputs:
       lista: ${{ steps.l.outputs.lista }}
