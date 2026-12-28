@@ -337,10 +337,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
             assert atl_req[field] == shared_req[field], (name, field)
 
 # arc-k8s-sauvage (2026-11-16, INFRA-1397): 16 runners fijados a sauvage, con la
-# etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Junto a
+# etiqueta arc-k8s-light, las 16 calientes (INFRA-2314). Junto a
 # arc-k8s-sauvage-docker es el unico que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 6 + 16 + 2 = 24 (INFRA-2296, 2026-12-28). La prioridad
-# atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
+# en RAM lo pone la memoria. 0 + 6 + 16 + 2 = 24 (INFRA-2296, 2026-12-28). Calientes:
+# atlantic 0 / x86 6 / sauvage 16.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
     "kubernetes.io/hostname": "sauvage",
@@ -354,17 +354,13 @@ sauvage_set, sauvage_spec = validate_common(
 )
 assert sauvage_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s-light"]
 assert sauvage_set["spec"]["runnerScaleSetName"] == "arc-k8s-sauvage"
-assert sauvage_set["spec"]["minRunners"] == 0
-# Prioridad por calentamiento: atlantic (min == max, tope que su CPU aguanta) y
-# x86 calientes, sauvage frio. INFRA-1424 subio x86 a 6: la oleada del CI de
+assert sauvage_set["spec"]["minRunners"] == sauvage_set["spec"]["maxRunners"]
+# Calentamiento: atlantic (min == max, tope que su CPU aguanta), x86 y, desde
+# INFRA-2314, sauvage entero. INFRA-1424 subio x86 a 6: la oleada del CI de
 # dgx-infra ya son 13 jobs y atlantic no puede crecer de 4 sin quedarse al
 # 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86.
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-assert (
-    shared_set["spec"]["minRunners"]
-    > atlantic_set["spec"]["minRunners"]
-    == sauvage_set["spec"]["minRunners"]
-)
+assert shared_set["spec"]["minRunners"] > atlantic_set["spec"]["minRunners"]
 assert shared_set["spec"]["minRunners"] == 6
 assert sauvage_spec["tolerations"] == [
     {"effect": "PreferNoSchedule", "key": "pool", "operator": "Equal", "value": "dev"},

@@ -85,7 +85,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn("minRunners: 0\n", atlantic)
         self.assertIn("maxRunners: 16\n", sauvage)
         self.assertIn("maxRunners: 2\n", sauvage)
-        self.assertIn("minRunners: 0\n", sauvage)
+        self.assertIn("minRunners: 16\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
         # atlantic y sauvage ya no tienen sus topes de la primera version (8)
