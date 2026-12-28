@@ -198,7 +198,7 @@ kustomize build .
 - **Dos ramas, dos verdades** (§1): el documento existía solo en `deploy/prod` y el marco de CI solo en `main`
   (medido 06-10-2026). Un PR a `main` no despliega nada; un merge a `deploy/prod` no publica ningún reusable. Tras
   el merge de este documento, llevarlo también a `deploy/prod` (PR aparte, inocuo para ArgoCD).
-- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
+- Esquemas de kubeconform (INFRA-2099): la acción `.github/actions/manifiestos` (job `manifests` de `reusable-ci.yml`, INFRA-2317) los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.

@@ -112,6 +112,8 @@ for workflow in sorted(WORKFLOWS.glob("reusable-*.yml")):
     )
 
 ci_workflow = (WORKFLOWS / "reusable-ci.yml").read_text(encoding="utf-8")
+# INFRA-2317: los pasos del job `manifests` salieron a su accion; sus huellas se exigen sobre los dos textos.
+ci_workflow += (ROOT / ".github/actions/manifiestos/action.yml").read_text(encoding="utf-8")
 deploy_workflow = (WORKFLOWS / "reusable-deploy-stg.yml").read_text(encoding="utf-8")
 central_ci_workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 for digest in (
