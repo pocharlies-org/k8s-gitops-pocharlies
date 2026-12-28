@@ -7,9 +7,9 @@ Trabajos de GitHub Actions no saltados por PR (evento `pull_request`), media de 
 | Repo | Trabajos/PR | `comprobaciones` (pasos) | Review aparte | Previsto |
 |---|---|---|---|---|
 | dgx-infra | 11,9 | alibaba-key-guard, duplicados | juez | 10 |
-| dgx-messages | 9 | lint de manifiestos, duplicados, tests-en-ci | PR-Agent | 6 |
+| dgx-messages | 9 | lint de manifiestos y contratos, duplicados, tests-en-ci | PR-Agent | 6 |
 | x86-host-runtime-pocharlies | 6 | solo duplicados: no cambia | juez | 5 |
-| charlies-harness | 4,9 | gitleaks, roles | PR-Agent | 3 |
+| charlies-harness | 4,9 | sin `pr-checks.yml`: gitleaks y roles siguen como están | PR-Agent | 4 |
 | company-roles | 5 | architecture-check, duplicados | juez | 3 |
 
 ## La review queda en su trabajo
@@ -18,25 +18,32 @@ El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de s
 
 `elegir` (dgx-infra) tampoco entra: produce la matriz de los trabajos pesados, que pasarían a esperar a las comprobaciones.
 
+## Excepción: charlies-harness
+
+`company-roles vs plugin/roles` se queda en `roles-fuente.yml`: la puerta lo excluye por el nombre de su check porque está en rojo hasta fusionar company-roles, y dentro de un job común se formaría un ciclo. Sin él solo queda gitleaks, que ya es un trabajo. El criterio 1 necesita esta excepción escrita.
+
 ## Forma
 
-- Una acción compuesta por comprobación compartida en `k8s-gitops-pocharlies/.github/actions/` (duplicados, tests-en-ci, alibaba-key-guard, lint de manifiestos). Un reutilizable no admite pasos propios del repo. El reutilizable de cada una pasa a llamar a su acción, para no tener dos copias.
-- Cada repo define un job `comprobaciones` en `.github/workflows/pr-checks.yml`, con un paso por comprobación y `if: ${{ !cancelled() }}`: un fallo no tapa a las demás y el nombre del paso dice cuál es.
-- Los pasos que ejecutan código de la PR (tests, architecture-check, roles) van al final.
-- El job no tiene `pull-requests: write`. Secretos: solo los de cada paso que los necesita (token de la App de CI en roles).
+- Una acción compuesta por comprobación compartida en `k8s-gitops-pocharlies/.github/actions/` (duplicados, tests-en-ci, alibaba-key-guard, lint de manifiestos y contratos, aviso de Telegram). El reutilizable de cada una la llama por `./`, no por `@main`, para respetar a quien lo fija por SHA. Scripts por `$GITHUB_ACTION_PATH`. La acción de duplicados conserva la guarda de repos privados. `check-workflow-pins.py` revisa también las acciones.
+- Cada repo define un job `comprobaciones` (`runs-on: arc-k8s-sauvage`) en `.github/workflows/pr-checks.yml`, un paso por comprobación, con el patrón `id` + `!cancelled()` + paso `Resumen` de DGX-2550/2552. Los pasos que ejecutan código de la PR van al final. Sin `pull-requests: write`.
+- dgx-messages: se inventaría `standard` entero (incluido `Contract surface` y el aviso de fallo en PR) y el job lo cubre; el push a `main` conserva su lint.
+- El aviso de Telegram de la review es una sola acción, último paso de cada job de motor, con `!cancelled()` y `continue-on-error`.
+- Se actualizan plantillas y `ARCHITECTURE.md`.
 
-## La puerta (`company-aprobar`, contrato)
+## La puerta (contrato, dos copias: x86-host-runtime y `charlies-harness/plugin/bin`)
 
-- Hoy exige `duplicados` solo si el tronco tiene `.github/workflows/duplicados.yml`. Borrarlo sin cambiar la puerta quita la exigencia sin avisar.
-- Nuevo: si el tronco tiene `pr-checks.yml`, exige en el run de ese workflow sobre el head un paso `duplicados` con conclusión `success`, leído de `actions/runs/{id}/jobs`. Falta o falla: no hay LISTA. Admite la forma vieja.
+- Se declara el detector si el tronco tiene `duplicados.yml`, o un `pr-checks.yml` con `uses: …/.github/actions/duplicados@main`.
+- Lo satisface el check `duplicados` en SUCCESS, o el paso `duplicados` en `success`, declare el tronco lo que declare (así la PR de migración puede dar LISTA).
+- El paso se lee solo del run `pull_request` más reciente de `pr-checks.yml` sobre el head, job `comprobaciones`, en `actions/runs/{id}/jobs`. Falta o falla: no hay LISTA.
+- `.github/actions/*` entra en `RIESGO_RUTAS`, con su test, para no perder el veredicto de security.
 - El juez no cambia.
 
 ## Riesgo
 
-`architecture-check` y los tests de la PR comparten máquina con el resto de pasos, incluido el token de la App de CI de `roles`. El orden lo reduce, no lo elimina.
+`architecture-check` y los tests de la PR comparten máquina con el resto de pasos. El orden lo reduce, no lo elimina.
 
 ## Despliegue
 
-1. La puerta en x86-host-runtime-pocharlies.
+1. La puerta en sus dos copias, instalada antes de borrar ningún `duplicados.yml`.
 2. Acciones compuestas y aviso en k8s-gitops-pocharlies.
-3. dgx-infra, dgx-messages, charlies-harness y company-roles, borrando en la misma PR los workflows que quedan muertos.
+3. dgx-infra, dgx-messages y company-roles, borrando en la misma PR los workflows que quedan muertos.
