@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: syn45-prueba
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-synapse-pocharlies
+  labels:
+    e-dani.com/tier: app
+    app.kubernetes.io/part-of: synapse
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  # SYN-45 criterio 2: destino temporal del flujo real del plugin k8s en synapse2. Se retira al acabar la prueba
+  # (primero vaciar su ruta con prune, después quitar esta Application). Sync manual.
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-synapse-pocharlies
+    targetRevision: deploy/prod
+    path: k8s/pruebas/syn45
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: syn45-prueba
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
