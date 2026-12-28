@@ -2224,7 +2224,7 @@ spec:
     # DGX-2548: 852b39f = k8s-ai #491 sobre e69575e: el secreto entre rangos EXL3 en 0400. Solo sync selectivo de ds41f-exl3-rank0/1.
     # ROLLBACK de esto: targetRevision e69575e3891001ff2c6810292985835c02d1c61d.
     # DGX-2548: cb4c950 = k8s-ai #494 sobre 852b39f: los pesos EXL3 salen del NVMe de nvidia-dgx. Solo sync selectivo de ds41f-exl3-rank0/1.
-    # ROLLBACK de esto: targetRevision 852b39f8c213c110d546ba32e0d8e03f31d4e4cb.
+    # ROLLBACK de esto: targetRevision cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8.
     targetRevision: cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8
     path: overlays/tres-modos-20261216
   destination:
