@@ -69,10 +69,10 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_3_shared_plus_0_atlantic_plus_16_sauvage_plus_5_docker(self) -> None:
-        """24 plazas (INFRA-2325, 2026-12-28): 3 en arc-k8s (solo x86, min 3,
-        para los trabajos pesados), 0 en arc-k8s-atlantic, 16 en
-        arc-k8s-sauvage y 5 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
+    def test_runner_pool_is_3_shared_plus_0_atlantic_plus_19_sauvage_plus_5_docker(self) -> None:
+        """27 plazas (INFRA-2331, 2026-12-28): 3 en arc-k8s (solo x86, min 3,
+        para los trabajos pesados), 0 en arc-k8s-atlantic, 19 en
+        arc-k8s-sauvage (16 calientes) y 5 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
         atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
@@ -83,7 +83,7 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         self.assertIn("minRunners: 3\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
-        self.assertIn("maxRunners: 16\n", sauvage)
+        self.assertIn("maxRunners: 19\n", sauvage)
         self.assertIn("maxRunners: 5\n", sauvage)
         self.assertIn("minRunners: 16\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4"):
