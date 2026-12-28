@@ -206,7 +206,8 @@ kustomize build .
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
 - Herramientas del CI (INFRA-2315): la imagen `homelab/ci-runner` (`dgx-infra/ci/runner/Dockerfile`) trae
   PostgreSQL 17, make, g++, kustomize, kubeconform y yamllint. Lo que se repita y pese con apt o curl va a la imagen;
-  en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` baja solo lo que falte.
+  en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` no instala make y g++ si ya
+  están, y baja kustomize, kubeconform y yamllint (los tres) si falta uno o cambia su versión.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`, `opencode`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
