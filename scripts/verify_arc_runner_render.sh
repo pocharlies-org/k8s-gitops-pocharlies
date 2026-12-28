@@ -41,6 +41,7 @@ for name in (
     "arc-k8s-atlantic",
     "arc-k8s-sauvage",
     "arc-k8s-sauvage-docker",
+    "arc-k8s-despliegue",
     "arc-skills-eval",
     "arc-manifestguard",
     "arc-llm-cache",
@@ -55,7 +56,7 @@ for name in (
     (output / f"{name}.values.yaml").write_text(yaml.safe_dump(values), encoding="utf-8")
 PY
 
-for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-k8s-sauvage-docker arc-skills-eval arc-manifestguard arc-llm-cache; do
+for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-k8s-sauvage-docker arc-k8s-despliegue arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -402,6 +403,26 @@ assert [c["name"] for c in docker_spec["initContainers"]] == ["init-dind-externa
 docker_volumes = {volume["name"]: volume.get("emptyDir") for volume in docker_spec["volumes"]}
 for name in ("work", "tmp", "docker-data", "dind-externals"):
     assert docker_volumes[name]["medium"] == "Memory", name
+
+# arc-k8s-despliegue (INFRA-2307): 2 plazas siempre calientes solo para publicar y
+# desplegar. Sin `scaleSetLabels`: la unica etiqueta es su nombre, asi que ningun
+# job de `arc-k8s` ni `arc-k8s-light` puede ocuparlas.
+deploy_set, deploy_spec = validate_common(
+    "arc-k8s-despliegue",
+    2,
+    selector=expected_selector_sauvage,
+    hostname_pinned=True,
+    edge_tolerated=True,
+)
+assert deploy_set["spec"]["runnerScaleSetName"] == "arc-k8s-despliegue"
+assert "runnerScaleSetLabels" not in deploy_set["spec"]
+assert deploy_set["spec"]["minRunners"] == 2
+assert deploy_spec.get("initContainers", []) == []
+assert [container["name"] for container in deploy_spec["containers"]] == ["runner"]
+assert deploy_spec["containers"][0]["image"] == ci_runner_image
+deploy_volumes = {volume["name"]: volume.get("emptyDir") for volume in deploy_spec["volumes"]}
+for name in ("work", "tmp"):
+    assert deploy_volumes[name]["medium"] == "Memory", name
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la

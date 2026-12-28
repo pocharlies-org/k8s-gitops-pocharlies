@@ -159,7 +159,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
   fijado a sauvage con `maxRunners: 16` (12 hasta el 2026-12-28, INFRA-2296; 14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
-  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` es el único que tolera `role=edge`. Desde
+  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` y `arc-k8s-despliegue` es el único que tolera `role=edge`. Desde
   el 2026-12-28 (INFRA-2296) son 24 plazas (20 desde el 2026-12-24 y 25, INFRA-1996 e INFRA-2073): 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
   de casa) + 16 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
@@ -181,6 +181,11 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   ubuntu usan disco). Plazas: 6 x86 + 16 sauvage ligero + 2 sauvage Docker = 24. **Indicador a vigilar: el 2 de
   INFRA-2070 (RAM disponible de sauvage, umbral 15 %)**; antes de subir el tope, medir ese mínimo con el pool lleno.
   Su egreso al clúster lo da `arc-k8s-cluster-egress` (k8s-infra `networking/arc-runners`), por nombre de scale set.
+- `arc-k8s-despliegue` (2026-12-28, INFRA-2307): 2 plazas reservadas para publicar y desplegar, fuera de las 24 de las
+  pruebas; `minRunners: 2` y `maxRunners: 2` (siempre calientes), en sauvage, sin Docker y con `work` y `/tmp` en RAM. La
+  única etiqueta es su nombre. Lo piden `deploy.yml` de x86-host-runtime y `publicar-version.yml` y
+  `pin-harness-ref.yml` de charlies-harness; un job de pruebas no lo pide nunca, y uno que necesite Docker no cabe. Su
+  egreso (SSH al x86) lo da `arc-k8s-cluster-egress`, por nombre de scale set.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
   `min` 6 en x86, 0 en sauvage; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
@@ -188,7 +193,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
   por encima quedan Pending (los requests no se tocaron).
-- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
+- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `-despliegue`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
 - Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
   un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
   `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).
