@@ -1,4 +1,4 @@
-"""INFRA-1996: los jobs ligeros de los reusables van a `arc-k8s-sauvage` (solo sauvage, INFRA-2296) aunque el llamador pida `arc-k8s`;
+"""INFRA-1996: los jobs ligeros de los reusables van a `arc-k8s-sauvage` (solo sauvage, INFRA-2296) aunque el llamador pida `arc-k8s` o `arc-k8s-light`;
 los pesados (app, docker, PR-Agent) se quedan donde diga `runner`."""
 
 from pathlib import Path
@@ -7,11 +7,11 @@ import unittest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
-LIGHT = "${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}"
+LIGHT = "${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}"
 HEAVY = "${{ inputs.runner }}"
 # INFRA-2089: con `runner: ubuntu-*`, lo que usa LAN o secretos sigue en ARC.
 CI_DOCKER = "${{ github.repository_owner == 'pocharlies-org' && startsWith(inputs.runner, 'ubuntu-') && 'arc-k8s' || inputs.runner }}"
-CI_NOTIFY = ("${{ (inputs.runner == 'arc-k8s' || (github.repository_owner == 'pocharlies-org' && "
+CI_NOTIFY = ("${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light' || (github.repository_owner == 'pocharlies-org' && "
              "startsWith(inputs.runner, 'ubuntu-'))) && 'arc-k8s-sauvage' || inputs.runner }}")
 
 

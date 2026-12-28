@@ -657,8 +657,8 @@ jobs:
   revisar_pr_juez:
     name: Review del PR (juez)
     if: ${{ github.event_name == 'pull_request' && inputs.engine == 'juez' }}
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     # 20 min: el juicio mas hasta 4 verificaciones con el fichero completo (SC-2285), de hasta 90 s cada una.
     timeout-minutes: 20
     permissions:
@@ -772,8 +772,8 @@ jobs:
   evaluar_juez:
     name: Evaluacion del juez
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.engine == 'juez' }}
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     timeout-minutes: 120
     permissions:
       contents: read
@@ -805,8 +805,8 @@ jobs:
   motor_invalido:
     name: Motor de review no valido
     if: ${{ inputs.engine != 'pr-agent' && inputs.engine != 'juez' }}
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     timeout-minutes: 5
     steps:
       - name: Reject the review engine
@@ -836,8 +836,8 @@ jobs:
           needs.revisar_pr_agent.result == 'failure' ||
           needs.revisar_pr_juez.result == 'success' ||
           needs.revisar_pr_juez.result == 'failure') }}
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     timeout-minutes: 10
     permissions:
       contents: read

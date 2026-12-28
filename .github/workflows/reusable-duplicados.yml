@@ -61,8 +61,8 @@ permissions:
 jobs:
   duplicados:
     name: duplicados
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` (x86) va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ inputs.runner == 'arc-k8s' && 'arc-k8s-sauvage' || inputs.runner }}
+    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
+    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
