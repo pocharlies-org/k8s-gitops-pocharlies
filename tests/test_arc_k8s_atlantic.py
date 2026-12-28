@@ -86,29 +86,29 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_twenty_seven(self) -> None:
-        """3 (x86) + 0 (atlantic) + 19 + 5 (sauvage) = 27 (INFRA-2331, 2026-12-28)."""
+    def test_total_capacity_is_twenty_four(self) -> None:
+        """3 (x86) + 0 (atlantic) + 16 + 5 (sauvage) = 24 (INFRA-2325, 2026-12-28)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.shared["maxRunners"], 3)
         self.assertEqual(self.atlantic["maxRunners"], 0)
-        self.assertEqual(sauvage["maxRunners"], 19)
+        self.assertEqual(sauvage["maxRunners"], 16)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            27,
+            24,
         )
 
     def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
         """Calentamiento repartido (ARC no tiene prioridad explicita): atlantic
         min == max (0 desde el 2026-12-22: ahogaba el pod de sesiones, INFRA-1397), x86 3 desde
-        INFRA-2325 (ubuntu sin CPU), sauvage 16 (INFRA-2314)."""
+        INFRA-2325 (ubuntu sin CPU), sauvage las 16 (INFRA-2314)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.atlantic["minRunners"], 0)
         self.assertEqual(self.atlantic["minRunners"], self.atlantic["maxRunners"])
         self.assertEqual(self.shared["minRunners"], 3)
-        self.assertEqual(sauvage["minRunners"], 16)
+        self.assertEqual(sauvage["minRunners"], sauvage["maxRunners"])
 
     def test_atlantic_set_is_pinned_to_atlantic_only(self) -> None:
         self.assertEqual(

@@ -1,7 +1,6 @@
 """2026-11-16 (INFRA-1397): sauvage es el ultimo recurso del pool arc-k8s, con un
 tope de 3 runners (8 en la primera version del dia) y ninguno caliente (16 y
-todos calientes desde el 2026-12-28, INFRA-2314; 19 de tope y 16 calientes desde
-INFRA-2331).
+todos calientes desde el 2026-12-28, INFRA-2314).
 
 El md3 de sauvage es un HDD (RAID sda/sdb). Con 24 runners de arc-k8s
 arrancando en frio a la vez (re-admision de #765, 2026-11-15) paso de ~30 % a
@@ -99,21 +98,21 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_nineteen_and_total_is_twenty_seven(self) -> None:
+    def test_cap_is_sixteen_and_total_is_twenty_four(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 19)
+        self.assertEqual(self.sauvage["maxRunners"], 16)
         self.assertEqual(self.shared["maxRunners"], 3)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            27,
+            24,
         )
 
-    def test_sauvage_set_keeps_sixteen_runners_warm(self) -> None:
-        """INFRA-2314: 16 siempre calientes (las 3 de INFRA-2331 van bajo demanda);
-        arc-k8s mantiene sus 3 en x86 (INFRA-2325)."""
+    def test_sauvage_set_keeps_every_runner_warm(self) -> None:
+        """INFRA-2314: las 16 siempre calientes (min == max); arc-k8s mantiene
+        sus 3 en x86 (INFRA-2325)."""
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["minRunners"], 16)
         self.assertEqual(self.shared["minRunners"], 3)
@@ -254,7 +253,6 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertIn("INFRA-1996", text)
         self.assertIn("24 plazas", text)
         self.assertIn("20 plazas", text)
-        self.assertIn("27 plazas", text)
 
 
 if __name__ == "__main__":
