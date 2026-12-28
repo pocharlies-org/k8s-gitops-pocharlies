@@ -1,0 +1,11 @@
+name: tmp-INFRA-2296
+on:
+  push:
+    branches: [INFRA-2296-devops]
+jobs:
+  sonda:
+    runs-on: arc-k8s-sauvage
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - run: echo "$RUNNER_NAME"
