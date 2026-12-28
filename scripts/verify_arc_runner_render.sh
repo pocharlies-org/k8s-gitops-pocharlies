@@ -336,10 +336,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
         if field != "cpu":
             assert atl_req[field] == shared_req[field], (name, field)
 
-# arc-k8s-sauvage (2026-11-16, INFRA-1397): 16 runners fijados a sauvage, con la
-# etiqueta arc-k8s-light, las 16 calientes (INFRA-2314). Junto a
+# arc-k8s-sauvage (2026-11-16, INFRA-1397): 19 runners fijados a sauvage, con la
+# etiqueta arc-k8s-light, 16 de ellos calientes (INFRA-2314). Junto a
 # arc-k8s-sauvage-docker es el unico que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 3 + 16 + 5 = 24 (INFRA-2325, 2026-12-28). Calientes:
+# en RAM lo pone la memoria. 0 + 3 + 19 + 5 = 27 (INFRA-2331, 2026-12-28). Calientes:
 # atlantic 0 / x86 3 / sauvage 16.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -347,16 +347,16 @@ expected_selector_sauvage = {
 }
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
-    16,
+    19,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,
 )
 assert sauvage_set["spec"]["runnerScaleSetLabels"] == ["arc-k8s-light"]
 assert sauvage_set["spec"]["runnerScaleSetName"] == "arc-k8s-sauvage"
-assert sauvage_set["spec"]["minRunners"] == sauvage_set["spec"]["maxRunners"]
+assert sauvage_set["spec"]["minRunners"] == 16
 # Calentamiento: atlantic (min == max, tope que su CPU aguanta), x86 y, desde
-# INFRA-2314, sauvage entero. INFRA-1424 subio x86 a 6: la oleada del CI de
+# INFRA-2314, sauvage. INFRA-1424 subio x86 a 6: la oleada del CI de
 # dgx-infra ya son 13 jobs y atlantic no puede crecer de 4 sin quedarse al
 # 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86.
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
@@ -371,7 +371,7 @@ assert (
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
     + 5  # arc-k8s-sauvage-docker (INFRA-2134), validado abajo
-    == 24
+    == 27
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
@@ -567,7 +567,7 @@ eligibility_matrix = {
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
 # hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (16 plazas):
+# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (19 plazas):
 # solo sauvage y tolerando role=edge.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
 # otro nodo hace cola. Es el aislamiento pedido, no un defecto.

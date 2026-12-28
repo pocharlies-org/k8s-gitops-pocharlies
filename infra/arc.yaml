@@ -801,7 +801,13 @@ spec:
         # (el tope frenaba hasta el 100 % de los periodos, con 20 de 48 CPU en uso).
         # El request sigue en 100m: el runner cede ante los servicios del nodo.
         # El tope de plazas no sube.
-        maxRunners: 16
+        # 2026-12-28 devops · INFRA-2331 (ACTUALIZA el bloque anterior): tope
+        # 16 -> 19, las calientes siguen en 16. La cola de CI seguia sobre 20 min
+        # (SC-8058) y los 3 que salieron de ubuntu (INFRA-2325) vienen aqui. Cada
+        # uno pide 2 GiB: la memoria pedida pasa del 84 % a ~90 %. 27 plazas =
+        # atlantic 0 + x86 3 + sauvage 19 + sauvage-docker 5. Vuelta a 16 si la
+        # RAM disponible baja del 15 % durante 10 min.
+        maxRunners: 19
         minRunners: 16
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
