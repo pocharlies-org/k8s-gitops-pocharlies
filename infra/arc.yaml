@@ -231,7 +231,12 @@ spec:
         # con el Plugin y los dashboard-js ya en sauvage. INFRA-1997 (Orca en
         # x86) pide 3 nucleos y 16Gi y con 8 quedaban 13 GiB sin reservar.
         # 17 plazas = atlantic 0 + x86 6 + sauvage 11.
-        maxRunners: 6
+        # 2026-12-28 devops · INFRA-2325: 6 -> 3. ubuntu pasaba del 90 % de CPU
+        # el 52 % de 6 h y el 45 % de 24 h (indicador 1 de INFRA-2070: <= 5 %).
+        # Los runners usaban 6,7 nucleos de media; restando 3 plazas quedaba en
+        # 0 % (6 h) y 2 % (24 h), y con 4 plazas en 3 % y 8 %. Las 3 pasan a
+        # arc-k8s-sauvage-docker: el total con Docker sigue en 8.
+        maxRunners: 3
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
@@ -245,7 +250,7 @@ spec:
         # instante. Coste: 2 x (100m+50m CPU, 1,5 Gi) de requests sobre atlantic +
         # x86, despreciable frente al tope de 32. 2 -> 4 -> 6: INFRA-1424,
         # ver el bloque de arriba.
-        minRunners: 6
+        minRunners: 3
         runnerScaleSetName: arc-k8s
         # 2026-11-17 dani · INFRA-1437: `scaleSetLabels` se IMPONE a la
         # etiqueta por defecto (el nombre), asi que aqui va `arc-k8s` explicito
@@ -941,7 +946,8 @@ spec:
         # 98 %) y 154 ms de escritura. Tope 2: la RAM libre minima en 24 h fue
         # 27 GiB (21 %) y el indicador 2 de INFRA-2070 salta por debajo del 15 %;
         # a cambio `arc-k8s-sauvage` baja de 14 a 12. Subirlo exige medir esa RAM.
-        maxRunners: 2
+        # 2026-12-28 devops · INFRA-2325: 2 -> 5 (las 3 plazas que salen de x86).
+        maxRunners: 5
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage-docker
         scaleSetLabels:
@@ -1009,7 +1015,10 @@ spec:
                 resources:
                   requests:
                     cpu: "50m"
-                    memory: "4Gi"
+                    # INFRA-2325: 1Gi (antes 4Gi). Pico por pod entero en 7
+                    # dias, 490 pods: p50 1,27 GiB, p95 2,71, maximo 8,06. Con
+                    # 4Gi las 5 plazas dejaban sauvage al 97 % de memoria pedida.
+                    memory: "1Gi"
                     ephemeral-storage: "10Gi"
                   limits:
                     cpu: "2"
