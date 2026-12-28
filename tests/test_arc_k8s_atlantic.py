@@ -29,6 +29,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +59,7 @@ def arc_application(name: str) -> dict:
 
 def arc_values(name: str) -> dict:
     return yaml.safe_load(
-        arc_application(name)["spec"]["source"]["helm"]["values"]
+        helm_values_text(name)
     )
 
 
@@ -84,17 +86,18 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_seventeen(self) -> None:
-        """6 (x86) + 0 (atlantic) + 11 (sauvage) = 17 (INFRA-1996, 2026-12-24)."""
+    def test_total_capacity_is_twenty(self) -> None:
+        """6 (x86) + 0 (atlantic) + 12 + 2 (sauvage) = 20 (INFRA-2134, 2026-12-26)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(self.atlantic["maxRunners"], 0)
-        self.assertEqual(sauvage["maxRunners"], 11)
+        self.assertEqual(sauvage["maxRunners"], 12)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
-            + sauvage["maxRunners"],
-            17,
+            + sauvage["maxRunners"]
+            + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
+            20,
         )
 
     def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
@@ -140,7 +143,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
         self.assertNotIn("kubernetes.io/hostname", self.shared_spec["nodeSelector"])
 
     def test_pod_template_is_the_same_apart_from_placement(self) -> None:
-        """DinD, limites, MTU, sidecar y volumenes: un solo template en dos
+        """DinD, limites, MTU y volumenes: un solo template en dos
         sitios; si uno cambia, cambia el otro.
 
         Excepcion unica (SC-6845, 27-11): los REQUESTS de cpu del runner y de
@@ -205,7 +208,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
     def test_atlantic_cap_carries_a_dated_comment(self) -> None:
         """Como arc-k8s: el bloque de comentarios justo encima de maxRunners
         lleva fecha y la razon del numero."""
-        values_text = arc_application("arc-k8s-atlantic")["spec"]["source"]["helm"]["values"]
+        values_text = helm_values_text("arc-k8s-atlantic")
         lines = values_text.splitlines()
         index = next(
             i for i, line in enumerate(lines) if re.match(r"\s*maxRunners:", line)

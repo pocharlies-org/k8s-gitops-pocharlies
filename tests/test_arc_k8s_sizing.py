@@ -24,6 +24,8 @@ from pathlib import Path
 import re
 import unittest
 
+from arc_manifest import helm_values_text
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +50,7 @@ def arc_application(name: str) -> dict:
 class ArcK8sSizingTest(unittest.TestCase):
     def setUp(self) -> None:
         self.application = arc_application("arc-k8s")
-        self.values_text = self.application["spec"]["source"]["helm"]["values"]
+        self.values_text = helm_values_text("arc-k8s")
         self.values = yaml.safe_load(self.values_text)
 
     def test_max_runners_is_an_int(self) -> None:
@@ -98,14 +100,14 @@ class ArcK8sSizingTest(unittest.TestCase):
         self.assertIn("INFRA-547", self.values_text[:index])
 
     def test_edge_node_stays_out_of_the_shared_pool(self) -> None:
-        """La rafaga no se lanza contra sauvage: ni arc-k8s ni arc-openclaw
-        toleran role=edge. El 2026-11-15 se probo devolverlo a arc-k8s (con la
+        """La rafaga no se lanza contra sauvage: arc-k8s no
+        tolera role=edge. El 2026-11-15 se probo devolverlo a arc-k8s (con la
         media de 7 dias como unica senal) y 24 arranques en frio llevaron su md3
         (HDD) al 100 % de utilizacion y el iowait al 26-31 % (INFRA-1397,
         2026-11-16)."""
-        for name in ("arc-openclaw", "arc-k8s"):
+        for name in ("arc-k8s",):
             values = yaml.safe_load(
-                arc_application(name)["spec"]["source"]["helm"]["values"]
+                helm_values_text(name)
             )
             tolerations = values["template"]["spec"]["tolerations"]
             self.assertTrue(tolerations, name)

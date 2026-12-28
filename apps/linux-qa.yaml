@@ -1,0 +1,28 @@
+# INFRA-2101: el Orca desechable y sin credenciales donde `qa-movil` prueba aplicaciones de Linux (k8s/linux-qa de
+# k8s-orca-pocharlies, `linux-qa` en su ARCHITECTURE.md). Su namespace lo declara la fuente. `prune: false` como las apps normales.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linux-qa
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-orca-pocharlies
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-orca-pocharlies
+    targetRevision: main
+    path: k8s/linux-qa
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linux-qa
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ServerSideApply=true

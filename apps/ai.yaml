@@ -2203,7 +2203,31 @@ spec:
     # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a (lo que corre antes de este sync).
     # INFRA-1958: 419643ce = k8s-ai #459 sobre 8ed81b78 (solo cambia el hook PreSync llm-deploy-pause): el pase en vuelo
     # del vigilante ya no hace fallar el sync ni deja la voz a 0. Mismo efecto y mismo ROLLBACK que arriba.
-    targetRevision: 419643cea7a724e42d1c3c8181eed33d9dc54f96
+    # INFRA-2031: 061aa09f = k8s-ai #461 sobre 419643ce, la KV de DeepSeek baja 512 MiB por rango (4731174912) para que
+    # llm-mem-guard no pare OmniVoice en dgx1. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision 419643cea7a724e42d1c3c8181eed33d9dc54f96 (lo que corre antes de este sync).
+    # INFRA-2063: 24dbee22 = k8s-ai #465 (y #464, NetworkPolicy de qwen4) sobre 061aa09f: qwen38 vuelve a 262144, con
+    # 500000 el head no arranca. Sync pendiente de Dani; arrastra el de INFRA-2031 (Recreate de los tres rangos DeepSeek).
+    # ROLLBACK de esto: targetRevision 061aa09fb232e5f663ca24da3ecdd5c8b5770873.
+    # INFRA-2098: c035483d = k8s-ai #471 sobre 24dbee22: los tres rangos de DeepSeek piden 110Gi de memoria (antes 16Gi).
+    # Va en el mismo sync pendiente que INFRA-2031.
+    # ROLLBACK de esto: targetRevision 24dbee22b8b9a9c10e7681e0e8b9396d9778e4f6.
+    # INFRA-2126: f8afea72 = k8s-ai #484 sobre c035483d: imagen de DeepSeek con el arreglo del scheduler
+    # (UnboundLocalError request_id). Va en el mismo sync pendiente que INFRA-2031 e INFRA-2098.
+    # ROLLBACK de esto: targetRevision c035483d1aad059f491e616992acef5c904922ad.
+    # DGX-2548: 084ff10 = k8s-ai #489 sobre f8afea72: suma DeepSeek EXL3 (modo creative) a 0 réplicas. Los pins anteriores
+    # siguen sin sincronizar: para estrenar EXL3 se sincronizan SOLO sus recursos; un Sync entero reinicia el residente.
+    # ROLLBACK de esto: targetRevision f8afea722d41202065ed030666274cbf924c7980.
+    # DGX-2548: e69575e = k8s-ai #490 sobre 084ff10: fuera los Deployments head y worker del TP=2 de qwen38. Se podan con un
+    # sync selectivo; los pins anteriores al EXL3 siguen sin sincronizar.
+    # ROLLBACK de esto: targetRevision 084ff10b294bcb758d38c08fa20e6002a6a9a0d4.
+    # DGX-2548: 852b39f = k8s-ai #491 sobre e69575e: el secreto entre rangos EXL3 en 0400. Solo sync selectivo de ds41f-exl3-rank0/1.
+    # ROLLBACK de esto: targetRevision e69575e3891001ff2c6810292985835c02d1c61d.
+    # DGX-2548: cb4c950 = k8s-ai #494 sobre 852b39f: los pesos EXL3 salen del NVMe de nvidia-dgx. Solo sync selectivo de ds41f-exl3-rank0/1.
+    # ROLLBACK de esto: targetRevision 852b39f8c213c110d546ba32e0d8e03f31d4e4cb.
+    # DGX-2548: e7883fc = k8s-ai #496 sobre cb4c950: el rango 0 lee los pesos por el cable con NFSv3 (PV y PVC). Solo sync selectivo.
+    # ROLLBACK de esto: targetRevision cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8.
+    targetRevision: e7883fc3fe1bfc3f960406ca09f42165194b1fc0
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc

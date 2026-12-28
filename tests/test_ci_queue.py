@@ -79,7 +79,6 @@ class TestLabels(unittest.TestCase):
     def test_pools_loaded_from_arc_yaml(self):
         # Fuente única: los runnerScaleSetName de infra/arc.yaml, no copiados.
         self.assertIn("arc-k8s", self.pools)
-        self.assertIn("arc-openclaw", self.pools)
         self.assertIn("arc-skills-eval", self.pools)
 
     def test_x86_hermes_no_es_pool_arc(self):
@@ -92,7 +91,7 @@ class TestLabels(unittest.TestCase):
         # classify_label ve UN label suelto: no distingue el pool autoalojado
         # (necesita la lista completa → classify_job, que cubre test_classify_job).
         cases = {
-            "arc-k8s": "pool", "arc-openclaw": "pool",
+            "arc-k8s": "pool",
             "ubuntu-latest": "github", "ubuntu-24.04": "github",
             "macos-14": "github", "windows-2022": "github",
             "ubuntu-latest-32-core": "sin-pool",  # el caso del spec
@@ -108,7 +107,6 @@ class TestLabels(unittest.TestCase):
         # porque el exporter miraba solo labels[0] = "self-hosted").
         cases = {
             ("arc-k8s",): ("arc-k8s", "pool"),
-            ("arc-openclaw",): ("arc-openclaw", "pool"),
             # runner autoalojado del x86: marcador self-hosted + label propio
             ("self-hosted", "Linux", "X64", "x86"): ("x86", "self-hosted"),
             ("self-hosted", "Linux", "X64", "x86", "x86-hermes"): ("x86-hermes", "self-hosted"),

@@ -53,6 +53,9 @@ resources:
   - apps/bambulab.yaml
   - apps/bge.yaml
   - apps/jev-cdm.yaml
+  - apps/dsv41-exl3-build.yaml
+  - apps/dsv41-exl3-weights.yaml
+  - apps/spark-ds41f-sched45-build.yaml
   - apps/analisis.yaml
   - apps/skills-catalog.yaml
   - apps/voice.yaml
@@ -114,13 +117,17 @@ resources:
   - apps/picqer-mcp.yaml
   - apps/shopify-admin-mcp.yaml
   - apps/playwright-mcp.yaml
+  # DGX-2616: la misma base, sin red privada, para los usuarios del chat.
+  - apps/playwright-mcp-chat.yaml
   - apps/paseo.yaml
   - apps/nova.yaml
   - apps/photos-mcp.yaml
   - apps/objectstore-edge.yaml
+  - apps/artifacts.yaml
   - apps/orca-atlantic.yaml
   - apps/orca-atlantic-pods.yaml
   - apps/orca-x86.yaml
+  - apps/linux-qa.yaml
   - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
@@ -499,6 +506,13 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: ds41f-tp3-rank2 }
+      # DGX-2548: los dos rangos de DeepSeek EXL3 del modo creative (k8s-ai#489) nacen a 0 y sus réplicas son del árbitro.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank1 }
       # 14-08 F2/F3: el 27B fusionado.
       - op: add
         path: /spec/ignoreDifferences/-

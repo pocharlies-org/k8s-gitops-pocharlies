@@ -56,6 +56,8 @@ devicePlugin:
       # residente y el TTS; en dgx2 la primera inferencia se cuelga en torch). El nombre de
       # la clave NO cambia: es la label del nodo, y esa label no la pone GitOps — cambiarla
       # dejaría el nodo sin config (fail closed) hasta relabelizarlo a mano.
+      # INFRA-2229 (27-12): 5 -> 6, para que hs-embed-1 y hs-rerank-1 (INFRA-2210) tengan slot.
+      # Un slot no reserva VRAM: entrar en la RTX sigue pasando por rtx-gpu-tenants-only (k8s-infra).
       rtx-timeslice-4: |-
         version: v1
         flags:
@@ -66,7 +68,7 @@ devicePlugin:
             failRequestsGreaterThanOne: true
             resources:
               - name: nvidia.com/gpu
-                replicas: 5
+                replicas: 6
     default: ""
     name: dgx-device-plugin-config
   enabled: true

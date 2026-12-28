@@ -15,7 +15,8 @@ Un solo «cliente»: ArgoCD.
 ## 2. Dependencias, en ambos sentidos
 
 - **Depende de** — cada repo `k8s-*` y `dgx-infra` (cada `Application` apunta a su repo/rama), charts externos
-  (Helm), Vault/external-secrets, runners ARC `arc-k8s`.
+  (Helm), Vault/external-secrets, runners ARC `arc-k8s` y, para las pruebas de este repo, los runners de GitHub
+  (INFRA-2089, §7).
 - **Medición de cola** — `ci-queue/ci_queue.py` es la librería canónica de medición de cola y clasificación de
   labels de CI. Ningún otro sitio mide la cola por su cuenta. Encima viven ya (INFRA-550) el exportador
   `ci-queue/exporter.py` (Deployment en ns `monitoring`, métricas `ci_queue_*`) y su Application
@@ -36,6 +37,10 @@ Un solo «cliente»: ArgoCD.
   guarda las desactivadas (`shopify-back-in-stock`, `shopify-sync`, `skirmshop-competitor-crawler`).
   Desde INFRA-987 registra también `jev-cdm` (`apps/jev-cdm.yaml`): `k8s-jev-cdm/` de `k8s-ai-pocharlies`
   en `main`, ns `llm`, `prune: false` (el PVC `ollaya-models` guarda los pesos descargados).
+  Desde DGX-2548 registra `dsv41-exl3-weights` (`apps/dsv41-exl3-weights.yaml`): `k8s-dsv41-exl3-weights/` de
+  `k8s-ai-pocharlies` en `main`, ns `llm`, sync solo a mano (pesos EXL3 del modo `creative`, en sauvage).
+  También `dsv41-exl3-build` (`k8s-dsv41-exl3-build/`, ns `buildkit`, sync solo a mano): compila la imagen de ese motor.
+  También `spark-ds41f-sched45-build` (`images/spark-ds41f-sched45/` de k8s-ai, ns `buildkit`, sync solo a mano): compila la imagen de `llm-ds` fuera de `buildkitd-amd64` (INFRA-2147).
   Desde SC-2956 registra `analisis` (`apps/analisis.yaml`): `k8s/` de `k8s-analisis-pocharlies` en `deploy/prod`
   (el pin de imagen lo escribe `reusable-manifest-release`), ns `analisis`, `prune: false`.
   Desde SC-3508 registra `skills-catalog` (`apps/skills-catalog.yaml`): `deploy/` de `k8s-skills-catalog-pocharlies`
@@ -54,7 +59,7 @@ Un solo «cliente»: ArgoCD.
 
 | concepto | pieza canónica | ruta | quién la usa |
 |---|---|---|---|
-| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…) | `.github/workflows/` | todos los repos k8s |
+| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…; `docker` y `notify` se quedan en ARC) | `.github/workflows/` | todos los repos k8s |
 | Release de imágenes | `reusable-release.yml` | ídem | repos con imagen propia |
 | Release de manifiestos | `reusable-manifest-release.yml` | ídem | repos solo-manifiesto |
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
@@ -107,8 +112,12 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 
 ## 7. CI/CD y despliegue
 
-- `ci.yml` (`arc-k8s`): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
-- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local y publica.
+- `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
+- `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
+  (en `arc-k8s`).
+- **Qué va a GitHub** (INFRA-2089): las pruebas de PR y de tronco de un repo **público** sin secretos ni red de casa.
+  En ARC quedan imágenes, publicación, despliegue, secretos, LAN, `pr-review` y todo repo privado de la org (la guarda
+  `scripts/private_runners.py` vive en `main` con los reusables; ver su §4 bis).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
   que lo pinnean por SHA no (p. ej. `ai`, `dgx-synapse-mcp` → `@ac96743b…`).
 - Despliegue: merge a `deploy/prod` → app `root` sincroniza (auto) → crea/actualiza Applications. **Validación en
@@ -117,12 +126,18 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 
 ## 8. Decisiones y trampas
 
+- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
+  caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
+  fija, los tipos que no sembró el primer run se bajaban de la red siempre.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
 - `2026-08-14` · postmortem «renombrado y guerras del controlador» (`docs/postmortem-20260814-…md`): dos controladores
   peleando por el mismo recurso; leer antes de renombrar Applications.
 - `bootstrap/app-of-apps.yaml` es el arranque manual del `root`; no se aplica en el día a día.
+- Versión de actions-runner (INFRA-2055): la sube Dependabot a diario (`.github/dependabot.yml` en `main`, PR contra
+  `deploy/prod`). Por eso los values de `infra/arc.yaml` van en `valuesObject` (no lee `values: |`). Los tests no fijan
+  versión. La imagen `ci-runner` de Harbor no la sube Dependabot: se reconstruye desde `dgx-infra` y se pinea a mano.
 - La lista de pools ARC válidos = los `runnerScaleSetName` de `infra/arc.yaml`; fuente única, no se copia en ningún
   otro sitio. Los runners autoalojados (x86, x86-hermes, nexus-mac…) no están en la lista: el exporter los reconoce
   por `self-hosted` en el `runs-on` del job (`ci_queue.classify_job`, INFRA-1056).
@@ -142,22 +157,30 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min; la media de 7 días con la que se decidió midió el nodo sin
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
-- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`,
-  fijado a sauvage con `maxRunners: 11` y `minRunners: 0` (el tope lo pone la memoria real: 4,25 GiB de pico por runner; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
-  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Es el único scale set que tolera `role=edge`. Desde
-  el 2026-12-24 (INFRA-1996) son 17 plazas: 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
-  de casa) + 11 sauvage; los ligeros piden `arc-k8s-light`. Diseño del
+- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
+  fijado a sauvage con `maxRunners: 12` (14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
+  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` es el único que tolera `role=edge`. Desde
+  el 2026-12-24 (INFRA-1996) (y desde el 2026-12-25, INFRA-2073) son 20 plazas: 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
+  de casa) + 12 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
   atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
   request, así que con contención —CPU pressure 88 %— pierde; los requests de CPU de atlantic ya están al 99 %, así
   que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
   el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
-  deriva de todos los `runnerScaleSetName`. El template de los tres debe ser idéntico (lo vigilan
-  `tests/test_arc_k8s_atlantic.py` y `tests/test_arc_k8s_sauvage.py`), salvo los volúmenes de sauvage: desde el
-  2026-12-22 (INFRA-1906) `work`, `/tmp` y los datos de Docker van en RAM y `externals` se monta de la imagen del runner, para que
-  un job no escriba en el HDD. Los topes (5Gi, 1Gi y 3Gi) dejan fuera los builds de imagen grandes: van a x86. Subir cualquiera de los dos topes exige medir
+  deriva de todos los `runnerScaleSetName`. Sauvage
+  registra solo `arc-k8s-light` y no tiene Docker (INFRA-2080): sin initContainers ni `DOCKER_HOST`; `work` y `/tmp` van
+  en RAM (INFRA-1906). `arc-k8s-light` lo sirven también `arc-k8s` y `arc-k8s-atlantic`, que sí tienen dind, así que un
+  job que use `docker`, `container:`, `services:`, una action de tipo Docker o `engine: pr-agent` pide `arc-k8s`; con la
+  etiqueta ligera fallaría solo al caer en sauvage. `arc-k8s` y `arc-k8s-atlantic` comparten template (lo vigila
+  `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker (`tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
+- `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
+  `maxRunners: 2`, `minRunners: 0`, fijado a sauvage. `work`, `/tmp`, `/var/lib/docker` y los externals van en RAM: el
+  md3 no aguanta otro dind. `/tmp` es tmpfs de 4 GiB (INFRA-2194; con 1 GiB fallaban jobs de `arc-k8s` que piden 2, que en
+  ubuntu usan disco). Plazas: 6 x86 + 12 sauvage ligero + 2 sauvage Docker = 20. **Indicador a vigilar: el 2 de
+  INFRA-2070 (RAM disponible de sauvage, umbral 15 %)**; antes de subir el tope, medir ese mínimo con el pool lleno.
+  Su egreso al clúster lo da `arc-k8s-cluster-egress` (k8s-infra `networking/arc-runners`), por nombre de scale set.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
   entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
   `min` 6 en x86, 0 en sauvage; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
@@ -165,6 +188,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
   conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
   por encima quedan Pending (los requests no se tocaron).
+- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
 - Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
   un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
   `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).

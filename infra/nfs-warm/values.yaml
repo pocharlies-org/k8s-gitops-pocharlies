@@ -29,6 +29,13 @@ storageClass:
   archiveOnDelete: true
   name: nfs-warm
   provisionerName: cluster.local/nfs-warm
+# INFRA-2125 (26-12-2026): fuera de ubuntu. ubuntu exporta este NFS y montarlo desde
+# si mismo colgo nfsd y reinicio el nodo dos veces. nvidia-dgx es de casa y esta en
+# el export; si se cae, solo se para el aprovisionamiento de PVC nuevos.
 nodeSelector:
-  topology: lan
-  kubernetes.io/arch: amd64
+  kubernetes.io/hostname: nvidia-dgx
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule

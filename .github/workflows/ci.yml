@@ -19,16 +19,28 @@ jobs:
   standard:
     uses: ./.github/workflows/reusable-ci.yml
     with:
-      runner: arc-k8s
+      # INFRA-2089: repo publico, las pruebas van a GitHub.
+      runner: ubuntu-latest
       run_node: false
       run_docker_build: false
       # `ci-queue` no cuelga del raíz: lo despliega la Application infra/ci-queue-exporter.yaml
       # (path: ci-queue); sin listarlo aquí un error suyo solo salía al sincronizar. INFRA-550.
       kustomize_paths: ". ci-queue"
-    secrets: inherit
+    # INFRA-2089: solo los del aviso, que corre en ARC. Los jobs de GitHub no reciben ninguno.
+    secrets:
+      OPENCLAW_GITHUB_NOTIFY_URL: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_URL }}
+      OPENCLAW_GITHUB_NOTIFY_TOKEN: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_TOKEN }}
+      OPENCLAW_GATEWAY_URL: ${{ secrets.OPENCLAW_GATEWAY_URL }}
+      OPENCLAW_GATEWAY_TOKEN: ${{ secrets.OPENCLAW_GATEWAY_TOKEN }}
+      OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${{ secrets.OPENCLAW_ALLOW_INSECURE_PRIVATE_WS }}
+      OPENCLAW_TELEGRAM_BOT_TOKEN: ${{ secrets.OPENCLAW_TELEGRAM_BOT_TOKEN }}
+      OPENCLAW_TELEGRAM_ACCOUNT: ${{ secrets.OPENCLAW_TELEGRAM_ACCOUNT }}
+      OPENCLAW_TELEGRAM_TARGET: ${{ secrets.OPENCLAW_TELEGRAM_TARGET }}
+      OPENCLAW_TELEGRAM_THREAD_ID: ${{ secrets.OPENCLAW_TELEGRAM_THREAD_ID }}
+      OPENCLAW_IDENTITY_B64: ${{ secrets.OPENCLAW_IDENTITY_B64 }}
   synapse-sre-foundation-contract:
     name: Synapse SRE foundation Application contract
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
