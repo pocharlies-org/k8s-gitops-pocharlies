@@ -879,7 +879,13 @@ spec:
         # 2026-12-26 devops · INFRA-2134 (ACTUALIZA el bloque anterior): 14 -> 12,
         # deja la RAM a los 2 runners de arc-k8s-sauvage-docker. Las plazas siguen
         # siendo 20 = atlantic 0 + x86 6 + sauvage 12 + sauvage-docker 2.
-        maxRunners: 12
+        # 2026-12-28 devops · INFRA-2296 (ACTUALIZA el bloque anterior): 12 -> 16.
+        # Los jobs ligeros de los reusables pasan a pedir `arc-k8s-sauvage` y dejan
+        # de caer en ubuntu (32 % de sus jobs en 48 h). Medido 14:43Z, 24 h: RAM
+        # disponible minima de sauvage 42,5 %, CPU p95 63 %; 4 x 4,25 GiB de pico
+        # la dejarian en ~29 %, sobre el umbral del 15 %. 24 plazas = atlantic 0 +
+        # x86 6 + sauvage 16 + sauvage-docker 2.
+        maxRunners: 16
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
