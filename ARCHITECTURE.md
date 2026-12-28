@@ -105,6 +105,11 @@ falta (duplicados), verificado por sha256.
 - `private_runners.py` hace fallar al privado que pida un runner de GitHub. **No lo ve** si el privado no usa
   `reusable-ci` ni `duplicados`, o si pide el runner por `matrix`.
 
+**Capacidad de `arc-k8s` en ubuntu** (medido el 28-12-2026, INFRA-2281): el pool está fijo en 6 y no admite más.
+La CPU real del nodo pasa del 90 % con `orca-x86` y los runners como mayores consumidores, así que liberar
+*peticiones* evita `FailedScheduling` en los relevos, pero no acorta la cola de CI. Cada runner pide 1536Mi/150m
+contando su sidecar y usa hasta ~2,9 cores (p95).
+
 **Regla de pins** (lo que vigila `check-workflow-pins.py`, CI de este repo lo ejecuta): todo `uses:` es `./`, un
 SHA de 40 hex, o `pocharlies-org/k8s-gitops-pocharlies/...@main` — el único `@main` admitido, porque es este
 mismo repo (mismo límite de confianza que `./`; un SHA propio sería imposible de escribir en el commit que cambia
