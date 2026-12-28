@@ -158,10 +158,10 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
   (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
 - `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
-  fijado a sauvage con `maxRunners: 12` (14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
+  fijado a sauvage con `maxRunners: 16` (12 hasta el 2026-12-28, INFRA-2296; 14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 0` (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
   arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` es el único que tolera `role=edge`. Desde
-  el 2026-12-24 (INFRA-1996) (y desde el 2026-12-25, INFRA-2073) son 20 plazas: 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
-  de casa) + 12 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
+  el 2026-12-28 (INFRA-2296) son 24 plazas (20 desde el 2026-12-24 y 25, INFRA-1996 e INFRA-2073): 0 atlantic + 6 x86 (`minRunners: 6`, para los trabajos pesados y la red
+  de casa) + 16 sauvage (solo ligeras, sin daemon de Docker) + 2 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
   2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
   `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
   atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
@@ -178,7 +178,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 - `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
   `maxRunners: 2`, `minRunners: 0`, fijado a sauvage. `work`, `/tmp`, `/var/lib/docker` y los externals van en RAM: el
   md3 no aguanta otro dind. `/tmp` es tmpfs de 4 GiB (INFRA-2194; con 1 GiB fallaban jobs de `arc-k8s` que piden 2, que en
-  ubuntu usan disco). Plazas: 6 x86 + 12 sauvage ligero + 2 sauvage Docker = 20. **Indicador a vigilar: el 2 de
+  ubuntu usan disco). Plazas: 6 x86 + 16 sauvage ligero + 2 sauvage Docker = 24. **Indicador a vigilar: el 2 de
   INFRA-2070 (RAM disponible de sauvage, umbral 15 %)**; antes de subir el tope, medir ese mínimo con el pool lleno.
   Su egreso al clúster lo da `arc-k8s-cluster-egress` (k8s-infra `networking/arc-runners`), por nombre de scale set.
 - Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita

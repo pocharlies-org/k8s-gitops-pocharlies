@@ -86,18 +86,18 @@ class ArcAtlanticCapTest(unittest.TestCase):
             arc_application("arc-k8s")["spec"]["destination"],
         )
 
-    def test_total_capacity_is_twenty(self) -> None:
-        """6 (x86) + 0 (atlantic) + 12 + 2 (sauvage) = 20 (INFRA-2134, 2026-12-26)."""
+    def test_total_capacity_is_twenty_four(self) -> None:
+        """6 (x86) + 0 (atlantic) + 16 + 2 (sauvage) = 24 (INFRA-2296, 2026-12-28)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(self.atlantic["maxRunners"], 0)
-        self.assertEqual(sauvage["maxRunners"], 12)
+        self.assertEqual(sauvage["maxRunners"], 16)
         self.assertEqual(
             self.shared["maxRunners"]
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            20,
+            24,
         )
 
     def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
