@@ -2227,7 +2227,9 @@ spec:
     # ROLLBACK de esto: targetRevision 852b39f8c213c110d546ba32e0d8e03f31d4e4cb.
     # DGX-2548: e7883fc = k8s-ai #496 sobre cb4c950: el rango 0 lee los pesos por el cable con NFSv3 (PV y PVC). Solo sync selectivo.
     # ROLLBACK de esto: targetRevision cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8.
-    targetRevision: e7883fc3fe1bfc3f960406ca09f42165194b1fc0
+    # INFRA-2294: f8c8606 = k8s-ai #499 sobre e7883fc: llm-ds pasa a spark-ds41f-1221. Sync de `ai` pendiente de Dani.
+    # ROLLBACK de esto: targetRevision e7883fc3fe1bfc3f960406ca09f42165194b1fc0.
+    targetRevision: f8c8606bd11161b87c700d92fe0c39eb7f04a4fe
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
