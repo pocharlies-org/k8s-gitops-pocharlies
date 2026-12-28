@@ -352,7 +352,8 @@ jobs:
           path: ${{ runner.temp }}/kubeconform-cache
           # Una caché no se reescribe: clave nueva por run, se parte de la última y así entran los tipos nuevos.
           key: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0
+          # El guion final importa: sin él gana la caché exacta de la clave vieja, no la más reciente.
+          restore-keys: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0-
 
       - name: kubeconform raw manifests
         run: |
