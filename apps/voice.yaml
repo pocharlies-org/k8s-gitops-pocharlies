@@ -45,6 +45,11 @@ spec:
       jsonPointers: ["/spec/replicas"]
     - group: apps
       kind: Deployment
+      name: omnivoice-tts-dgx3
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
       name: stt-turbo
       namespace: llm
       jsonPointers: ["/spec/replicas"]
