@@ -182,7 +182,9 @@ jobs:
         if: ${{ steps.package.outputs.present == 'true' }}
         run: |
           set -euo pipefail
-          if command -v apt-get >/dev/null 2>&1; then
+          if command -v make >/dev/null 2>&1 && command -v g++ >/dev/null 2>&1; then
+            echo "make y g++ ya presentes."
+          elif command -v apt-get >/dev/null 2>&1; then
             if command -v sudo >/dev/null 2>&1; then
               sudo apt-get update
               sudo apt-get install -y --no-install-recommends make g++
@@ -268,6 +270,14 @@ jobs:
       - name: Install YAML and Kubernetes tools
         run: |
           set -euo pipefail
+
+          # INFRA-2315: la imagen ci-runner ya las trae; si falta una o cambia la versión, se bajan.
+          if [ "$(kustomize version 2>/dev/null)" = v5.5.0 ] \
+            && [ "$(kubeconform -v 2>/dev/null)" = "$KUBECONFORM_VERSION" ] \
+            && python3 -m yamllint --version 2>/dev/null | grep -q ' 1\.37\.1$'; then
+            echo "Herramientas ya presentes en la imagen del runner."
+            exit 0
+          fi
 
           mkdir -p "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
