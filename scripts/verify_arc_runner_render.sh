@@ -275,7 +275,7 @@ def scheduler_eligible(pod_spec: dict, labels: dict[str, str]) -> bool:
 
 
 shared_set, shared_spec = validate_common(
-    "arc-k8s", 6, selector=expected_selector_shared
+    "arc-k8s", 3, selector=expected_selector_shared
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
 # extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
@@ -339,8 +339,8 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
 # arc-k8s-sauvage (2026-11-16, INFRA-1397): 16 runners fijados a sauvage, con la
 # etiqueta arc-k8s-light, las 16 calientes (INFRA-2314). Junto a
 # arc-k8s-sauvage-docker es el unico que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 6 + 16 + 2 = 24 (INFRA-2296, 2026-12-28). Calientes:
-# atlantic 0 / x86 6 / sauvage 16.
+# en RAM lo pone la memoria. 0 + 3 + 16 + 5 = 24 (INFRA-2325, 2026-12-28). Calientes:
+# atlantic 0 / x86 3 / sauvage 16.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
     "kubernetes.io/hostname": "sauvage",
@@ -361,7 +361,7 @@ assert sauvage_set["spec"]["minRunners"] == sauvage_set["spec"]["maxRunners"]
 # 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86.
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
 assert shared_set["spec"]["minRunners"] > atlantic_set["spec"]["minRunners"]
-assert shared_set["spec"]["minRunners"] == 6
+assert shared_set["spec"]["minRunners"] == 3
 assert sauvage_spec["tolerations"] == [
     {"effect": "PreferNoSchedule", "key": "pool", "operator": "Equal", "value": "dev"},
     {"effect": "NoSchedule", "key": "role", "operator": "Equal", "value": "edge"},
@@ -370,7 +370,7 @@ assert (
     shared_set["spec"]["maxRunners"]
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
-    + 2  # arc-k8s-sauvage-docker (INFRA-2134), validado abajo
+    + 5  # arc-k8s-sauvage-docker (INFRA-2134), validado abajo
     == 24
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
@@ -388,7 +388,7 @@ assert set(sauvage_volumes) == {"hook-fork", "work", "tmp"}
 # no puede perder los volumenes en RAM que dejan el HDD fuera.
 docker_set, docker_spec = validate_common(
     "arc-k8s-sauvage-docker",
-    2,
+    5,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,

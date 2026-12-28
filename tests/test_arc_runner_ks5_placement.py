@@ -69,24 +69,24 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_16_sauvage_plus_2_docker(self) -> None:
-        """24 plazas (INFRA-2296, 2026-12-28): 6 en arc-k8s (solo x86, min 6,
+    def test_runner_pool_is_3_shared_plus_0_atlantic_plus_16_sauvage_plus_5_docker(self) -> None:
+        """24 plazas (INFRA-2325, 2026-12-28): 3 en arc-k8s (solo x86, min 3,
         para los trabajos pesados), 0 en arc-k8s-atlantic, 16 en
-        arc-k8s-sauvage y 2 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
+        arc-k8s-sauvage y 5 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
         atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
         sauvage = rest.split("name: arc-skills-eval", 1)[0]
         # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
         # y un assert de subcadena a secas se auto-contradice con dos digitos.
-        self.assertIn("maxRunners: 6\n", shared)
-        self.assertIn("minRunners: 6\n", shared)
+        self.assertIn("maxRunners: 3\n", shared)
+        self.assertIn("minRunners: 3\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
         self.assertIn("maxRunners: 16\n", sauvage)
-        self.assertIn("maxRunners: 2\n", sauvage)
+        self.assertIn("maxRunners: 5\n", sauvage)
         self.assertIn("minRunners: 16\n", sauvage)
-        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 4", "maxRunners: 3"):
+        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4"):
             self.assertNotIn(f"{stale}\n", shared)
         # atlantic y sauvage ya no tienen sus topes de la primera version (8)
         self.assertNotIn("maxRunners: 8\n", atlantic)
