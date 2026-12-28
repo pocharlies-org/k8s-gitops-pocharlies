@@ -69,9 +69,9 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_12_sauvage_plus_2_docker(self) -> None:
-        """20 plazas (INFRA-2073, 2026-12-25): 6 en arc-k8s (solo x86, min 6,
-        para los trabajos pesados), 0 en arc-k8s-atlantic, 12 en
+    def test_runner_pool_is_6_shared_plus_0_atlantic_plus_16_sauvage_plus_2_docker(self) -> None:
+        """24 plazas (INFRA-2296, 2026-12-28): 6 en arc-k8s (solo x86, min 6,
+        para los trabajos pesados), 0 en arc-k8s-atlantic, 16 en
         arc-k8s-sauvage y 2 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
