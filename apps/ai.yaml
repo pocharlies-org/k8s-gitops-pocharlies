@@ -2229,7 +2229,10 @@ spec:
     # ROLLBACK de esto: targetRevision cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8.
     # INFRA-2294: f8c8606 = k8s-ai #499 sobre e7883fc: llm-ds pasa a spark-ds41f-1221. Sync de `ai` pendiente de Dani.
     # ROLLBACK de esto: targetRevision e7883fc3fe1bfc3f960406ca09f42165194b1fc0.
-    targetRevision: f8c8606bd11161b87c700d92fe0c39eb7f04a4fe
+    # INFRA-2294: 115e0057 = k8s-ai #503 sobre f8c8606: llm-ds con 12 plazas y 3,75 GiB de KV para que quepa la voz.
+    # Sync de `ai` pendiente de Dani (reinicia el residente).
+    # ROLLBACK de esto: targetRevision f8c8606bd11161b87c700d92fe0c39eb7f04a4fe.
+    targetRevision: 115e00577e4404c3930b159963a08d3f596e0dfe
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
