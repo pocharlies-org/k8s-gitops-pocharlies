@@ -647,7 +647,7 @@ spec:
                     mountPath: /home/runner/externals
             containers:
               - name: runner
-                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cuatro.
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
                 image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
@@ -785,7 +785,13 @@ spec:
         # 2026-12-26 devops · INFRA-2134 (ACTUALIZA el bloque anterior): 14 -> 12,
         # deja la RAM a los 2 runners de arc-k8s-sauvage-docker. Las plazas siguen
         # siendo 20 = atlantic 0 + x86 6 + sauvage 12 + sauvage-docker 2.
-        maxRunners: 12
+        # 2026-12-28 devops · INFRA-2296 (ACTUALIZA el bloque anterior): 12 -> 16.
+        # Los jobs ligeros de los reusables pasan a pedir `arc-k8s-sauvage` y dejan
+        # de caer en ubuntu (32 % de sus jobs en 48 h). Medido 14:43Z, 24 h: RAM
+        # disponible minima de sauvage 42,5 %, CPU p95 63 %; 4 x 4,25 GiB de pico
+        # la dejarian en ~29 %, sobre el umbral del 15 %. 24 plazas = atlantic 0 +
+        # x86 6 + sauvage 16 + sauvage-docker 2.
+        maxRunners: 16
         minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
@@ -829,7 +835,7 @@ spec:
                 value: edge
             containers:
               - name: runner
-                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cuatro.
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
                 image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
                 imagePullPolicy: IfNotPresent
                 command: ["/home/runner/run.sh"]
@@ -1080,6 +1086,121 @@ spec:
                 emptyDir:
                   medium: Memory
                   sizeLimit: 2Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# arc-k8s-despliegue (INFRA-2307): dos plazas reservadas para publicar y desplegar
+# (x86-host-runtime deploy.yml, charlies-harness publicar-version.yml y
+# pin-harness-ref.yml). Es otra etiqueta, no parte del pool `arc-k8s`: una prueba
+# no la pide nunca, porque ocuparia justo la plaza que esto reserva. Sin Docker.
+# Egreso (SSH al x86): `arc-k8s-cluster-egress`, k8s-infra networking/arc-runners.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-despliegue
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-despliegue
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-12-28 dani · INFRA-2307. Publicar el harness espero 32 min para 15 s
+        # de trabajo y el despliegue del x86 5-7 min para 30 s: compartian plaza con
+        # las pruebas. min = max: siempre calientes, sin esperar al arranque. En
+        # sauvage porque ubuntu va al 99 % de CPU; su md3 (HDD, 86 % de uso en
+        # mediana) no lo nota: `work` y /tmp van en RAM. Medido en 12 h: RAM
+        # disponible minima 45 %; estos dos piden 1 GiB y no pasan de 4.
+        maxRunners: 2
+        minRunners: 2
+        runnerScaleSetName: arc-k8s-despliegue
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: sauvage
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+              - effect: NoSchedule
+                key: role
+                operator: Equal
+                value: edge
+            containers:
+              - name: runner
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:48c00f08513c6f1c912d8979b159e300d3efda371194cccc33382ed09f4a06ee
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "512Mi"
+                    ephemeral-storage: "1Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "2Gi"
+                    ephemeral-storage: "4Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: tmp
+                    mountPath: /tmp
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 1Gi
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 512Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners

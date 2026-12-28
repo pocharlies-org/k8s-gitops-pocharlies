@@ -636,6 +636,9 @@ patches:
         value: { <<: *voice-replicas, name: stt-turbo }
       - op: add
         path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: omnivoice-tts-dgx3 }  # DGX-2548: el TTS de creative
+      - op: add
+        path: /spec/ignoreDifferences/-
         value: { <<: *voice-replicas, name: omnivoice-tts-cpu }
       - op: add
         path: /spec/ignoreDifferences/-

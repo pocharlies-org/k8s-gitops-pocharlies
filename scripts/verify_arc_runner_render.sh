@@ -41,6 +41,7 @@ for name in (
     "arc-k8s-atlantic",
     "arc-k8s-sauvage",
     "arc-k8s-sauvage-docker",
+    "arc-k8s-despliegue",
     "arc-skills-eval",
     "arc-manifestguard",
     "arc-llm-cache",
@@ -55,7 +56,7 @@ for name in (
     (output / f"{name}.values.yaml").write_text(yaml.safe_dump(values), encoding="utf-8")
 PY
 
-for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-k8s-sauvage-docker arc-skills-eval arc-manifestguard arc-llm-cache; do
+for release in arc-k8s arc-k8s-atlantic arc-k8s-sauvage arc-k8s-sauvage-docker arc-k8s-despliegue arc-skills-eval arc-manifestguard arc-llm-cache; do
   helm template "${release}" "${CHART}" \
     --version "${CHART_VERSION}" \
     --namespace arc-runners \
@@ -335,10 +336,10 @@ for name, kind in (("runner", "containers"), ("dind", "initContainers")):
         if field != "cpu":
             assert atl_req[field] == shared_req[field], (name, field)
 
-# arc-k8s-sauvage (2026-11-16, INFRA-1397): 12 runners fijados a sauvage, con la
+# arc-k8s-sauvage (2026-11-16, INFRA-1397): 16 runners fijados a sauvage, con la
 # etiqueta arc-k8s, sin runners calientes (ultimo recurso del pool). Junto a
 # arc-k8s-sauvage-docker es el unico que tolera role=edge. El tope fue 3 por su md3 (HDD); con los volumenes
-# en RAM lo pone la memoria. 0 + 6 + 12 + 2 = 20 (INFRA-2134, 2026-12-26). La prioridad
+# en RAM lo pone la memoria. 0 + 6 + 16 + 2 = 24 (INFRA-2296, 2026-12-28). La prioridad
 # atlantic > x86 > sauvage se aproxima con runners calientes: min 0 / min 6 / 0.
 expected_selector_sauvage = {
     "kubernetes.io/arch": "amd64",
@@ -346,7 +347,7 @@ expected_selector_sauvage = {
 }
 sauvage_set, sauvage_spec = validate_common(
     "arc-k8s-sauvage",
-    12,
+    16,
     selector=expected_selector_sauvage,
     hostname_pinned=True,
     edge_tolerated=True,
@@ -374,7 +375,7 @@ assert (
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
     + 2  # arc-k8s-sauvage-docker (INFRA-2134), validado abajo
-    == 20
+    == 24
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
@@ -402,6 +403,26 @@ assert [c["name"] for c in docker_spec["initContainers"]] == ["init-dind-externa
 docker_volumes = {volume["name"]: volume.get("emptyDir") for volume in docker_spec["volumes"]}
 for name in ("work", "tmp", "docker-data", "dind-externals"):
     assert docker_volumes[name]["medium"] == "Memory", name
+
+# arc-k8s-despliegue (INFRA-2307): 2 plazas siempre calientes solo para publicar y
+# desplegar. Sin `scaleSetLabels`: la unica etiqueta es su nombre, asi que ningun
+# job de `arc-k8s` ni `arc-k8s-light` puede ocuparlas.
+deploy_set, deploy_spec = validate_common(
+    "arc-k8s-despliegue",
+    2,
+    selector=expected_selector_sauvage,
+    hostname_pinned=True,
+    edge_tolerated=True,
+)
+assert deploy_set["spec"]["runnerScaleSetName"] == "arc-k8s-despliegue"
+assert "runnerScaleSetLabels" not in deploy_set["spec"]
+assert deploy_set["spec"]["minRunners"] == 2
+assert deploy_spec.get("initContainers", []) == []
+assert [container["name"] for container in deploy_spec["containers"]] == ["runner"]
+assert deploy_spec["containers"][0]["image"] == ci_runner_image
+deploy_volumes = {volume["name"]: volume.get("emptyDir") for volume in deploy_spec["volumes"]}
+for name in ("work", "tmp"):
+    assert deploy_volumes[name]["medium"] == "Memory", name
 
 # arc-skills-eval (SC-3635, security 2026-10-29): evaluacion de skills externas
 # (codigo de terceros en DinD). Fijado duro a atlantic; el egress lo acota la
@@ -550,7 +571,7 @@ eligibility_matrix = {
 # arc-k8s (INFRA-960, 2026-11-16): pool cpu SIN atlantic (required NotIn por
 # hostname; sus 4 plazas son arc-k8s-atlantic) y SIN sauvage (no tolera
 # role=edge: su md3 HDD se satura con arranques en frio, INFRA-1397): solo
-# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (12 plazas):
+# ubuntu (x86). arc-k8s-atlantic: solo atlantic. arc-k8s-sauvage (16 plazas):
 # solo sauvage y tolerando role=edge.
 # arc-skills-eval (SC-3635): SOLO atlantic (node-pool=ovh-heavy); en cualquier
 # otro nodo hace cola. Es el aislamiento pedido, no un defecto.

@@ -97,16 +97,16 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 
-    def test_cap_is_twelve_and_total_is_twenty(self) -> None:
+    def test_cap_is_sixteen_and_total_is_twenty_four(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
-        self.assertEqual(self.sauvage["maxRunners"], 12)
+        self.assertEqual(self.sauvage["maxRunners"], 16)
         self.assertEqual(self.shared["maxRunners"], 6)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            20,
+            24,
         )
 
     def test_sauvage_set_is_the_last_resort_with_no_warm_runners(self) -> None:
@@ -206,6 +206,23 @@ class ArcSauvageCapTest(unittest.TestCase):
         self.assertIn(
             {"name": "docker-data", "mountPath": "/var/lib/docker"}, dind["volumeMounts"]
         )
+
+    def test_deploy_set_is_reserved_and_never_serves_the_shared_labels(self) -> None:
+        """INFRA-2307: 2 plazas calientes para publicar y desplegar. Si registrara
+        `arc-k8s` o `arc-k8s-light`, las pruebas ocuparian la reserva."""
+        deploy = arc_values("arc-k8s-despliegue")
+        self.assertEqual((deploy["minRunners"], deploy["maxRunners"]), (2, 2))
+        self.assertEqual(deploy["runnerScaleSetName"], "arc-k8s-despliegue")
+        self.assertNotIn("scaleSetLabels", deploy)
+        spec = deploy["template"]["spec"]
+        for key in ("affinity", "nodeSelector", "tolerations"):
+            self.assertEqual(spec[key], self.sauvage_spec[key], key)
+        self.assertNotIn("initContainers", spec)
+        ours, light = spec["containers"][0], self.sauvage_spec["containers"][0]
+        for key in ("image", "command", "volumeMounts"):
+            self.assertEqual(ours[key], light[key], key)
+        on_disk = [v["name"] for v in spec["volumes"] if v.get("emptyDir") == {}]
+        self.assertEqual(on_disk, [])
 
     def test_sauvage_cap_carries_a_dated_comment(self) -> None:
         """Como arc-k8s: el bloque de comentarios justo encima de maxRunners
