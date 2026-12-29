@@ -57,6 +57,9 @@ devicePlugin:
       # la clave NO cambia: es la label del nodo, y esa label no la pone GitOps — cambiarla
       # dejaría el nodo sin config (fail closed) hasta relabelizarlo a mano.
       # INFRA-2229 (27-12): 5 -> 6, para que hs-embed-1 y hs-rerank-1 (INFRA-2210) tengan slot.
+      # INFRA-2229 (29-12): 6 -> 7. stt-turbo (INFRA-2313, decisión de Dani del 28-12) se sumó
+      # como quinto inquilino de la RTX el 29-12 a las 03:14Z y ocupa el sexto slot; con 6
+      # quedaba 1 libre y la ficha pide 2 para hs-embed-1 y hs-rerank-1. Con 7 quedan 2.
       # Un slot no reserva VRAM: entrar en la RTX sigue pasando por rtx-gpu-tenants-only (k8s-infra).
       rtx-timeslice-4: |-
         version: v1
@@ -68,7 +71,7 @@ devicePlugin:
             failRequestsGreaterThanOne: true
             resources:
               - name: nvidia.com/gpu
-                replicas: 6
+                replicas: 7
     default: ""
     name: dgx-device-plugin-config
   enabled: true
