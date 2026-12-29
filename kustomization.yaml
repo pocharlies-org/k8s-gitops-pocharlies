@@ -97,7 +97,6 @@ resources:
   - apps/synapse-plugin-bajo-pedido.yaml
   - apps/synapse-sre-foundation.yaml
   - apps/synapse2.yaml
-  - apps/syn45-prueba.yaml
   - apps/teslamate.yaml
   - apps/tomorrowland.yaml
   - apps/company-crm.yaml
