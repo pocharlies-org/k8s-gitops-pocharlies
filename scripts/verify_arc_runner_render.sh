@@ -358,9 +358,10 @@ assert sauvage_set["spec"]["minRunners"] == sauvage_set["spec"]["maxRunners"]
 # Calentamiento: atlantic (min == max, tope que su CPU aguanta), x86 y, desde
 # INFRA-2314, sauvage entero. INFRA-1424 subio x86 a 6: la oleada del CI de
 # dgx-infra ya son 13 jobs y atlantic no puede crecer de 4 sin quedarse al
-# 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86.
+# 96-99 % (INFRA-1397), asi que el resto del calentamiento va al x86 (a 0
+# desde INFRA-2355, como atlantic: los calientes que quedan son sauvage y
+# los 3 de sauvage-docker).
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-assert shared_set["spec"]["minRunners"] >= atlantic_set["spec"]["minRunners"]
 assert shared_set["spec"]["minRunners"] == 0  # INFRA-2355: 3 -> 0
 assert sauvage_spec["tolerations"] == [
     {"effect": "PreferNoSchedule", "key": "pool", "operator": "Equal", "value": "dev"},

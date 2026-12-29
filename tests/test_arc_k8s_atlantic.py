@@ -100,10 +100,10 @@ class ArcAtlanticCapTest(unittest.TestCase):
             24,
         )
 
-    def test_atlantic_has_no_runners_and_x86_keeps_the_warm_ones(self) -> None:
+    def test_atlantic_and_x86_have_no_runners_and_sauvage_keeps_the_warm_ones(self) -> None:
         """Calentamiento repartido (ARC no tiene prioridad explicita): atlantic
-        min == max (0 desde el 2026-12-22: ahogaba el pod de sesiones, INFRA-1397), x86 3 desde
-        INFRA-2325 (ubuntu sin CPU), sauvage las 16 (INFRA-2314)."""
+        min == max (0 desde el 2026-12-22: ahogaba el pod de sesiones, INFRA-1397), x86 min == max
+        (0 desde INFRA-2355; 3 desde INFRA-2325), sauvage las 16 (INFRA-2314)."""
         sauvage = arc_values("arc-k8s-sauvage")
         self.assertEqual(self.atlantic["minRunners"], 0)
         self.assertEqual(self.atlantic["minRunners"], self.atlantic["maxRunners"])

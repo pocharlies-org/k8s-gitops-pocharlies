@@ -167,8 +167,6 @@ class ArcSauvageCapTest(unittest.TestCase):
             [c["name"] for c in expected["initContainers"]], ["init-dind-externals", "dind"]
         )
         runner = expected["containers"][0]
-        # INFRA-2355: 1Gi, no 2Gi (cede 16 GiB de memoria pedida en sauvage).
-        runner["resources"]["requests"]["memory"] = "1Gi"
         runner["resources"]["limits"]["cpu"] = "8"  # INFRA-2314
         docker_env = ("DOCKER_HOST", "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS")
         runner["env"] = [e for e in runner["env"] if e["name"] not in docker_env]
