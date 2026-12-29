@@ -93,7 +93,9 @@ workspace de quien llama, y `check-workflow-pins.py` lo rechazaría. Los inputs 
 interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo;
 `arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Los jobs ligeros
 de los reusables piden `arc-k8s-sauvage`, que solo sirve sauvage (INFRA-2296): `arc-k8s-light` también cae en ubuntu, que
-no tiene margen. Si sauvage cae, esos jobs esperan en cola; no desbordan. El reusable los manda allí
+no tiene margen. Los jobs propios sin Docker y ligeros (menos de 2 min) también piden `arc-k8s-sauvage` en su repo
+(INFRA-2299, una PR por repo); los pesados, con Docker o de imagen/release se quedan en `arc-k8s`. Si sauvage cae, esos
+jobs esperan en cola; no desbordan. El reusable los manda allí
 aunque el llamante pida `runner: arc-k8s-light`; un llamante que fije el reusable a un SHA anterior no lo recibe. Node solo donde hace
 falta (duplicados), verificado por sha256.
 
