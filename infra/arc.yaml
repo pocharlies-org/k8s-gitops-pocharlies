@@ -236,7 +236,14 @@ spec:
         # Los runners usaban 6,7 nucleos de media; restando 3 plazas quedaba en
         # 0 % (6 h) y 2 % (24 h), y con 4 plazas en 3 % y 8 %. Las 3 pasan a
         # arc-k8s-sauvage-docker: el total con Docker sigue en 8.
-        maxRunners: 3
+        # 2026-12-29 devops · INFRA-2355: 3 -> 0. La CPU de ubuntu seguia
+        # fuera de objetivo (SC-8902): media 24 h 79,8 %, 45,6 % del tiempo
+        # por encima del 90 %; los 3 runners gastaban 8,2 nucleos de media en
+        # 24 h. Las 3 plazas pasan a arc-k8s-sauvage-docker (5 -> 8): mismas
+        # 24 plazas, todas fuera de ubuntu. Atlantic no vale (75,4 % de CPU
+        # media y 25,1 % del tiempo sobre 90 %); los ks5 son control plane.
+        # El scale set se conserva a 0 (no adquiere jobs), como atlantic.
+        maxRunners: 0
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
@@ -250,7 +257,8 @@ spec:
         # instante. Coste: 2 x (100m+50m CPU, 1,5 Gi) de requests sobre atlantic +
         # x86, despreciable frente al tope de 32. 2 -> 4 -> 6: INFRA-1424,
         # ver el bloque de arriba.
-        minRunners: 3
+        # 2026-12-29 devops · INFRA-2355: 3 -> 0, con maxRunners.
+        minRunners: 0
         runnerScaleSetName: arc-k8s
         # 2026-11-17 dani · INFRA-1437: `scaleSetLabels` se IMPONE a la
         # etiqueta por defecto (el nombre), asi que aqui va `arc-k8s` explicito
@@ -869,7 +877,11 @@ spec:
                     # cuentan en este cgroup (limite, 8Gi). Pico por pod en 7
                     # dias: p50 334Mi, p95 2595Mi, maximo 5121Mi. Se acepta que
                     # el que pase de 2Gi sea de los primeros desalojables.
-                    memory: "2Gi"
+                    # INFRA-2355: 2Gi -> 1Gi. Las 8 plazas con Docker de
+                    # sauvage (3 x 3069 Mi cada una) piden en el mismo nodo;
+                    # estos 16 pods piden 1Gi (uso medido p50 674Mi) y ceden
+                    # 16 GiB de memoria pedida. El limite sigue en 8Gi.
+                    memory: "1Gi"
                     # INFRA-972: what a job writes outside `work` and `/tmp`
                     # (the npm cache) lands on the node's root disk. Bounded
                     # so one job cannot wedge md3.
@@ -951,8 +963,18 @@ spec:
         # 27 GiB (21 %) y el indicador 2 de INFRA-2070 salta por debajo del 15 %;
         # a cambio `arc-k8s-sauvage` baja de 14 a 12. Subirlo exige medir esa RAM.
         # 2026-12-28 devops · INFRA-2325: 2 -> 5 (las 3 plazas que salen de x86).
-        maxRunners: 5
-        minRunners: 0
+        # 2026-12-29 devops · INFRA-2355: 5 -> 8, las 3 ultimas plazas de
+        # ubuntu (arc-k8s 3 -> 0); el total del pool sigue en 24. Memoria
+        # pedida de sauvage: 101709 Mi de 128763 Mi antes; con esto 106209 Mi
+        # sin tocar nada mas, asi que a la vez el request de los pods de
+        # arc-k8s-sauvage baja de 2Gi a 1Gi (16 GiB menos): 8 x 3069 Mi +
+        # 16 x 1024 Mi + resto = 95046 Mi (74 %). RAM real disponible de
+        # sauvage en 7 dias: minimo 35,3 %; con 3 runners mas de 4,25 GiB de
+        # pico queda ~25 %, sobre el umbral del 15 % (indicador 2 de
+        # INFRA-2070). minRunners 3: los trabajos pesados con dind ya no tienen
+        # ubuntu detras y no deben pagar el arranque en frio.
+        maxRunners: 8
+        minRunners: 3
         runnerScaleSetName: arc-k8s-sauvage-docker
         scaleSetLabels:
           - arc-k8s

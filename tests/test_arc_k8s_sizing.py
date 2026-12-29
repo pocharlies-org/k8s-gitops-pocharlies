@@ -54,8 +54,10 @@ class ArcK8sSizingTest(unittest.TestCase):
         self.values = yaml.safe_load(self.values_text)
 
     def test_max_runners_is_an_int(self) -> None:
+        """0 desde INFRA-2355 (2026-12-29): sus 3 plazas pasan a
+        arc-k8s-sauvage-docker, que valida test_arc_k8s_sauvage.py."""
         self.assertIsInstance(self.values["maxRunners"], int)
-        self.assertGreater(self.values["maxRunners"], 0)
+        self.assertGreaterEqual(self.values["maxRunners"], 0)
 
     def test_min_runners_is_defined(self) -> None:
         self.assertIn("minRunners", self.values)
