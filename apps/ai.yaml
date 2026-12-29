@@ -2232,7 +2232,10 @@ spec:
     # INFRA-2294: 115e0057 = k8s-ai #503 sobre f8c8606: llm-ds con 12 plazas y 3,75 GiB de KV para que quepa la voz.
     # Sync de `ai` pendiente de Dani (reinicia el residente).
     # ROLLBACK de esto: targetRevision f8c8606bd11161b87c700d92fe0c39eb7f04a4fe.
-    targetRevision: 115e00577e4404c3930b159963a08d3f596e0dfe
+    # INFRA-2294: e081fee0 = k8s-ai #509 sobre 115e0057: llm-ds vuelve a 16 plazas con 3,75 GiB de KV (orden de Dani).
+    # Sync de `ai` pendiente de Dani (reinicia el residente).
+    # ROLLBACK de esto: targetRevision 115e00577e4404c3930b159963a08d3f596e0dfe.
+    targetRevision: e081fee0b31e64d2cf45c1f0a607ef2d2ebd9023
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
