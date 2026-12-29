@@ -20,6 +20,10 @@ on:
       pnpm_version:
         type: string
         default: "8.15.0"
+      ref:
+        description: "Ref del repo llamante que se prueba (vacío: la del run). INFRA-2316."
+        type: string
+        default: ""
       app_path:
         type: string
         default: "."
@@ -77,6 +81,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Detect package.json
         id: package
@@ -182,7 +188,9 @@ jobs:
         if: ${{ steps.package.outputs.present == 'true' }}
         run: |
           set -euo pipefail
-          if command -v apt-get >/dev/null 2>&1; then
+          if command -v make >/dev/null 2>&1 && command -v g++ >/dev/null 2>&1; then
+            echo "make y g++ ya presentes."
+          elif command -v apt-get >/dev/null 2>&1; then
             if command -v sudo >/dev/null 2>&1; then
               sudo apt-get update
               sudo apt-get install -y --no-install-recommends make g++
@@ -239,6 +247,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          # INFRA-2317: las reglas de contratos (abajo) comparan con el commit anterior.
+          fetch-depth: 0
 
       # INFRA-2317: los pasos viven en la accion `manifiestos`, que tambien usan los jobs `comprobaciones` de los repos.
       - name: Check out the manifests framework
@@ -257,6 +269,76 @@ jobs:
           python_version: ${{ inputs.python_version }}
           framework_repo_token: ${{ secrets.FRAMEWORK_REPO_TOKEN }}
 
+      # INFRA-2317: «Contract surface» va aquí, sin gastar otro runner; el job `contracts` solo corre cuando `manifests` no
+      # corre. Los pasos son los suyos, con `!cancelled()`: un fallo del lint no deja el contrato sin mirar.
+      # tests/test_reusable_ci_contracts.py exige que las dos copias digan lo mismo.
+      - name: Detect CONTRACTS.yaml
+        id: detect
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f CONTRACTS.yaml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No CONTRACTS.yaml; this repo declares no contract surface."
+          fi
+
+      - name: Check out the contract checker
+        if: ${{ !cancelled() && (steps.detect.outputs.present == 'true' || (github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false')) }}
+        id: checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          token: ${{ github.token }}
+          persist-credentials: false
+          path: .contracts-checker
+
+      - name: Forbid GitHub runners in private repositories
+        if: ${{ !cancelled() && github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false' }}
+        env:
+          RUNNER_ENV: ${{ runner.environment }}
+        run: python3 .contracts-checker/scripts/private_runners.py .github/workflows
+
+      - name: Enforce the contract rules
+        if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
+        run: |
+          set -euo pipefail
+          checker=.contracts-checker/scripts/check-contracts.py
+          if [ ! -f "$checker" ]; then
+            echo "CONTRACTS.yaml is present but the pinned checker could not be fetched"
+            exit 1
+          fi
+          wheel="$RUNNER_TEMP/pyyaml-6.0.3.whl"
+          yaml_lib="$RUNNER_TEMP/contracts-yaml"
+          curl --retry 3 --retry-all-errors -fsSL \
+            "https://files.pythonhosted.org/packages/71/60/917329f640924b18ff085ab889a11c763e0b573da888e8404ff486657602/pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl" \
+            -o "$wheel"
+          echo "b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d  $wheel" | sha256sum --check --strict
+          mkdir -p "$yaml_lib"
+          python3 -m zipfile -e "$wheel" "$yaml_lib"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            if ! echo "$PR_BASE_SHA" | grep -Eq '^[0-9a-f]{40}$' || ! echo "$PR_HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "Pull request range does not contain full Git commit SHAs"
+              exit 1
+            fi
+            range="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ -n "${GITHUB_EVENT_BEFORE:-}" ] && [ "${GITHUB_EVENT_BEFORE}" != "0000000000000000000000000000000000000000" ]; then
+            range="${GITHUB_EVENT_BEFORE}..${GITHUB_SHA}"
+          else
+            range=""
+          fi
+          if [ -n "$range" ]; then
+            PYTHONPATH="$yaml_lib" python3 "$checker" --repo . --range "$range"
+          else
+            # First push of a branch: validate the tree, skip the push rules.
+            PYTHONPATH="$yaml_lib" python3 "$checker" --repo .
+          fi
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
   docker:
     name: Build images
     # INFRA-2089: el build necesita Harbor (LAN) y secretos; `runner: ubuntu-*` no lo saca de ARC.
@@ -267,6 +349,8 @@ jobs:
       HARBOR_USER: ${{ secrets.HARBOR_USER }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install verified Node.js
         env:
@@ -377,12 +461,15 @@ jobs:
 
   contracts:
     name: Contract surface
+    # INFRA-2317: con `run_kustomize` los pasos van en `manifests`. El `if` mira la entrada y no el resultado de `manifests`.
+    if: ${{ !inputs.run_kustomize }}
     # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
     runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref }}
           # The push rules compare against the previous commit, so a shallow
           # clone of depth 1 cannot see what actually changed.
           fetch-depth: 0

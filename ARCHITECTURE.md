@@ -66,7 +66,7 @@ El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es 
 | Guard de tests fuera de la CI | `reusable-tests-en-ci.yml` (lógica en `scripts/tests_en_ci.py`, INFRA-1654): un test que toca la PR y no ejecuta ningún `run:`, o una lista de tests a mano en un workflow tocado, falla | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/tests-en-ci.yml` |
 | Guard de tamaño de imágenes | `reusable-image-guard.yml` (lógica en `scripts/image-guard.py` + `tests/test_image_guard.py`, INFRA-536 C4/INFRA-1298; hadolint y crane como imágenes fijadas por digest, `--platform` siempre; línea base `docs/images/sizes-baseline.json` de `k8s-infra-pocharlies@main` — una entrada con marcador `sin_dato` en `comprimido` se trata como sin línea base: se propone, no falla; secretos opcionales `HARBOR_USER`/`HARBOR_PASSWORD` — el consumidor los pasa y el guard hace login en el registry de la imagen antes de medir con crane, INFRA-1363) | `.github/workflows/`, `scripts/`, `tests/` | repos con imagen propia, llamado fijado por SHA (`pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-image-guard.yml@{sha}`) |
 | Regla de pins | `scripts/check-workflow-pins.py` | `scripts/` | CI de este repo y consumidores |
-| Guarda de runner en repos privados | `scripts/private_runners.py` (INFRA-2089): falla en un privado de `pocharlies-org` que pida un runner de GitHub | `scripts/` | `reusable-ci.yml` (job `contracts`) y `reusable-duplicados.yml`; `check-workflow-pins.py` exige las dos llamadas |
+| Guarda de runner en repos privados | `scripts/private_runners.py` (INFRA-2089): falla en un privado de `pocharlies-org` que pida un runner de GitHub | `scripts/` | `reusable-ci.yml` (job `manifests`, o `contracts` si `run_kustomize` es `false`; INFRA-2317) y `reusable-duplicados.yml`; `check-workflow-pins.py` exige las dos llamadas |
 | Chequeo de contratos | `scripts/check-contracts.py` | `scripts/` | hook global y CI de todos los repos |
 | Marco de `pr-review` | `reusable-pr-review.yml` + `scripts/{review-{context,distribute,health},pr-agent-auth-check}.py` y `review_http.py`, esquema `schemas/pr_review.v1.json`, `.github/actions/llm-review/review.py` (emisor del marcador v3) y la acción `.github/actions/notify-telegram` | `.github/`, `scripts/`, `schemas/` | revisión de PRs de la org (cable vía `templates/ci/pr-review.yml`; docs en `docs/ci-pr-review.md`); dos motores por `inputs.engine`, uno solo por evento: `pr-agent` y `juez` (F4a de INFRA-334 retiró el modo propio, con 0 repos usándolo, medido; SC-2182; el de por defecto, contrasta el PR con los criterios de su ticket y publica el marcador v3 `ci.llm-review-bot.marcador.v3` (`veredicto` PASA, NO_PASA, EN_ESPERA o SIN_VEREDICTO; `juez` primario, respaldo o codigo), que lee `company-aprobar` del x86; el v2 queda deprecado y el lector lo sigue leyendo; el fixture `tests/fixtures/juez/marcador-v3.json` es idéntico en los dos repos. SC-2285: puertas previas sin LLM (borrador, ticket sin criterios, criterio de otro repo), etiquetas del spec, `➖ evidencia no disponible` y verificación con el fichero completo del head antes de vetar (anota la discrepancia, nunca desbloquea); SC-2331: el juez es consultivo — el veredicto lo deciden solo los criterios (los hallazgos del modelo van a «Observaciones» y no deciden; un ❌ por ausencia cuyo criterio no nombra un fichero, test ni el CI del repo es ➖ «no demostrable en el diff»), el comentario abre con «consultivo: no bloquea el merge» y el job nunca sale rojo por un veredicto (solo si el marcador no se pudo publicar; EN_ESPERA, SIN_VEREDICTO y el NO_PASA del respaldo abren con «PENDIENTE — no es una aprobación»). [DECISION: k8s-gitops-pocharlies: el emisor del marcador v3 es .github/actions/llm-review/review.py]); `pr-agent-auth-check.py` es el ÚNICO sitio que decide credencial rota (401/403) de PR-Agent, solo sobre líneas ERROR/WARNING/CRITICAL o traceback (INFRA-620) |
 | Cable por repo | `templates/ci/*.yml` (`duplicados`, `pr-review`, `alibaba-key-guard`, `tests-en-ci`) | `templates/ci/` | cada repo lo copia a `.github/workflows/<job>.yml` |
@@ -93,7 +93,9 @@ workspace de quien llama, y `check-workflow-pins.py` lo rechazaría. Los inputs 
 interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo;
 `arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Los jobs ligeros
 de los reusables piden `arc-k8s-sauvage`, que solo sirve sauvage (INFRA-2296): `arc-k8s-light` también cae en ubuntu, que
-no tiene margen. Si sauvage cae, esos jobs esperan en cola; no desbordan. El reusable los manda allí
+no tiene margen. Los jobs propios sin Docker y ligeros (menos de 2 min) también piden `arc-k8s-sauvage` en su repo
+(INFRA-2299, una PR por repo); los pesados, con Docker o de imagen/release se quedan en `arc-k8s`. Si sauvage cae, esos
+jobs esperan en cola; no desbordan. El reusable los manda allí
 aunque el llamante pida `runner: arc-k8s-light`; un llamante que fije el reusable a un SHA anterior no lo recibe. Node solo donde hace
 falta (duplicados), verificado por sha256.
 
@@ -108,7 +110,7 @@ falta (duplicados), verificado por sha256.
 - `private_runners.py` hace fallar al privado que pida un runner de GitHub. **No lo ve** si el privado no usa
   `reusable-ci` ni `duplicados`, o si pide el runner por `matrix`.
 
-**Capacidad de `arc-k8s` en ubuntu** (medido el 28-12-2026, INFRA-2281): el pool está fijo en 6 y no admite más.
+**Capacidad de `arc-k8s` en ubuntu** (28-12-2026): el pool está fijo en 3 (INFRA-2325; era 6) y no admite más.
 La CPU real del nodo pasa del 90 % con `orca-x86` y los runners como mayores consumidores, así que liberar
 *peticiones* evita `FailedScheduling` en los relevos, pero no acorta la cola de CI. Cada runner pide 1536Mi/150m
 contando su sidecar y usa hasta ~2,9 cores (p95).
@@ -173,10 +175,15 @@ kustomize build .
 - `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: "."`; con
   `synapse-sre-foundation-contract` dentro de las suites) + el job `release-contract`, que lista cada suite (`check-*.py`, los `tests/test_*.py` y desde DGX-625/INFRA-620 también
   `scripts/test-alibaba-key-guard.py` y `scripts/test-pr-agent-auth-check.py`).
-  En el tronco no se cancela la ejecución en marcha; queda como mucho una pendiente, que la fusión siguiente
-  sustituye (sale `cancelled`). La tanda de un fallo es `git log <sha del push anterior cuya ejecución de ese
-  workflow acabó en success o failure>..<sha que falla>` (INFRA-2082). El `notify` de `reusable-ci` no corre en un
-  run cancelado (INFRA-2097).
+- **Las pruebas no se repiten al fusionar** (INFRA-2316). Un repo prueba en la PR y, entero, en un solo workflow
+  nocturno: `workflow_dispatch` con el input `nocturno` y `run-name` `nocturno`, lanzado a las 00:30 de Madrid por
+  `nocturnos.timer` (x86-host-runtime); no usa `schedule`, que GitHub disparaba 7 h tarde. El `push` al tronco solo construye, publica o despliega; si el despliegue
+  cuelga de la CI (`x86-host-runtime`), se prueba solo cuando el árbol fusionado no es el ya probado. Un nocturno en rojo
+  llega a Keep como `NightlyCIFailed` (`incident_notify.NIGHTLY_WORKFLOWS`, dgx-infra) y uno que deja de correr, como
+  `TrunkCIStale` (`CRITICAL_SCHEDULES`, x86 `ops-watch`): un repo nuevo con nocturno se da de alta en esas dos listas y
+  en `libexec/nocturnos.sh`.
+  `reusable-ci` acepta `ref` para que un nocturno de la rama por defecto pruebe otra rama. El `notify` de `reusable-ci`
+  no corre en un run cancelado (INFRA-2097).
 - `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
   (en `arc-k8s`).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
@@ -201,6 +208,10 @@ kustomize build .
 - Esquemas de kubeconform (INFRA-2099): la acción `.github/actions/manifiestos` (job `manifests` de `reusable-ci.yml`, INFRA-2317) los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
+- Herramientas del CI (INFRA-2315): la imagen `homelab/ci-runner` (`dgx-infra/ci/runner/Dockerfile`) trae
+  PostgreSQL 17, make, g++, kustomize, kubeconform y yamllint. Lo que se repita y pese con apt o curl va a la imagen;
+  en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` no instala make y g++ si ya
+  están, y baja kustomize, kubeconform y yamllint (los tres) si falta uno o cambia su versión.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`, `opencode`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).

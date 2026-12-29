@@ -132,7 +132,7 @@ require("continue-on-error" not in checker_checkout, "contract checker checkout 
 require("exit 1" in ci_workflow.split("if [ ! -f \"$checker\" ]", 1)[1].split("fi", 1)[0], "missing contract checker is not fatal")
 require("actions/setup-python@" not in ci_workflow + central_ci_workflow, "setup-python executes mutable bootstrap tooling")
 require("pip install" not in ci_workflow + central_ci_workflow, "CI must not execute mutable pip installs")
-require(ci_workflow.count("python3 -m zipfile -e") == 2, "CI hash-locked wheels are not extracted without pip")
+require(ci_workflow.count("python3 -m zipfile -e") == 3, "CI hash-locked wheels are not extracted without pip")
 require(ci_workflow.count("3.12|3.12.13) version=3.12.13") == 3, "CI Python runtime is not exact")
 require(ci_workflow.count("5854aa6ec71cad00334d5065633c210b2e7feb40956767a59a91791cadcf0b79") == 3, "CI x86_64 Python runtime is not hash-locked")
 require(ci_workflow.count("f226576b91491ffa5739aa85726521e9031f4d87f80627d64ed348ac77cb31e9") == 3, "CI arm64 Python runtime is not hash-locked")
