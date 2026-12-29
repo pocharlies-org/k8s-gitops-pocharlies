@@ -274,8 +274,9 @@ def scheduler_eligible(pod_spec: dict, labels: dict[str, str]) -> bool:
     )
 
 
+# INFRA-2313: TEMPORAL, 0 -> 3 para la prueba de la ráfaga de CI en ubuntu.
 shared_set, shared_spec = validate_common(
-    "arc-k8s", 0, selector=expected_selector_shared
+    "arc-k8s", 3, selector=expected_selector_shared
 )
 # arc-k8s conserva su etiqueta de scale set (el nombre) y no declara labels
 # extra: los que comparten el label `arc-k8s` son los scale sets de atlantic y
@@ -362,7 +363,7 @@ assert sauvage_set["spec"]["minRunners"] == sauvage_set["spec"]["maxRunners"]
 # desde INFRA-2355, como atlantic: los calientes que quedan son sauvage y
 # los 3 de sauvage-docker).
 assert atlantic_set["spec"]["minRunners"] == atlantic_set["spec"]["maxRunners"]
-assert shared_set["spec"]["minRunners"] == 0  # INFRA-2355: 3 -> 0
+assert shared_set["spec"]["minRunners"] == 3  # INFRA-2355: 3 -> 0; INFRA-2313 TEMPORAL a 3
 assert sauvage_spec["tolerations"] == [
     {"effect": "PreferNoSchedule", "key": "pool", "operator": "Equal", "value": "dev"},
     {"effect": "NoSchedule", "key": "role", "operator": "Equal", "value": "edge"},
@@ -372,7 +373,7 @@ assert (
     + atlantic_set["spec"]["maxRunners"]
     + sauvage_set["spec"]["maxRunners"]
     + 8  # arc-k8s-sauvage-docker (INFRA-2134; 5 -> 8 INFRA-2355), validado abajo
-    == 24
+    == 27  # INFRA-2313: TEMPORAL, 24 + 3 de la prueba en ubuntu
 )
 # INFRA-1906 (2026-12-22): el resto del template lo compara
 # tests/test_arc_k8s_sauvage.py; aqui, que helm no pierde los volumenes que
