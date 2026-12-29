@@ -41,11 +41,6 @@ El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de s
 - `.github/actions/*` entra en `RIESGO_RUTAS`, con su test, para no perder el veredicto de security.
 - El juez no cambia.
 
-## Pendiente
-
-- `.github/actions/*` en `RIESGO_RUTAS` es un control nuevo (SC-2353): solo lo añade Dani. Hasta que lo pida, un cambio que toque solo una acción no exige veredicto de security. architect lo puso como bloqueante y security opina que debe entrar antes de fusionar las acciones.
-- La acción de lint de manifiestos y contratos, y los `pr-checks.yml` de dgx-infra, dgx-messages y company-roles, van después de instalar la puerta nueva.
-
 ## Riesgo
 
 `architecture-check` y los tests de la PR comparten máquina con el resto de pasos. El orden lo reduce, no lo elimina.
@@ -54,4 +49,4 @@ El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de s
 
 1. La puerta en sus dos copias, instalada antes de borrar ningún `duplicados.yml`.
 2. Acciones compuestas y aviso en k8s-gitops-pocharlies.
-3. dgx-infra, dgx-messages y company-roles, borrando en la misma PR los workflows que quedan muertos.
+3. dgx-infra y dgx-messages (company-roles está congelado, SC-8922), borrando en la misma PR los workflows que quedan muertos.
