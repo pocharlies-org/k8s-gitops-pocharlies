@@ -86,7 +86,6 @@ resources:
   - apps/gbp-festivos.yaml
   - apps/skirmshop-control-panel.yaml
   - apps/skirmshopshopifyapp.yaml
-  - apps/render3d.yaml
   - apps-disabled/shopify-back-in-stock.yaml
   - apps-disabled/shopify-sync.yaml
   - apps/skirmbooks.yaml
