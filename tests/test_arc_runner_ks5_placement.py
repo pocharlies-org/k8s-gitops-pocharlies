@@ -80,15 +80,16 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
         # y un assert de subcadena a secas se auto-contradice con dos digitos.
         # INFRA-2355 (2026-12-29): 0 + 0 + 16 + 8 = 24.
-        self.assertIn("maxRunners: 0\n", shared)
-        self.assertIn("minRunners: 0\n", shared)
+        # INFRA-2313: TEMPORAL, x86 vuelve a 3 para la prueba de la ráfaga de CI en ubuntu.
+        self.assertIn("maxRunners: 3\n", shared)
+        self.assertIn("minRunners: 3\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
         self.assertIn("maxRunners: 16\n", sauvage)
         self.assertIn("maxRunners: 8\n", sauvage)
         self.assertIn("minRunners: 3\n", sauvage)
         self.assertIn("minRunners: 16\n", sauvage)
-        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4", "maxRunners: 3"):
+        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4"):
             self.assertNotIn(f"{stale}\n", shared)
         # atlantic y sauvage ya no tienen sus topes de la primera version (8)
         self.assertNotIn("maxRunners: 8\n", atlantic)
