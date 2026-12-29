@@ -238,8 +238,8 @@ spec:
         # arc-k8s-sauvage-docker: el total con Docker sigue en 8.
         # 2026-12-29 devops · INFRA-2355: 3 -> 0. La CPU de ubuntu seguia
         # fuera de objetivo (SC-8902): media 24 h 79,8 %, 45,6 % del tiempo
-        # por encima del 90 %; los 3 runners gastaban 8,2 nucleos de media en
-        # 24 h. Las 3 plazas pasan a arc-k8s-sauvage-docker (5 -> 8): mismas
+        # por encima del 90 %; los 3 runners gastaban unos 4 nucleos de media
+        # en 24 h. Las 3 plazas pasan a arc-k8s-sauvage-docker (5 -> 8): mismas
         # 24 plazas, todas fuera de ubuntu. Atlantic no vale (75,4 % de CPU
         # media y 25,1 % del tiempo sobre 90 %); los ks5 son control plane.
         # El scale set se conserva a 0 (no adquiere jobs), como atlantic.
@@ -964,11 +964,12 @@ spec:
         # a cambio `arc-k8s-sauvage` baja de 14 a 12. Subirlo exige medir esa RAM.
         # 2026-12-28 devops · INFRA-2325: 2 -> 5 (las 3 plazas que salen de x86).
         # 2026-12-29 devops · INFRA-2355: 5 -> 8, las 3 ultimas plazas de
-        # ubuntu (arc-k8s 3 -> 0); el total del pool sigue en 24. Memoria
-        # pedida de sauvage: 101709 Mi de 128763 Mi antes; con esto 106209 Mi
-        # sin tocar nada mas, asi que a la vez el request de los pods de
-        # arc-k8s-sauvage baja de 2Gi a 1Gi (16 GiB menos): 8 x 3069 Mi +
-        # 16 x 1024 Mi + resto = 95046 Mi (74 %). RAM real disponible de
+        # ubuntu (arc-k8s 3 -> 0); el total del pool sigue en 24. A la vez el
+        # request de los pods de arc-k8s-sauvage baja de 2Gi a 1Gi. Con el pool
+        # lleno CI pide 41984 Mi (8 x 3072 + 16 x 1024 + 2 x 512); con el resto
+        # del nodo (63469-70237 Mi) son 82-87 % de 128763 Mi, y con 2Gi serian
+        # 95-100 %. Pico medido en la primera hora: 110061 Mi (85 %). El margen
+        # es corto: antes de subir cualquier tope, medir. RAM real disponible de
         # sauvage en 7 dias: minimo 35,3 %; con 3 runners mas de 4,25 GiB de
         # pico queda ~25 %, sobre el umbral del 15 % (indicador 2 de
         # INFRA-2070). minRunners 3: los trabajos pesados con dind ya no tienen
