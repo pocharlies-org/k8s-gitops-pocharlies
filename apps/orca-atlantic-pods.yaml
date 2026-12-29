@@ -1,0 +1,49 @@
+# INFRA-1776 · P2: la instancia de producción de Orca sobre el chart `orca-pods` (ns orca), que sustituirá a
+# `orca-atlantic` (apps/orca-atlantic.yaml, ns paseo, sobre paseo-home) en el corte (P5). Hasta entonces el daemon
+# está declarado y PARADO (`daemon.replicas: 0`) y sin emparejamiento: un daemon vivo con el estado vacío escribiría
+# en el prefijo del bucket antes que el Job de migración.
+#
+# Multi-source, como apps/langfuse.yaml:
+#   fuente 1 = el chart de pocharlies-org/orca-pods (tronco main), con los values de la instancia de la fuente 2
+#              (`values/orca-atlantic-pods.yaml`, FUERA de `path` a propósito: bajo `path` se aplicaría como manifiesto).
+#   fuente 2 = pocharlies-org/k8s-orca-pocharlies (tronco main): aporta `$values` y aplica k8s/orca-atlantic-pods
+#              (kustomize: lanzadores de las mesas y credenciales compartidos con orca-atlantic como Components,
+#              ExternalSecrets de ssh/mesas/gh y la NetworkPolicy del daemon).
+#
+# El ns `orca` lo crea esta Application; el chart lo etiqueta `restricted` (namespace.psaEnforce: el daemon crea pods).
+# `prune: false` como las apps normales.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orca-atlantic-pods
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-orca-pocharlies
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/pocharlies-org/orca-pods
+      targetRevision: main
+      path: chart/orca-pods
+      helm:
+        releaseName: orca-atlantic-pods
+        valueFiles:
+          - $values/values/orca-atlantic-pods.yaml
+    - repoURL: https://github.com/pocharlies-org/k8s-orca-pocharlies
+      targetRevision: main
+      ref: values
+      path: k8s/orca-atlantic-pods
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orca
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

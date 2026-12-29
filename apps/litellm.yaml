@@ -12,7 +12,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/pocharlies-org/k8s-litellm-pocharlies
-    targetRevision: deploy/prod
+    targetRevision: main
     path: k8s
   destination:
     server: https://kubernetes.default.svc
@@ -20,7 +20,8 @@ spec:
   syncPolicy:
     automated:
       selfHeal: true
-      prune: false
+      # SC-126: prune queda habilitado para retirar recursos obsoletos declarativamente.
+      prune: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

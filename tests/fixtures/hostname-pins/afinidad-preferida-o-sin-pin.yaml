@@ -1,0 +1,60 @@
+# Fixture C2(c): dos formas en las que el scheduler TIENE adónde moverse, y por
+# tanto no hay riesgo de caída total. Documento 1: el mismo hostname pero con
+# afinidad PREFERIDA (peso 100) — si el nodo no sirve, el pod va a otro.
+# Documento 2: sin pin de hostname (node-pool y afinidad de reparto).
+# La comprobación debe ACEPTARLOS.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arc-openclaw
+  namespace: arc-runners
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: arc-openclaw
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: arc-openclaw
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - ks5-cp-1
+      containers:
+        - name: runner
+          image: ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway-mcp
+  namespace: agentgateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agentgateway-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agentgateway-mcp
+    spec:
+      nodeSelector:
+        node-pool: ks5-nvme
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: gateway
+          image: ghcr.io/agentgateway/agentgateway:0.9.4@sha256:0000000000000000000000000000000000000000000000000000000000000000

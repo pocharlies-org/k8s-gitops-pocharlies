@@ -1,0 +1,264 @@
+from pathlib import Path
+import re
+import unittest
+
+from arc_manifest import RUNNER_REF, helm_values_text
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DIND_IMAGE = "docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c"
+
+
+class ArcRunnerKs5PlacementTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.manifest = (ROOT / "infra/arc.yaml").read_text()
+        self.shared_values = self.manifest.split("name: arc-k8s", 1)[1]
+
+    def test_shared_runner_is_pinned_to_the_cpu_pool(self) -> None:
+        """arc-k8s va al pool CPU dedicado (INFRA-960, 2026-10-28).
+
+        nodeSelector workload=cpu y nodeAffinity required que excluye los
+        control planes: ks5-cp-* no llevan taint y los 16 runners los
+        saturaban (115-120 % de CPU), dejando los jobs de skirmshop-labels
+        fuera de su timeout de 15 min. 2026-11-15: atlantic sale de este scale
+        set (required NotIn por hostname; sus 4 plazas son arc-k8s-atlantic,
+        ver tests/test_arc_k8s_atlantic.py). 2026-11-16 (INFRA-1397): sauvage
+        tampoco entra (test_shared_pool_does_not_tolerate_edge): el unico nodo
+        elegible es x86.
+        """
+        runner_values = self.shared_values.split("runnerScaleSetName: arc-k8s", 1)[1]
+        runner_values = runner_values.split("tolerations:", 1)[0]
+
+        self.assertIn("kubernetes.io/arch: amd64", runner_values)
+        self.assertIn("workload: cpu", runner_values)
+        self.assertIn("preferredDuringSchedulingIgnoredDuringExecution:", runner_values)
+        self.assertIn("requiredDuringSchedulingIgnoredDuringExecution:", runner_values)
+        self.assertIn("node-role.kubernetes.io/control-plane", runner_values)
+        self.assertIn("operator: DoesNotExist", runner_values)
+        self.assertNotIn("key: node-pool", runner_values)
+        self.assertNotIn("values: [ks5-nvme]", runner_values)
+        self.assertIn("operator: NotIn", runner_values)
+        self.assertIn("values: [atlantic]", runner_values)
+        # sauvage: ni preferido ni destino (INFRA-1397, 2026-11-16)
+        self.assertNotIn("values: [sauvage]", runner_values)
+        # sin nodeAffinity preferida (un `preference:` es un termino de nodo; el
+        # podAntiAffinity usa podAffinityTerm)
+        self.assertNotIn("preference:", runner_values)
+        # el hostname va en nodeAffinity, nunca fijado en el nodeSelector
+        self.assertNotIn("kubernetes.io/hostname:", runner_values)
+
+    def test_shared_pool_does_not_tolerate_edge(self) -> None:
+        """arc-k8s NO tolera role=edge, y por eso no aterriza en sauvage.
+
+        22-09: md3 al 100 %, escribir 200 MB no termino en 120 s (0,34 s en
+        ks5-cp-1). 24-09: se probo como desborde con nodeAffinity preferida y
+        el scheduler le mando 4 runners de golpe, que se quedaron en
+        CreateContainerError ("context deadline exceeded") ocupando 4 plazas.
+        Es una toleration y no una nodeAffinity a proposito: asi vale para
+        cualquier nodo edge futuro.
+        2026-11-15 se devolvio (media de 7 dias de md3: 21-29 % de utilizacion,
+        iowait 1 %) y fallo igual: 24 arranques en frio a la vez llevaron md3
+        de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min;
+        init-dind-externals tardo mas de 7 min. La media de 7 dias midio el
+        nodo sin runners. 2026-11-16 (INFRA-1397) se quita otra vez.
+        """
+        runner_tolerations = self.shared_values.split("tolerations:", 1)[1]
+        runner_tolerations = runner_tolerations.split("initContainers:", 1)[0]
+        self.assertNotIn("value: edge", runner_tolerations)
+        self.assertNotIn("key: role", runner_tolerations)
+        # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
+        self.assertIn("key: pool", runner_tolerations)
+
+    def test_runner_pool_is_3_shared_plus_0_atlantic_plus_16_sauvage_plus_5_docker(self) -> None:
+        """24 plazas (INFRA-2325, 2026-12-28): 3 en arc-k8s (solo x86, min 3,
+        para los trabajos pesados), 0 en arc-k8s-atlantic, 16 en
+        arc-k8s-sauvage y 5 en arc-k8s-sauvage-docker (INFRA-2134). Ver los
+        comentarios en infra/arc.yaml."""
+        shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
+        atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
+        sauvage = rest.split("name: arc-skills-eval", 1)[0]
+        # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
+        # y un assert de subcadena a secas se auto-contradice con dos digitos.
+        self.assertIn("maxRunners: 3\n", shared)
+        self.assertIn("minRunners: 3\n", shared)
+        self.assertIn("maxRunners: 0\n", atlantic)
+        self.assertIn("minRunners: 0\n", atlantic)
+        self.assertIn("maxRunners: 16\n", sauvage)
+        self.assertIn("maxRunners: 5\n", sauvage)
+        self.assertIn("minRunners: 16\n", sauvage)
+        for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4"):
+            self.assertNotIn(f"{stale}\n", shared)
+        # atlantic y sauvage ya no tienen sus topes de la primera version (8)
+        self.assertNotIn("maxRunners: 8\n", atlantic)
+        self.assertNotIn("maxRunners: 4\n", atlantic)
+        self.assertNotIn("maxRunners: 8\n", sauvage)
+        self.assertNotIn("maxRunners: 3\n", sauvage)
+
+    def test_all_runner_and_dind_images_are_digest_pinned(self) -> None:
+        # 2026-10-29 security · SC-3635: anade arc-skills-eval (runner +
+        # init-dind-externals comparten imagen de runner, dind la suya).
+        # 2026-11-03 devops · INFRA-334: +1 runner image y +1 IfNotPresent — el
+        # sidecar warm-pr-agent de arc-k8s reutiliza la imagen de runner (trae
+        # el CLI de docker); sigue sin anadir imagen de dind nueva.
+        # 2026-11-11 security · SC-5371: +1 runner image y +1 IfNotPresent — pool
+        # arc-hermes (despliegue de Hermes desde ARC), misma imagen fijada.
+        # 2026-11-15 dani: +3 runner image, +1 dind image y +4 IfNotPresent —
+        # el scale set arc-k8s-atlantic repite el template de arc-k8s (init
+        # externals, dind, warm-pr-agent, runner), mismas imagenes fijadas.
+        # 2026-11-16 dani: +3 runner image, +1 dind image y +4 IfNotPresent —
+        # el scale set arc-k8s-sauvage repite el mismo template (INFRA-1397).
+        # 2026-11-16 · INFRA-1419: -3 runner image — el contenedor `runner` de
+        # arc-k8s, arc-k8s-atlantic y arc-k8s-sauvage pasa a la imagen con el
+        # entorno del CI. Init (externals), dind y el sidecar warm-pr-agent no
+        # cambian: no instalan nada.
+        # 2026-11-16 devops · INFRA-1407: +1 runner image y +1 IfNotPresent — pool
+        # arc-manifestguard (guard de manifiestos), misma imagen fijada (RUNNER_IMAGE
+        # oficial, sin entorno del CI), sin dind.
+        # 2026-12-19 security · INFRA-1814: +1 runner image y +1 IfNotPresent — pool
+        # arc-llm-cache (calentamiento de digest en nvidia-dgx), misma imagen fijada,
+        # sin dind.
+        # 2026-12-22 dani · INFRA-1906: -1 runner image y -1 IfNotPresent — sauvage
+        # monta externals como volumen de imagen en vez de copiarlo con un init.
+        # 2026-12-26 devops · INFRA-2088: -3 runner image (sin warm-pr-agent), -1 dind
+        # image (sauvage sin Docker) y -4 IfNotPresent.
+        # 2026-12-26 devops · INFRA-2134: arc-k8s-sauvage-docker suma 1 runner
+        # image (init), 1 ci-runner, 1 dind y 3 IfNotPresent.
+        # 2026-12-28 dani · INFRA-2307: arc-k8s-despliegue suma 1 ci-runner y 1 IfNotPresent.
+        refs = re.findall(r"image: (ghcr\.io/actions/actions-runner\S+)", self.manifest)
+        # DGX-2519: -1 runner image y -1 IfNotPresent, se retira el pool arc-hermes con Hermes.
+        self.assertEqual(len(refs), 7)
+        for ref in refs:
+            self.assertRegex(ref, f"^{RUNNER_REF}$")
+        # INFRA-2050: el `runner` del pool arc-k8s vuelve a ci-runner, la misma en los cinco.
+        ci_refs = re.findall(r"image: (harbor\.lan\.e-dani\.com/homelab/ci-runner\S+)", self.manifest)
+        self.assertEqual(len(ci_refs), 5)
+        self.assertEqual(len(set(ci_refs)), 1)
+        self.assertRegex(ci_refs[0], r"@sha256:[0-9a-f]{64}$")
+        self.assertEqual(self.manifest.count(f"image: {DIND_IMAGE}"), 4)
+        self.assertEqual(self.manifest.count("imagePullPolicy: IfNotPresent"), 16)
+        self.assertNotIn("image: docker:dind", self.manifest)
+
+    def test_shared_dind_is_a_resource_bounded_restartable_init_container(self) -> None:
+        self.assertNotIn("containerMode:", self.shared_values)
+        self.assertIn("initContainers:", self.shared_values)
+        self.assertIn('command: ["cp"]', self.shared_values)
+        self.assertIn(
+            'args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]',
+            self.shared_values,
+        )
+        self.assertNotIn(
+            'command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]',
+            self.shared_values,
+        )
+        self.assertIn("name: dind", self.shared_values)
+        # 2026-09-16: uploads de registry en paralelo (fuera el cap secuencial).
+        self.assertNotIn("--max-concurrent-uploads", self.shared_values)
+        self.assertIn("restartPolicy: Always", self.shared_values)
+        self.assertIn('cpu: "50m"', self.shared_values)
+        self.assertIn('memory: "512Mi"', self.shared_values)
+
+    def test_shared_runner_cpu_reservations_remain_bounded(self) -> None:
+        # SC-6845 (27-11): la ventana es solo el documento arc-k8s (x86). Sin
+        # el corte, los slices de "name: dind"/"name: runner" se comían también
+        # el bloque de arc-k8s-atlantic, que desde entonces lleva requests de
+        # cpu mayores a propósito (runner 1, dind 500m: comparten nodo con
+        # supervisor-0/orca-atlantic-0, ver tests/test_arc_k8s_atlantic.py) y falseaba
+        # esta comprobación sobre el pool de x86.
+        shared_doc = self.shared_values.split("name: arc-k8s-atlantic", 1)[0]
+        externals = shared_doc.split("name: init-dind-externals", 1)[1]
+        externals = externals.split("name: dind", 1)[0]
+        dind = shared_doc.split("name: dind", 1)[1]
+        dind = dind.split("name: runner", 1)[0]
+        runner = shared_doc.split("name: runner", 1)[1]
+
+        self.assertIn('cpu: "5m"', externals)
+        self.assertIn('cpu: "50m"', dind)
+        self.assertIn('cpu: "100m"', runner)
+        self.assertNotIn('cpu: "500m"', runner)
+
+    def test_dind_bridge_mtu_matches_the_pod_network(self) -> None:
+        """El bridge de DinD baja a 1230 para no exceder la MTU del pod.
+
+        2026-09-17: dockerd deja su bridge en 1500 salvo que se le diga otra
+        cosa, pero la red de pods va a 1230 (overhead de tailnet/WireGuard).
+        El contenedor de build emitia tramas que la ruta del pod no podia
+        cursar: la conexion abre y llegan las cabeceras — asi que las
+        peticiones pequenas parecian sanas — y cualquier transferencia grande
+        se quedaba colgada hasta agotar el timeout del step. Solo se
+        manifestaba en los nodos cuyo egress no lo rescata por PMTU
+        discovery, por lo que parecia un runner inestable y no un fallo de
+        configuracion: 30 min colgado en `apt-get update` sobre ks5 y build
+        limpio sobre sauvage, con el mismo commit.
+        """
+        dind_values = self.shared_values.split("name: dind", 1)[1]
+        dind_values = dind_values.split("env:", 1)[0]
+
+        self.assertIn("--mtu=1230", dind_values)
+
+    def test_real_render_gate_is_part_of_ci(self) -> None:
+        workflow = (ROOT / ".github/workflows/reusable-ci.yml").read_text()
+        verifier = ROOT / "scripts/verify_arc_runner_render.sh"
+        self.assertTrue(verifier.is_file())
+        self.assertIn("scripts/verify_arc_runner_render.sh", workflow)
+
+
+class ArcSkillsEvalPlacementTest(unittest.TestCase):
+    """SC-3635 (security, 2026-10-29): el pool de evaluacion de skills externas.
+
+    Codigo de terceros en DinD: fijado a atlantic (node-pool=ovh-heavy) y con
+    su egress acotado por la NetworkPolicy arc-skills-eval-egress (k8s-infra).
+    Que el job haga cola si atlantic cae es el comportamiento querido, no un
+    fallo: el codigo no confiable no debe aterrizar en otro nodo.
+    """
+
+    def setUp(self) -> None:
+        import yaml
+
+        documents = yaml.safe_load_all((ROOT / "infra/arc.yaml").read_text())
+        self.application = next(
+            d
+            for d in documents
+            if isinstance(d, dict)
+            and d.get("kind") == "Application"
+            and d["metadata"]["name"] == "arc-skills-eval"
+        )
+        self.values = self.application["spec"]["source"]["helm"]["valuesObject"]
+
+    def test_repo_scoped_to_the_skills_catalog(self) -> None:
+        self.assertEqual(
+            self.values["githubConfigUrl"],
+            "https://github.com/pocharlies-org/k8s-skills-catalog-pocharlies",
+        )
+        self.assertEqual(self.values["runnerScaleSetName"], "arc-skills-eval")
+
+    def test_pinned_hard_to_the_ovh_heavy_pool(self) -> None:
+        spec = self.values["template"]["spec"]
+        self.assertEqual(
+            spec["nodeSelector"],
+            {"kubernetes.io/arch": "amd64", "node-pool": "ovh-heavy"},
+        )
+        # Sin required nodeAffinity: el nodeSelector ya es el candado duro
+        # (atlantic es el unico nodo con la etiqueta). Y sin tolerar edge.
+        self.assertNotIn(
+            "requiredDuringSchedulingIgnoredDuringExecution",
+            str(spec.get("affinity", {})),
+        )
+        self.assertNotIn("value: edge", str(spec.get("tolerations", [])))
+
+    def test_two_slots_serial_jobs(self) -> None:
+        self.assertEqual(self.values["maxRunners"], 2)
+        self.assertEqual(self.values["minRunners"], 0)
+
+    def test_dind_pattern_like_shared_pool(self) -> None:
+        # containerMode sigue sin usarse (el chart descartaria los resources
+        # del sidecar customizado); dind con --mtu=1230 e imagenes pineadas.
+        self.assertNotIn("containerMode", self.values)
+        text = helm_values_text("arc-skills-eval")
+        self.assertIn("--mtu=1230", text)
+        self.assertRegex(text, f"image: {RUNNER_REF}")
+        self.assertIn(f"image: {DIND_IMAGE}", text)
+        self.assertIn("privileged: true", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

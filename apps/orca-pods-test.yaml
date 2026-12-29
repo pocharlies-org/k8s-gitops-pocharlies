@@ -1,0 +1,36 @@
+# INFRA-1748: instancia de prueba del chart `orca-pods` (segunda instancia: orca-atlantic y
+# paseo-home no se tocan). Fuente = el chart del repo, con los values de prueba del propio chart
+# (`chart/orca-pods/values-test.yaml`: imágenes fijadas, Longhorn replicado, LiteLLM, marketplace
+# del harness y referencias a ExternalSecret). El namespace lo crea esta Application.
+# `prune: false` como las apps normales (ARCHITECTURE.md §5).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orca-pods-test
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/orca-pods
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/orca-pods
+    targetRevision: main
+    path: chart/orca-pods
+    helm:
+      releaseName: orca-pods-test
+      valueFiles:
+        - values-test.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orca-pods-test
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

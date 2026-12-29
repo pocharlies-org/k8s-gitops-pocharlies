@@ -9,12 +9,15 @@ metadata:
     e-dani.com/tier: infra
   annotations:
     argocd.argoproj.io/sync-wave: "-5"
-    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies/k8s-infra-pocharlies
+    # Let the Kubernetes API apply CNPG CRD defaults during comparison. This
+    # avoids false drift from defaulted fields while preserving real spec drift.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-infra-pocharlies
 spec:
   project: default
   source:
-    repoURL: https://github.com/pocharlies/k8s-infra-pocharlies
-    targetRevision: deploy/prod
+    repoURL: https://github.com/pocharlies-org/k8s-infra-pocharlies
+    targetRevision: main
     path: databases/postgres-shared
   destination:
     server: https://kubernetes.default.svc

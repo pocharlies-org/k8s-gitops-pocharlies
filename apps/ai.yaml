@@ -4,7 +4,10 @@ metadata:
   name: ai
   namespace: argocd
   annotations:
-    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies/k8s-ai-pocharlies
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-ai-pocharlies
+    e-dani.com/rho-pin-purpose: DeepSeek TP stability A/B with DSpark off and FlashInfer autotune retained
+    e-dani.com/rho-rollback-revision: 8f82bec0a51536a7c7308d2dfd275d3de337d345
+    e-dani.com/rho-restore-target-revision: codex/restore-official-global-profile-20260811
   labels:
     e-dani.com/tier: app
   finalizers:
@@ -12,16 +15,2320 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/pocharlies/k8s-ai-pocharlies
-    targetRevision: deploy/prod
-    path: k8s
+    repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
+    # RHO pin: Ornith MTP graft profile. Same audited image and weights; the
+    # overlay serves a locally grafted checkpoint (base-model BF16 mtp.* head,
+    # fail-closed SHA verify in the init container) and supports speculative
+    # decoding behind an explicit switch. Roll back to the annotated immutable
+    # revision (path k8s) to return to the exact baseline identity.
+    #
+    # Rolled forward 758cd27 -> ac27f46 -> c84b699 on 2026-07-22, dismantling the
+    # abandoned "RHO 256K benchmark isolation" in two steps: ac27f46 restored
+    # omnivoice-tts-dgx2 and stt-turbo to replicas 1 (the voice stack had been dark
+    # for six days), c84b699 un-wedged the DGX1 BGE embedder and reranker, which the
+    # same window had pinned at zero behind an unreachable KEDA activationThreshold.
+    # Note the pin is what gates all of it: leaving it on an older revision re-zeroes
+    # those Deployments on the next root sync, because this app selfHeals
+    # /spec/replicas for every Deployment not listed in the ignoreDifferences patch
+    # below — and none of them are.
+    # 2026-08-09: DeepSeek-V4-Flash-0731 en TP=2 sobre los DOS Sparks. Este pin
+    # baja a 0 el 35B de DGX1 y stt-turbo, levanta los dos ranks del modelo, y
+    # deja embeddings/reranker/TTS vivos pero REPARTIDOS a mano con nodeSelector
+    # (bge-* en nvidia-dgx, omnivoice en gx10-ec3d) para que el scheduler no los
+    # amontone: por requests cabrian los tres en un nodo y se cargarian la
+    # memoria real del rank que viva alli.
+    # El 27B denso de gx10-ec3d NO lo controla este pin: tiene /spec/replicas en
+    # el ignoreDifferences de abajo, asi que va con `kubectl scale` aparte.
+    #
+    # ROLLBACK: devolver este campo a b5c0a4ef5a741916b69bef8795999fe098a76229 y
+    # `kubectl -n llm scale deploy/vllm-qwen36-27b-uncensored-dgx2 --replicas=1`.
+    # NO sirve parchear la Application con kubectl: el app raiz tiene
+    # automated.selfHeal y revierte el drift (paso el 2026-08-09 a las 12:39Z,
+    # ~2h despues de un patch a mano).
+    # 2026-08-10: c7376db retira Qwen3-Coder-30B del cluster entero (Deployment y
+    # Service, via prune). Su predecesor 0a1b67a5 es el mismo perfil DeepSeek con los
+    # dos ajustes medidos encima (batched-tokens 8192, MTP k=5).
+    # 2026-08-10: fc99a00 = c7376db + SOLO los 6 ficheros bge. El pool de labels pasa
+    # a ser agnostico del dispositivo (bge-pool=embedding/reranker en vez de *-gpu) y
+    # los deployments CPU entran en el. Con los GPU a 0 replicas, los Services
+    # bge-m3-embedding y bge-reranker se habian quedado sin endpoints y el RAG del
+    # brain devolvia 200 con cero fuentes. Va sobre la rama deploy/bge-pool-on-pin
+    # a proposito: el HEAD de deepseek-v4-flash trae ademas e3ce384 (checkpoint
+    # abliterated de DeepSeek), que NO se despliega aqui — reiniciar DeepSeek TP=2
+    # deja head y worker en deadlock mudo.
+    # ROLLBACK de este cambio: devolver a c7376db49f7335f456e4c1b53cf3576f72b8a220.
+    # 2026-08-11: 0621af7 restaura los workloads y selectors del perfil global
+    # encima de 749178db, revision propiedad de la sesion DeepSeek. No modifica
+    # el manifiesto, checkpoint ni launch de DeepSeek; solo recupera los recursos
+    # auxiliares que el prune de la resincronizacion habia retirado.
+    # 2026-08-11: 1af4deb añade el fallback transaccional del préstamo RTX:
+    # OmniVoice CPU en x86 y BGE CPU en Sauvage, todos normalmente a cero.
+    # 2026-08-11: 8c0626a reconstruye esas cuatro capas sobre 27600ae, que es
+    # la revision oficial de DeepSeek (sin el checkpoint abliterated). Evita que
+    # el prune de Argo retire los componentes obligatorios de creative/llm-tp.
+    # 2026-08-11: 7b76050 reconstruye las mismas capas sobre 19e48f7, conservando
+    # el checkpoint abliterated elegido y evitando que Argo pode los tres
+    # auxiliares RTX que Control Nexus exige para abrir la admision local.
+    # 2026-08-11: 0d48a3f eleva MAX_MODEL_LEN de ambos ranks DeepSeek a 393216
+    # (384K) sobre ese mismo perfil y registra el KV medido del arranque; no
+    # cambia pesos, topologia ni ownership.
+    # 2026-08-11: 791c8b6 conserva exactamente el DeepSeek oficial y los dos
+    # deployments uncensored frios de 8f82bec, y repone encima los cinco
+    # residentes declarativos que exige el selector global llm-tp/creative.
+    # 2026-08-11: 4a2e532 = candidato A del harness RHO sobre 791c8b6. Cuantiza
+    # head.weight a NVFP4 (0,986 -> 0,277 GiB, cos=0,995472) y activa
+    # DS4_LMHEAD_NVFP4, que parchea en arranque las DOS construcciones de
+    # ParallelLMHead para pasarles un ModelOptNvFp4Config; sin ese parche vLLM
+    # crea la cabeza BF16 y el tensor empaquetado ni carga. El checkpoint nuevo
+    # vive en models--pocharlies--DeepSeek-V4-Flash-0731-lmheadfp4 (hardlinks:
+    # ~1 GB real) y esta en LOS DOS nodos, identico bit a bit.
+    # 2026-08-12: f9b063c pasa el PV de pesos a NFS over RDMA (64 hilos nfsd +
+    # listener rdma:20049 en nvidia-dgx): 1,5 -> 5,53 GB/s. El head de DeepSeek
+    # deja de tener copia local de los pesos y
+    # los lee por NFS desde nvidia-dgx (PV hf-cache-nvidia-dgx-ro). Habia 313G
+    # duplicados en gx10-ec3d. Los workers no se tocan.
+    # ROLLBACK: devolver este campo a 791c8b6607b1d0da963500211e23b9b21d593212.
+    # 2026-08-12: a9cea5d pone por Git la imagen rank1 (proyeccion ortogonal en
+    # runtime) sobre f9b063c, con el fix de device: r_hat nacia en CPU y vLLM no
+    # llama a .to() sobre el modelo, asi que el forward petaba en arranque con
+    # "Expected all tensors to be on the same device". Lo que corria antes era
+    # DRIFT aplicado a mano (imagen vllm-sm121-ds4-rank1 con el hook activo)
+    # mientras Git tenia la imagen base: por eso el crashloop no se corregia solo.
+    # Arranca en lambda=0, bit-exacto al base. Mismos 48 shards @9e165c30.
+    # ROLLBACK: devolver este campo a f9b063c3709e9330926269ad982884895f680750
+    # (imagen base de ghcr, sin hook).
+    # 2026-08-13: df14bbe sube la ventana de contexto de 262144 a 393216 (384K)
+    # en los DOS ranks. Cherry-pick de d2a6cd4 + 0d48a3f desde
+    # codex/deepseek-384k-context-20260811 — SOLO esos dos commits: los otros 4 de
+    # esa rama (RTX image borrow, OmniVoice, compute profile) son trabajo ajeno.
+    # Cabe: el arranque a 262144 midio 15.06 GiB de KV = 931.649 tokens, y
+    # 931.649/393.216 = 2,37 peticiones de contexto COMPLETO. El fallo historico
+    # fue a 1048576, que pedia 7,54 GiB con 6,79 disponibles.
+    # ROLLBACK: devolver este campo a a9cea5db786dfe64f16cb967bea95c463c6fb68e.
+    # 2026-08-13: f6759f2 activa la vision (plugin FlyCockpit dsv4_vision_vllm
+    # sobre la imagen rank1f-vision). Sirve /cache/huggingface/dsv4-0731-vision,
+    # que son los MISMOS 48 shards por symlink con architectures cambiado.
+    # Apagable quitando las tres DSV4_VISION_* del deployment, sin rebuild.
+    # ROLLBACK: devolver este campo a df14bbe85b410c692c27b01fc297a0ca0ab6fd06
+    # (384K sin vision; acceptance medido 0.5731, mean accept len 3.866).
+    #
+    # 2026-08-13 REVERTIDO a df14bbe: f6759f2 entra en CrashLoopBackOff. La causa
+    # NO es memoria ni los pesos — el rank 1 aborta con
+    #     RuntimeError: Model does not support EAGLE3 interface
+    # (multiproc_executor.py:898). El camino DSpark de esta imagen exige la
+    # interfaz EAGLE3 sobre la clase de nivel superior, y el wrapper
+    # DeepseekV4VisionForCausalLM del plugin delega compute_logits,
+    # get_mtp_target_hidden_states, get_expert_mapping y embed_input_ids pero NO
+    # los metodos de EAGLE3. El head solo reporta "WorkerProc initialization
+    # failed ... Failed core proc(s): {}": la excepcion real esta en el LOG DEL
+    # WORKER, en el otro nodo.
+    # Para volver a intentarlo hacen falta las dos cosas: parchear el wrapper
+    # para que delegue EAGLE3, o servir la vision SIN --speculative-config
+    # (que es lo que da los 40-50 tps: sin DSpark se cae a ~20).
+    # Lo demas del camino de vision quedo VERIFICADO en este intento:
+    # DS4_VISION_ACTIVE, "Resolved architecture: DeepseekV4VisionForCausalLM",
+    # checkpoint config.tiles=2 y limit_mm_per_prompt {'image': 8}.
+    # 2026-08-13: 905086a retira el checkpoint separado
+    # `deepseek-v4-flash-0731-unc` (cebeuq abliterated), ya descartado. Mantiene
+    # intactos el checkpoint oficial, la proyeccion lambda del runtime y 384K.
+    # Argo poda sus dos Deployments y dos Services al mover este pin.
+    # 2026-08-13: 94b6009 = 905086a (retirada del uncensored, de la sesion codex)
+    # + los dos commits de vision encima, por cherry-pick y fast-forward sobre
+    # codex/remove-deepseek-unc-20260813. NO se pisa nada de esa sesion.
+    # El intento anterior (f6759f2 / imagen @ac2cd1c0) entro en CrashLoopBackOff
+    # por EAGLE3, no por memoria: isinstance(model, SupportsEagle3) se hace sobre
+    # la clase de NIVEL SUPERIOR, que con el plugin es el wrapper de vision, y le
+    # faltaban los cinco miembros del Protocol. La imagen @de1177fe los delega al
+    # backbone y el build-check 3 falla el BUILD si vuelven a faltar.
+    # ROLLBACK: devolver a 905086ae5ebfa5f88b66a73bcce97287a9335d6b (sin vision).
+    # 2026-08-13: 7e551f8 expone lm_head en el wrapper de vision. 94b6009 ya
+    # ARRANCABA (fix de EAGLE3) pero servia con acceptance 0.0124 y ~10 tok/s,
+    # SIN un solo error en el log: dspark/utils.py lee
+    # getattr(target_model, "lm_head") sobre la clase de nivel superior, que con
+    # el plugin es el wrapper, y con has_own_lm_head=False el drafter tiene que
+    # heredarla. Sin el atributo el reparto se salta y el drafter usa una cabeza
+    # sin pesos. Imagen @acbf7de0 + build-check 4 que lo impide en el futuro.
+    # ROLLBACK: 905086ae5ebfa5f88b66a73bcce97287a9335d6b (sin vision, 384K).
+    # 2026-08-13: retire the dormant NVIDIA Qwen3.6 35B and Ornith residents,
+    # the cold Qwen3 embedder/reranker challengers, and their residual Services.
+    # 2026-08-13: caffbd7 ajusta DeepSeek TP=2 a tres secuencias concurrentes,
+    # 262144 tokens y GPU_MEMORY_UTILIZATION=0.85; mantiene batch 8192, MTP k=5,
+    # sampling probabilistic, pesos y topologia. ROLLBACK: b51fad4a5a98bc67.
+    # 2026-08-13: bd570d0 saca el embedder y el reranker de llm-tp de la RTX de x86
+    # (borra bge-m3-embedding-rtx y bge-reranker-rtx; con prune:true esto los BORRA
+    # del cluster) y los deja en CPU en sauvage, ya no como fallback sino como
+    # residentes del perfil. Rebasado sobre caffbd7, asi que se lleva el ajuste de
+    # DeepSeek a tres secuencias sin tocarlo.
+    # ORDEN OBLIGATORIO: primero ~/dgx-infra@60e01585 (COMPONENTS de compute_mode.py),
+    # que ya esta desplegado. Al reves, _structural_conflicts() devuelve 409
+    # missing_deployments y bloquea todo cambio de perfil en los dos sentidos.
+    # Coste medido: embed p50 498 ms (RTX 123) y rerank p50 730 ms (RTX 77).
+    # ROLLBACK: caffbd7e825dd010295d2956f4ca50b2676ee47c — y revertir tambien el
+    # COMPONENTS del dashboard, o los -rtx que vuelvan no los gobernara nadie.
+    # ── A/B TEMPORAL · brazo B de draft_sample_method (2026-08-13) ────────────
+    # fb279923 = bd570d00 + UN delta: DRAFT_SAMPLE_METHOD probabilistic -> greedy
+    # en el head y el worker de DeepSeek. Nada mas. Se rebaso sobre bd570d00 a
+    # proposito para que la config sea EXACTAMENTE la del brazo A ya medido
+    # (max_num_seqs=3, util 0.85); si no, no se compara nada.
+    #
+    # NO ES UNA MEJORA PROPUESTA. Es la mitad de una medida, y la hipotesis es que
+    # PIERDA: a temperature 1.0 / top_p 0.95 (lo que impone FAMILY_SAMPLING de
+    # LiteLLM para deepseek-v4) la aceptacion es el test de ratio p/q con la
+    # softmax del draft, y `greedy` no la tiene — entra como one-hot.
+    #
+    # ROLLBACK, y hay que hacerlo en cuanto termine la medida:
+    #   targetRevision: 193f99fed91a36ac3ebd8dcf023d1d0d1ddefbed
+    # (era bd570d0; actualizado el 13-08-2026 porque 193f99f es el mismo arbol SIN
+    # el brazo greedy pero CON el embedder/reranker ya en x86. Volver a bd570d0
+    # los devolveria a sauvage, que es justo lo que se acaba de deshacer.)
+    # Vive en rama propia (ab-draft-sample-greedy-20260813) justo para que nadie
+    # se lo lleve por delante rodando su rama hacia delante.
+    #
+    # Medida y contexto: k8s/analysis/deepseek-v4-flash-2xspark/bench/ab-draft-sample/
+    # 2026-08-13: 193f99f = fb27992 (brazo greedy, intacto) + el embedder y el
+    # reranker de llm-tp de vuelta a CPU en x86. Estuvieron unas horas en sauvage y
+    # no vale: topology=remote en OVH-FR mete la WAN en cada llamada de RAG.
+    # Pareja obligatoria ya desplegada: ~/dgx-infra@acf1d3e1 (COMPONENTS). Los
+    # nombres de Deployment no cambian, asi que el orden entre las dos da igual.
+    # 2026-08-13: 747a53a = 193f99f + UNA linea: omnivoice-audio de 0 a 1 replica.
+    # El brazo greedy del A/B y el embedder/reranker en x86 quedan INTACTOS —
+    # verificado renderizando los dos overlays: el diff es esa linea y nada mas.
+    # Es el unico servicio que sirve /audio/tts y /audio/transcribe (el modelo
+    # crudo solo habla /v1/audio/speech y da 404 en /audio/*), asi que con el a 0
+    # OpenClaw y los adapters de Synapse estaban MUDOS, y fallando en silencio.
+    # No compite con DeepSeek: es un proxy de 105Mi medidos (pide 192Mi), no toca
+    # la memoria unificada. stt-turbo sigue a 0 — el ASR se va al x86 aparte.
+    # Se apila sobre la rama del A/B a proposito, para no competir por el pin.
+    # ROLLBACK de SOLO esta linea: 193f99fed91a36ac3ebd8dcf023d1d0d1ddefbed
+    # 2026-08-13: 2c2ab32 = 747a53a (gateway omnivoice-audio a 1, intacto) + quitar
+    # el tope de hilos de los dos bge de CPU. OMP_NUM_THREADS=4 dejaba al embedder
+    # clavado en 3 cores con el nodo al 33%, y con EMBEDDING_CONCURRENCY=1 el
+    # trafico del brain se ponia en cola (p50 4661 ms, picos de 35 s; aislado
+    # contesta en 270 ms).
+    # 2026-08-13: 7305c30 acota los dos bge de CPU a 6 hilos. Acotado por medida
+    # por los dos lados: con 4 el embedder se quedaba en 3 cores con el nodo al 33%
+    # y encolaba el trafico del brain; sin tope, los dos pods cogian 6,3 cores cada
+    # uno, x86 se iba al 88% de sus 16 y al reranker se le caian readiness Y
+    # liveness. En sauvage (48 cores) esto no hacia falta; en 16 si.
+    # 2026-08-13: 0f9c58a = 7305c30 + UN delta: DRAFT_SAMPLE_METHOD vuelve de
+    # `greedy` a `probabilistic` en el head y el worker de DeepSeek. Conserva
+    # intactos los bge de CPU a 6 hilos y el gateway de omnivoice de 7305c30 — por
+    # eso el revert va ENCIMA y no devolviendo el pin a bd570d00.
+    #
+    # `greedy` entro en produccion sin que nadie lo decidiera: era el brazo B de un
+    # A/B, vivia en rama aparte justo para que no pasara, y viajo igual porque esa
+    # rama se rebaso dentro de bge-cpu-sauvage-20260813 y el pin la siguio.
+    #
+    # El A/B lo cierra con medida (3 corridas por condicion, misma config, 0 filas
+    # fallidas). A temperature 1.0 / top_p 0.95, que es lo que LiteLLM impone a la
+    # familia deepseek-v4, `greedy` pierde en las dos familias de prompt y en las
+    # tres metricas: acceptance -7.27 pp (code) y -4.59 pp (varied), accept len
+    # -0.366 / -0.230, tok/s -7.4 / -4.2.
+    # Evidencia: k8s/analysis/deepseek-v4-flash-2xspark/bench/ab-draft-sample/
+    # 2026-08-13: 1e3b23d = 0f9c58a + el ASR. Anade stt-turbo-x86 en `ubuntu`
+    # (amd64, RTX compartida) y convierte el Service stt-turbo en pool por label
+    # `stt-pool: turbo`. Ningun consumidor cambia de URL: gateway, dashboard y
+    # stt-mcp siguen en stt-turbo.llm.svc:8000. El arm64 se queda a 0.
+    # Sin esto no habia transcripcion EN NINGUN SITIO desde el 09-08: /api/stt/status
+    # tiene un unico backend y daba healthy:false. NO se levanta en los Sparks —
+    # MemAvailable REAL nvidia-dgx 6.2 GiB / gx10-ec3d 3.3 GiB y el pod tiene limite
+    # de 16Gi: seria rehacer el OOM global del 09-08. En `ubuntu` hay 44.6 GiB y la
+    # RTX esta sin reclamar. Imagen amd64 ya publicada, sin build nuevo.
+    # No toca DeepSeek ni el perfil: render comparado contra 0f9c58a, el delta son
+    # solo el Deployment nuevo y la label del pool.
+    # ROLLBACK de SOLO esto: 0f9c58af39fd6f94f0df708022b90f0427f05b31
+    # 2026-08-13: 82bf13d = 1e3b23d (ASR intacto) MENOS el tope OMP_NUM_THREADS=6
+    # de los dos bge de CPU. Ese tope no ralentizaba: ENCALLABA. Cinco minutos
+    # quemando 5,3 cores con CERO peticiones completadas, y una peticion minima
+    # desde DENTRO del pod contra 127.0.0.1 tampoco volvia en 120 s (busy-wait de
+    # OpenMP: aparenta carga y no sirve). Tumbo el RAG del brain, whatsapp-mcp y el
+    # panel. Sin tope el mismo pod sirve a 270 ms.
+    # 2026-08-13: f2b4e25 = 82bf13d + baja el readiness del ASR x86 de 240 s a 15.
+    # Medido en su primer arranque: "Model loaded" a los 7 s y warm-up a los 8, que
+    # el PVC del cache es NFS servido por el propio nodo. Con 240 el pod se quedaba
+    # 4 min fuera del Service en CADA reinicio con el proceso ya sirviendo — o sea
+    # STT caido para gateway, Telegram y dashboard sin motivo. Solo toca las probes:
+    # render comparado contra 82bf13d, el delta son esas cuatro lineas.
+    # ROLLBACK de SOLO esto: 82bf13da8385e5a63beaf354fbbbcd3a31b23b5f
+    # 2026-08-13: d89b71b = lo anterior + las probes del reranker de CPU. Servia 34
+    # POST /rerank con 200 OK en cinco minutos y k8s lo tenia FUERA de su propio
+    # Service por readiness ("context deadline exceeded"): es monohilo al responder
+    # y no contesta /health mientras puntua. Con una replica, una readiness estricta
+    # no protege, VACIA el Service. readiness 4->20, liveness 3->10 (ya estaba
+    # fallando: lo habria reiniciado trabajando) y startupProbe nuevo para lo del
+    # puerto que liga antes de cargar el modelo.
+    # 2026-08-13: a82daa0 = d89b71b + un Service para omnivoice-tts-rtx. El
+    # residente tenia Deployment pero no Service, asi que el panel no podia
+    # sondearlo (probe_capable=false) y marcaba el pool OmniVoice entero DEGRADED
+    # mientras servia audio real. Nadie lo consume: el trafico va por los Services
+    # del pool. Se anade el Service en vez de relajar _voice_probe_failed, que se
+    # niega a pintar verde replicas sin endpoint propio a proposito.
+    # Render comparado: el delta son las 16 lineas del Service.
+    # ROLLBACK de SOLO esto: d89b71bd424a420f54df7e9a56bce31671026c48
+    # 2026-08-13 (tarde): cd31c0f repone bge-m3-embedding-rtx. El embedder en CPU
+    # da 7,8 s de media y p99 de 29,6 s con hasta 61 peticiones en cola (su propio
+    # /stats, carga real del brain); en la RTX hacia 123 ms. El reranker se queda
+    # en CPU, que ahi cumple. PAREJA OBLIGATORIA Y EN ESTE ORDEN: este pin PRIMERO
+    # y despues el COMPONENTS de ~/dgx-infra — al reves, _structural_conflicts()
+    # devuelve 409 y bloquea todo cambio de perfil.
+    # 2026-08-13: 3fc5a82 = cd31c0f + omnivoice-audio se va de DGX1 a `ubuntu`.
+    # Mismo criterio que el 22-07 (pegado al TTS y al STT que proxya), distinto
+    # destino: DeepSeek TP=2 ocupa los dos Sparks (MemAvailable REAL 6.2 y 3.3 GiB),
+    # el TTS lo sirve omnivoice-tts-rtx en `ubuntu` y el ASR es stt-turbo-x86, ahi
+    # tambien. El gateway se habia quedado solo proxyando a otro nodo.
+    # Imagen MULTI-ARCH (dgx-infra@846d1e1c) y se pinea el digest del INDEX, asi que
+    # el mismo pin vale en amd64 y arm64: volver a los Sparks sera cambiar el
+    # nodeSelector y ya. Se quita el failover blando a gx10-ec3d a proposito.
+    # ROLLBACK de SOLO esto: cd31c0f87b4f7cc660f675601a156714d7dafed5
+    # 2026-08-13: 8f49aa1 = 3fc5a82 - dos Services de TTS que no servian a nadie.
+    # Fuera `omnivoice-tts` (alias muerto: selector app=omnivoice-tts-dgx2, ese
+    # Deployment a 0 desde el 09-08, cero endpoints, cero consumidores) y fuera
+    # `omnivoice-tts-rtx` (lo anadi hoy para que el panel tuviera algo que sondear;
+    # la causa se arreglo en dgx-infra@966c7b3a y ya sobra). Quedan cuatro, cada uno
+    # con motivo. OJO: la app tiene prune:true, asi que esto los BORRA del cluster.
+    # ROLLBACK de SOLO esto: 3fc5a8237818eec361f3c6f3db7feb8a298b4d30
+    # 2026-08-13: 5ce977d = 8f49aa1 + `omnivoice-tts` como nombre canonico del pool.
+    # omnivoice-tts-dgx2 y -dgx2-static son byte-identicos salvo el nombre, y el
+    # nombre miente: ese Deployment esta a 0 y responde omnivoice-tts-rtx desde
+    # `ubuntu`. Se ANADE el nombre bueno y los viejos quedan DEPRECADOS pero vivos:
+    # los consumen LiteLLM (api_base) y la monitorizacion, y renombrar en sitio los
+    # rompe en silencio. Migrado ya OMNIVOICE_TTS_URL del gateway. Nada puede
+    # romperse por este pin: no se ha tocado ningun alias.
+    # ROLLBACK de SOLO esto: 8f49aa184c52d3b8c2b09fbca088fd35c5c12e63
+    # 2026-08-13: 0c58a35 en el embedder de la RTX. empty_cache() tras cada lote
+    # (retenia 2704 MiB que no usaba: 2436 MiB con el modelo cargado, 5140 tras tres
+    # lotes, plano media hora con 0 peticiones activas), max_length=8192 explicito
+    # (el default real era 512 y truncaba ~1 de cada 3 textos del brain en silencio)
+    # y batch_size=16, que NO es opcional: el default es 256 y 256x8192 son 2,1M
+    # posiciones en un forward, OOM seguro. 16x8192 deja el mismo pico que hoy.
+    # Imagen derivada de la que ya corria; el Dockerfile del repo es de arm64/GB10 y
+    # no construye esta. Solo se bumpea el pod de la RTX; CPU y dgx1 sin tocar.
+    # 2026-08-13: da264b9 = 0c58a35 + los dos commits de limpieza de Services que
+    # se quedaron fuera al ramificar `bge-empty-cache` desde 3fc5a82. Reaplicados
+    # tal cual: (1) retira `omnivoice-tts` (alias muerto, 0 endpoints, 0
+    # consumidores) y `omnivoice-tts-rtx` (sobra desde dgx-infra@966c7b3a);
+    # (2) anade `omnivoice-tts` como nombre CANONICO del pool y deja
+    # omnivoice-tts-dgx2 / -dgx2-static como alias DEPRECADOS pero vivos.
+    # Los alias no se tocan: los consumen LiteLLM, OpenClaw y la monitorizacion.
+    # ROLLBACK de SOLO esto: 0c58a355bb4ad321093092e5bb6119ab96d5d036
+    # 2026-08-13 URGENTE: 44b4264 repone un apiVersion que faltaba en da264b9. Al
+    # partir el Service en canonico + deprecado, el `apiVersion: v1` del viejo
+    # quedo absorbido por el bloque nuevo. kubectl kustomize lo renderiza igual,
+    # pero Argo dejo la app ENTERA en ComparisonError (groupVersion shouldn't be
+    # empty) con health=Missing y sin reconciliar nada. Verificados los 46
+    # documentos del render: ninguno sin apiVersion ni kind.
+    # 2026-08-13 F1-EXPAND de la regla nueva (el Deployment dice QUE, no DONDE):
+    # ce87075 = 44b4264 + altas omnivoice-tts-{nvfp4,fp16,cpu} y
+    # vllm-vision-deep (copias exactas, mismas labels de pool: Services intactos,
+    # LiteLLM ni se entera), + stt-turbo FUSIONADO en sitio (absorbe al clon
+    # stt-turbo-x86, que queda a 0 — dos whisper no caben en la RTX). Los nombres
+    # viejos SIGUEN VIVOS hasta que el dashboard apunte a los nuevos (F1.2) y
+    # llegue el commit de contract (F1.4). Render: 52 docs verificados.
+    # ROLLBACK de SOLO esto: 44b4264eeafe48c835d314a454930128680c3233
+    # 2026-08-14 F1-CONTRACT: 121273b retira las identidades por nodo de la voz
+    # (omnivoice-tts-dgx2/-rtx/-cpu-x86 y el clon stt-turbo-x86), ya sustituidas
+    # por las de variante. Tumbas en los manifiestos. Services deprecados y el
+    # par vision-deep viejo siguen vivos hasta F2/F4.
+    # ROLLBACK de SOLO esto: ce87075c589a295fbdcede0cb63e2e6522589f4d
+    # 2026-08-14: 6aa89f7 baja el pico del embedder de la RTX tras un CUDA OOM real.
+    # La tarjeta llego a 10238 de 11905 MiB — omnivoice-tts-rtx 3093 + stt-turbo 2261
+    # + omnivoice-tts-fp16 2319 + embedder 2565 — y pidio 720 MiB que no habia.
+    # EMBEDDING_BATCH_SIZE 16 -> 4 (pico x4 menor, cero perdida de calidad: trocear
+    # el lote no cambia ningun vector) y PYTORCH_CUDA_ALLOC_CONF=expandable_segments,
+    # que lo recomendaba el propio mensaje del OOM (1,43 GiB reserved-but-unallocated).
+    # 2026-08-14 decision operativa: DeepSeek TP debe permanecer residente en
+    # ambos DGX. b08e859 conserva replicas:1 y desactiva de forma explicita el
+    # autotune de FlashInfer
+    # que bloqueaba el arranque despues de cargar los pesos y la cache KV.
+    # 2026-08-14 P1-EXPAND F2/F3 (+reaplica el contract de F1 que la rama
+    # bge-oom-shrink dejo fuera): twins de rol creative para bge, canonico del
+    # 27B fusionado + su Service, y los omnivoice/stt por nodo retirados otra
+    # vez. Todo convive; el dashboard apunta a los nuevos en el siguiente build.
+    # ROLLBACK de SOLO esto: a38cfb973e3688450386efc86e1f5bc16f39b6df
+    # 2026-08-14 P2: c3c90cc respecifica bge-m3-embedding al rol llm-tp (spec
+    # del -rtx afinado, in-place). Scale a 1 tras el rollout D1; -rtx se retira
+    # en P3. ROLLBACK de SOLO esto: b08e85946ad1d733f6a2a68ce38615bdaf53f7ad
+    # 2026-08-14 P3-CONTRACT FINAL de los nombres por rol: 523c62b retira
+    # bge-m3-embedding-rtx, bge-reranker arm64, vision-deep-dgx{1,2} y el par
+    # del 27B (-dgx2 muere con su Service cruzado). Solo quedan los dos Services
+    # deprecados de omnivoice, gateados por el approval bundle de OpenClaw (F4).
+    # ROLLBACK de SOLO esto: 07ddaa2025d839937cf984dcaf4de1c0aa3bee6a
+    # 2026-08-14: 1d03b7f desactiva temporalmente DSpark speculative decode;
+    # next_n=6 bloquea el warmup del sparse DSA indexer en los dos GB10.
+    # 2026-08-14 F4-CIERRE: 1fec504 retira los dos ultimos Services con nodo
+    # en el nombre (omnivoice-tts-dgx2/-static). OpenClaw talk ya esta en el
+    # canonico (approval talk-omnivoice-pool-20260814, verificado en PVC).
+    # El ns llm queda con CERO objetos nombrados por nodo.
+    # ROLLBACK de SOLO esto: 1d03b7f3f973f724c8eba0f541d256c8117eff90
+    # 2026-08-14: 2dbbe20 añade qwen35-4b-int4 a la RTX de ubuntu con
+    # llama.cpp/Q4_K_M, 32K, KV Q8 y CUDA compartida. El GGUF fijado y verificado
+    # se mmap-ea desde hostPath local para aprovechar la page cache DDR4.
+    # ROLLBACK de SOLO esto: 1fec504dfb34e59f5ab836aec2617a2b4b4108c8
+    # 2026-08-14: 3845b5d pone el parche de max_length=8192 tambien en el embedder
+    # del DGX (bge-m3-embedding-creative). Los dos sirven el MISMO Service —pool por
+    # la etiqueta bge-pool— pero eran imagenes distintas, y al cambiar el perfil a
+    # creative a las 09:56Z el re-embebido de fondo estuvo 1 h 45 min escribiendo
+    # vectores truncados a 512. Comprobado: coseno 1,000053 entre dos textos con
+    # 900 tokens de prefijo comun. Los dos backends de un pool deben comportarse igual.
+    # 2026-08-14: 6fd9642 conserva exactamente el perfil 3845b5d y eleva solo
+    # MAX_NUM_SEQS de DeepSeek de 3 a 6 para absorber el fan-out de traducciones.
+    # 8f18783 reactiva DSpark MTP k=5 y el autotune FlashInfer por decision
+    # operativa; readiness completo es la puerta de aceptacion por los hangs previos.
+    # fa276cb anade la revision declarativa que reinicia ambos ranks con ese script.
+    # 2026-08-14: c36ba0b fija el ganador del canary Qwen3.5-4B en la RTX:
+    # llama.cpp b10423, Q4_0 y backend sampling, sin DFlash ni MTP. Genera
+    # 185,2 tok/s en conversacion y 175,7 tok/s con prompt de ~6465 tokens;
+    # conserva 32K, KV Q8 y tool calling. ROLLBACK: c11a4cfb5c8d5177ecd1555ce840f5a6cd202c88.
+    # 2026-08-14 (noche): 7af1768 = el pin anterior + REPONER el max_length=8192 en
+    # bge-m3-embedding-creative. Mi commit 3845b5d se perdio en un re-pin ajeno y el
+    # embedder del DGX volvio a truncar a 512. Lo caza el guard del re-embebido, que
+    # lleva 3 corridas abortando con coseno 1,001 en vez de corromper datos — pero
+    # mientras tanto el trabajo esta parado. Los dos backends del pool bge-m3-embedding
+    # tienen que llevar el parche: si se re-pinea sin este commit, vuelve a pasar.
+    # 2026-08-14 (noche, 2): 9412649 = 7af1768 + targetPort del Service del 27B, que
+    # apuntaba a 8000 cuando el contenedor sirve en 8888. TODO el trafico que entraba
+    # por el Service caia en un puerto cerrado: SVC -> 000, POD:8888 -> 200. Como las
+    # probes van contra el POD, el EndpointSlice se poblaba y litellm-dgx-backend-sync
+    # publicaba dense, dense-uncensored, dense-reasoning y taxonomy igualmente. Verde
+    # en todas partes y trafico muerto. ROLLBACK: 7af1768bfbdc588d4f2ca8747787de6e4cb23ce4.
+    # 2026-08-14: 9a6abc5 deja los CUATRO backends del pool bge identicos y anade
+    # tools/test_bge_pool_contract.py al CI para que no se puedan volver a separar.
+    # Estaban los cuatro distintos: uno sin MAX_LENGTH (funcionaba por el default de
+    # la imagen), el de CPU con imagen vieja SIN parche (habria truncado en cuanto
+    # entrara a servir durante un prestamo de ComfyUI) y un cuarto, dgx2, que no vi
+    # yo — lo encontro el test. El CI se pone rojo si alguien vuelve a separarlos.
+    # 2026-08-15: d11d7e8 = 9a6abc5 + Qwen3.8-27B con el dial de refusal en runtime, y
+    # DE NUEVO el targetPort del Service del 27B. El re-pin a 9a6abc5 —que cuelga de
+    # 7af1768, anterior al arreglo— revirtio por selfHeal el fix del puerto y dejo otra
+    # vez a dense contestando 000 por el Service: 9412649 se quedo fuera del linaje.
+    # Es el tercer commit que se pierde asi en este fichero. Si vuelves a re-pinear,
+    # comprueba `git show <sha>:k8s/compute-mode-creative-dgx1.yaml | grep targetPort`
+    # antes de empujar: tiene que haber DOS Services con 8888, no uno.
+    #
+    # El 27B pasa de servir pesos con la ablacion HORNEADA (llmfan46 heretic NVFP4) a
+    # servir el checkpoint LIMPIO (unsloth/Qwen3.8-27B-NVFP4) mas 2,6 MB de direcciones,
+    # con lambda conmutable en caliente y arrancando en 0 = base intacto y bit-exacto.
+    # Puertas medidas antes de desplegar: equivalencia de la proyeccion 7,9e-16 en
+    # float64, energia rank-1 >= 0,9867 y lambda_eff ~= 1,000 en los 128 modulos.
+    # ROLLBACK: devolver este campo a 9a6abc5516e4bd16e0fe3eb6d8f81e18f8b2dae4
+    # (vuelve el 3.6 horneado — y vuelve el bug del puerto).
+    #
+    # 2026-08-15: 32e2b2f abre el 27B a 262144 de contexto (nativo del checkpoint;
+    # servirlo a 64K era una decision, no un limite), sube max-num-seqs 4 -> 6 y la
+    # KV de 8 a 28 GiB. Dimensionada con la medida del propio motor — 8589934592 B ->
+    # 180224 tokens = 47662 B/token en fp8 — asi que 28 GiB = ~630790 tokens = 2,41x
+    # a 262144 llenos. NO se pidio 1M (46,55 GiB): el hueco real de nvidia-dgx son
+    # ~25 GiB y llegar a 1M exigiria bajar vllm-vision-deep (32,6 GiB en ese nodo).
+    # Sube tambien mem-cost-gib 42 -> 52, que es lo que el arbitro usa para rankear
+    # nodos por `allocatable - Sigma mem-cost`, y limits.memory 42Gi -> 60Gi.
+    # Gate del puerto comprobado antes de empujar: DOS Services con targetPort 8888.
+    # ROLLBACK: devolver este campo a f51781cbae6d91c13fea1a1ac4c45a0212a6b129.
+    #
+    # 2026-08-15: b2a6544 cambia vllm-vision-deep de Qwen3-VL-32B DENSO a
+    # Qwen3.6-35B-A3B MoE (256 expertos / 8 activos). Motivo medido, no teorico:
+    # el denso daba 9,07 tok/s de decode limpio en nvidia-dgx porque lee 19,1 GB
+    # POR TOKEN — ~173 GB/s efectivos, ~63% del pico nominal de la GB10. Estaba
+    # bandwidth-bound con eficiencia sana, asi que no habia nada que ganar en la
+    # config: la unica palanca es leer menos bytes por token. El MoE lee ~3B
+    # activos; el autor mide 34-35 tok/s en un GB10 y ~44 con el head MTP.
+    # Coste en el nodo: +3,7 GiB reales (32,61 -> ~36,3 GiB), que caben en los
+    # ~25 GiB de hueco que dejo 32e2b2f. mem-cost-gib 36 -> 44 y limits 36 -> 44Gi
+    # para que el arbitro rankee con el numero verdadero.
+    # OJO: `vision-deep` sigue siendo el served-model-name, el lock del arbitro
+    # (gpu_arbiter.acquire) y el workload del dashboard. Solo cambia el checkpoint.
+    # El pod hace Recreate y descarga 25,6 GB, asi que hay downtime de vision-deep.
+    # ROLLBACK: devolver este campo a 32e2b2f130dc4b54216ee606172027372055ed41.
+    # 15-08 (bis): e0dcbb0 corrige tres cosas de b2a6544 antes de que llegara a
+    # arrancar — quita --attention-backend (b308884 era el 27B DENSO, no este
+    # MoE, y el known-good de la casa usa flashinfer: dos referencias que se
+    # contradicen, asi que no se fuerza ninguna), quita el video del
+    # --limit-mm-per-prompt (no lo declara ni el README del checkpoint ni el
+    # manifiesto de NVIDIA) y sube progressDeadlineSeconds a 3600 porque son
+    # 25,6 GB de descarga mas ~5,5 min de compile+autotune.
+    # 15-08 (ter): ea45d61 baja util 0.35 -> 0.30 y KV 8 -> 6 GiB. e0dcbb0 no
+    # llego a arrancar: pedia 41,87 GiB y solo habia 37,51 libres (el 27B vecino
+    # se lleva 53,12 desde que 32e2b2f le subio la KV a 28 GiB). Recordatorio:
+    # --gpu-memory-utilization es fraccion del TOTAL del dispositivo, no de lo
+    # libre, y en GB10 la memoria es la del sistema. Tambien method qwen3_5_mtp
+    # -> mtp (la imagen lo marca deprecated y lo resuelve igual).
+    # 2026-08-15: a1adafa baja la KV del 27B denso de 28 a 10 GiB. No sobraba:
+    # con los DOS residentes arriba el nodo se iba a 120,7 GiB sobre 119,64 de
+    # unificada (53,1 dense + 33,8 vision-deep + 8,2 tts/bge + 25,6 fuera de GPU).
+    # A 10 GiB dense baja a ~35 y entran los dos. Contexto sigue en 262144; lo que
+    # cae es la concurrencia de peticiones largas: 3,01x -> 1,08x.
+    # ROLLBACK: devolver este campo a ea45d61a8e860a7b6f91f20a71d5efe9bfc2f1c1.
+    # 15-08: f9de38a REVIERTE vision-deep al 32B denso. El MoE frischeDaten no
+    # carga en esta imagen — KeyError layers.0.mlp.experts.routed_experts
+    # .w2_weight_input_scale, que es vllm#49638: el weight_loader carga los
+    # expertos fusionados pero no sus escalas NVFP4. El parche del propio repo
+    # del checkpoint arregla justo eso, pero esta escrito contra
+    # qwen3_5_vl_moe.py (julio) y esta imagen tiene qwen3_5.py con
+    # `routed_experts`. NO se toca el 27B ni el qwen38 de a1adafa.
+    # 15-08: 4dd7bcd lleva vision-deep a nvidia/Qwen3.6-35B-A3B-NVFP4 (MoE 256
+    # expertos / 8 activos) tras descartar el frischeDaten, que no carga en esta
+    # imagen (vllm#49638, escalas NVFP4 de expertos fusionados). El de NVIDIA usa
+    # W4A16_NVFP4: activaciones en 16 bits, luego no existe el input_scale que
+    # reventaba. Revision 491c2f1e, la misma que ya pinnea
+    # vllm-nvidia-qwen36-35b-dgx1. Presupuesto ~32,3 GiB en util 0.30, y hay ~55
+    # libres desde a1adafa. ROLLBACK: f9de38a77d11ebbfdfd1acc07484871de0ee9212
+    # (32B denso, 9,07 tok/s).
+    # 15-08: 4d76a29 saca el MoE de MARLIN. El arranque decia "Using 'MARLIN'
+    # NvFp4 MoE backend" teniendo FLASHINFER_* y CUTLASS disponibles, y ademas
+    # "Your GPU does not have native support for FP4 computation ... weight-only
+    # FP4 compression". Marlin descomprime los pesos antes de calcular, y por eso
+    # el MoE rendia 17,7 tok/s cuando la cuenta da ~80: lee ~9,1 GiB/token en vez
+    # de los ~2,2 de un 8-de-256. A flashinfer_cutedsl. RIESGO CONOCIDO: el
+    # FlashInfer NVFP4-MoE puede petar con illegal instruction en el forward de
+    # IMAGEN en GB10 — verificar con una imagen, no con /health.
+    # Ademas memoria: el proceso ocupaba 30,34 GiB de 35,89, y el KV daba 313.636
+    # tokens para 65.536 necesarios. KV 6->3 GiB, util 0.30->0.24, limits 36->30Gi.
+    # ROLLBACK: 4dd7bcd0593ceb50ed25ff296a2edfa38dac2f8d (marlin, 17,7 tok/s).
+    # 15-08: 63aeadd deshace el forzado de kernel de 4d76a29 (flashinfer_cutedsl
+    # da "does not support current device cuda") y CONSERVA el recorte de memoria.
+    # Correccion de lectura: la lista "out of potential backends" es de candidatos
+    # por prioridad, no de soportados — `auto` ya elegia bien, MARLIN es el unico
+    # backend NVFP4-MoE viable en GB10 con esta imagen. El techo de 17,7 tok/s es
+    # de la build (marlin weight-only porque vLLM no ve FP4 nativo en sm_121), no
+    # de la config. ROLLBACK: 4dd7bcd0593ceb50ed25ff296a2edfa38dac2f8d.
+    # 15-08: 62931af solo anota el resultado real y corrige el registro — son
+    # anotaciones de metadata del Deployment, NO del pod template, asi que no
+    # reinicia nada. Medido en 6 tandas: 59-71 tok/s, mediana 68 (7,5x sobre los
+    # 9,07 del 32B denso). Los 17,7 tok/s que me hicieron acusar a MARLIN eran
+    # CONTENCION de vecinos, no el kernel.
+    # 15-08 cierre: f589f26 solo precisa comentarios (no se atribuyo el salto a
+    # 68 tok/s a una sola causa). Anotaciones de metadata del Deployment, NO del
+    # pod template: no reinicia.
+    # 18-08: 1d5bdac sube DeepSeek a rank1g-vision. Arregla la seleccion de lambda
+    # POR PETICION, que estaba muerta en silencio: `capture_model` no pasa por
+    # `execute_model`, asi que el grafo CUDA tenia horneado el escalar global y
+    # todo decode servido por grafo ignoraba el cache_salt. ESTO SI REINICIA los
+    # dos ranks (cambia la imagen del pod template). ROLLBACK:
+    # 9c7381fb178a3f6aa22c04ae7d56890b83bc0e68.
+    # 18-08: 17a7d1a anade el Service `tooling` (asiento del residente del perfil
+    # por etiqueta `llm.dgx-infra/pool: tooling-resident`) y la etiqueta en los dos
+    # candidatos: deepseek-v4-flash-0731-head y vllm-qwen38-27b-uncensored. Es el
+    # sustituto de litellm-dgx-backend-sync, que registraba y DESREGISTRABA el
+    # alias en LiteLLM en caliente. NO reinicia nada: la etiqueta va en el pod
+    # template, pero el unico deployment con replicas>0 (el head) ya la lleva tras
+    # el rollout, y el Service es un objeto nuevo. ROLLBACK:
+    # 1d5bdac2b1173612d5609ae271ff53d8520065f1.
+    # 18-08 (2/2): segundo nombre servido `tooling` en los DOS residentes, para
+    # que la entrada estatica del model_list pueda apuntar al Service de pool.
+    # DeepSeek: solo ConfigMap launch.sh -> NO reinicia. qwen38: a 0 replicas.
+    # ROLLBACK: 17a7d1abaab3d699100665502830f5407138a44e.
+    # 20-08: db0730b anade `--long-prefill-token-threshold 1024` al launch.sh de
+    # DeepSeek. El KV nunca fue el problema (1,28M tokens de pool, <37,1% de uso
+    # en 16 h); lo que ahogaba la concurrencia era el prefill largo comiendose el
+    # step entero. En el mismo salto entra 50ef097 (preflight fail-closed del DAC
+    # 200G: aborta en 3 s en vez de colgarse mudo 9 min si el TP saldria por LAN)
+    # y los TP_PEER_IP que necesita. SI REINICIA: el launch.sh solo se lee al
+    # arrancar, hay que rotar los DOS ranks juntos — un rank solo se queda
+    # ocupando 104 GiB esperando un rendezvous que no llega. ROLLBACK:
+    # 392fdaafba851eee9155e6a9fbae1fc8c790e99a.
+    # 20-08 (2/2): b36cf3c — sampling por defecto (f487498: top_p 0.95 agentico en
+    # DeepSeek via override-generation-config; solo ConfigMap launch.sh -> NO reinicia,
+    # entra en el siguiente arranque) + informe antes/despues medido del threshold.
+    # ROLLBACK: db0730bdb3eb703e87f3d92958e00d90d41740d6.
+    # 20-08 (3/3): e345687 — chat template Unsloth para DS4 via CM + sitecustomize
+    # (from_json en el env jinja). Motivo: el template integrado de vLLM falla los
+    # vectores dorados oficiales (tira el <think> del ultimo turno en thinking y
+    # pierde el system con tools); el de Unsloth da EXACT 4/4 tambien con los
+    # kwargs vivos (thinking=true, reasoning_effort=low). SI REINICIA: bump de
+    # launch-revision en head y worker — Argo rota los DOS ranks al sincronizar.
+    # ROLLBACK: b36cf3ceaee3fc449ff1a3084b105e2a64f232a5.
+    # 20-08 (4/4): 7de5ab3 — max-num-seqs 6->5 en ambos ranks: el step lleno pasa
+    # de 36 a 30 tokens y el decode se queda en full CUDA graph a maxima
+    # concurrencia (36 > cap 32 caia a piecewise; sintoma 20->2 tok/s). k=3 era
+    # imposible: dspark_block_size=5 del checkpoint, guard en launch.sh. SI
+    # REINICIA (launch-revision bump en los dos ranks).
+    # ROLLBACK: e3456879733b59457449698702a56955978584d8.
+    # 20-08 (5/5): 796f946 — CAPTURE redondea ARRIBA a multiplo de 8: el build
+    # trunca hacia abajo (pedir 30 dio 24, medido 17:39) y el step lleno de 5
+    # seqs (30 tok) seguia en piecewise. Con 32 pedido entra en full graph.
+    # SI REINICIA (launch-revision v2 en ambos ranks).
+    # ROLLBACK: 7de5ab3cfcbc98eed65eaf571031e625f6a34379.
+    # 20-08 (6/6): 98f9d1c — A/B sampling brazo B: default min_p 0.01 (Unsloth)
+    # en vez de top_p 0.95 (DS oficial agentico). Motivo: el nucleus truncado
+    # hundia el acceptance de DSpark 53-62% -> 38-45% bajo carga. Brazo A
+    # archivado en diagnostics/sampling-ab-20260820/. SI REINICIA (v3).
+    # ROLLBACK: 796f946a76ee7c01f89d1f0bc49efccb7aac0b8c.
+    # 20-08 (7/7): ROLLBACK EJECUTADO del brazo B — este build NO soporta min_p
+    # con speculative decoding ("min_p ... not yet supported with speculative
+    # decoding"): con el runtime anterior, min_p=0.01 devolvia 400. 4236254
+    # incorpora el backport de vLLM #42802, mantiene logit_bias bloqueado y
+    # vuelve a activar min_p. ROLLBACK: pin 796f946.
+    # 21-08: 0d69ab0 — max-num-seqs 5->4 en ambos ranks. Con DSpark k=5, un
+    # step lleno pasa de 30 tokens rellenados al graph 32 a 24 tokens exactos,
+    # que coinciden con un tamano capturado. Prioriza latencia interactiva bajo
+    # fan-out sobre admitir una quinta request simultanea. SI REINICIA.
+    # ROLLBACK: 4236254f84d228623e7e08c202e4e801f174637c.
+    # 22-08: el ensayo 4ab7702 con DSpark k=7 sobre vLLM 0.25.2-dev se revierte:
+    # 0.33-1.30% de acceptance y 8.01-8.84 tok/s limpios frente al MTP estable.
+    # 22-08: vLLM 0.27.1 + DSpark k=7 NO pasa el gate: 14.61 tok/s de mediana
+    # y 11.1% de acceptance en tres muestras limpias de 256 tokens. Se mantiene
+    # el MTP estable; el candidato queda en 8e35d6e para diagnostico offline.
+    # 22-08: 8839aea prueba aislada: misma configuracion MTP k=3, KV, contexto,
+    # concurrencia y modelo de 2ff0c3c; solo cambia la imagen a vLLM 0.27.1.
+    # ROLLBACK: 2ff0c3c78f62817a7a6a903a070dc0bb740fb455.
+    # 22-08: 9673838 porta a vLLM 0.27.1 el overlay NVFP4/sparse-MLA de Anemll
+    # y conserva nuestro hotfix min_p spec-decode. Config DSpark sin cambios.
+    # ROLLBACK: 8839aea53725decaceb03feb7048c49b679767fa.
+    # 22-08: 2a6a369 conserva tambien el backend estable B12X/MXFP4 y sus
+    # variables de tuning; la unica sustitucion funcional es vLLM 0.27.1.
+    # 22-08: 1b25df8 recompila el DeepGEMM 2.5.0 SM121 historico contra
+    # PyTorch 2.13; copiar su _C.so antiguo rompe ABI. El perfil DSpark/B12X
+    # permanece sin cambios y solo el runtime base pasa a vLLM 0.27.1.
+    # 22-08: 6219f1c declara que el wrapper vision no expande placeholders;
+    # vLLM 0.27.1 aplica asi su PromptReplacement durante el perfil dummy.
+    # 22-08: b45ee9f migra OmniVoice del Ornith retirado al alias local `tooling`
+    # de LiteLLM con una clave virtual limitada exclusivamente a ese modelo.
+    # 22-08: b1a612d conserva exactamente ese perfil y cambia solo BRAIN_URL al
+    # hostname canonico; no toca replicas, selectors, pesos ni compute mode.
+    # 22-08: dd339ed anade UNA variable de entorno a vllm-qwen38-27b-uncensored,
+    # VLLM_USE_V2_MODEL_RUNNER=1. Sin ella el lambda POR PETICION de la proyeccion
+    # rank-1 no existe: el port cablea el Model Runner V2 y vLLM 0.27.1 elige el V1
+    # para esta arquitectura hibrida, que no tiene refusal ninguno — asi que el
+    # sello de los alias `-uncensored` no hacia NADA (salida byte a byte identica a
+    # temperatura 0 con cache_salt refusal:0/1.0/2.5/4.0). Cuesta un reinicio del
+    # residente de `creative`. No toca replicas, selectors, pesos ni compute mode.
+    # 23-08: 287f43c protege los decodes del Qwen frente a prefills largos. La
+    # linea base con 4 decodes + 123663 tokens cayo 30.8 -> 0.4 tok/s (ratio
+    # 0.013). 287f43c probo threshold=2048 y KV 10->12 GiB tras medir 22.7 GiB
+    # minimos de MemAvailable. Bajo dos prefills reales concurrentes, 2048 aun
+    # dejo una peticion corta bloqueada varios minutos; f4ec2cb lo baja a 1024
+    # (6.25% del step). La carga real posterior mantuvo KV al 90-100% y decode
+    # agregado en 0.2-1.3 tok/s con 3-6 contextos largos incluso sin prefill;
+    # 5b20253 limita los slots activos a 4 (~84K tokens medios por slot). Conserva
+    # MTP k=3, cuyo batch lleno usa el graph 16 ya capturado, y Model Runner V2.
+    # 24-08: 152f55e devuelve DeepSeek a la imagen previa al port de vLLM
+    # 0.27.1. Con 0.27.1 las respuestas con `thinking: true` pierden SIEMPRE
+    # el `reasoning_content`, y si el razonamiento no cierra dentro de
+    # max_tokens la respuesta sale entera vacia con los tokens facturados.
+    # Descartados por medicion min_p, el acceptance del drafter (68,8%),
+    # max_num_seqs y el propio parser, que offline separa bien el mismo
+    # texto crudo. Es un swap de imagen puro: el launch.sh no cambia y las
+    # dos imagenes estan cacheadas en los dos Sparks (IfNotPresent).
+    # 24-08: b27ae62 revierte ese rollback. El downgrade se probo en vivo y NO
+    # arregla el reasoning_content: mismo resultado exacto sobre la imagen
+    # previa, asi que vLLM 0.27.1 queda descartado por experimento. Quedarse
+    # atras solo perdia B12X, DeepGEMM y vision. El fallo sigue abierto
+    # (vllm-project/vllm#48645 recoge la familia; el nuestro es el caso
+    # inverso: reasoning vacio y respuesta en content).
+    # 25-08: 7c918e2 revierte el fichero ENTERO de DeepSeek al 21-08 (0d69ab0),
+    # no solo la imagen. Prueba pedida por Dani: volver al ultimo punto en que
+    # el perfil iba bien y relanzar sesiones opencode reales encima. Diferencia
+    # con 152f55e, que fue swap de imagen puro con los args de la era 0.27.1:
+    # esto revierte TAMBIEN los args, o sea --reasoning-config con el parser
+    # deepseek_v4, --chat-template, --default-chat-template-kwargs,
+    # --generation-config vllm, --override-generation-config min_p 0.01 y
+    # DEFAULT_THINKING=low; y quita --attention_config.use_fp4_indexer_cache.
+    # Los cinco primeros los borro 4551d99 el 24-08 a las 16:05, asi que ahora
+    # mismo no hay parser de razonamiento cableado en el servidor.
+    # OJO con la expectativa: 152f55e ya demostro que la imagen previa por si
+    # sola NO arregla el reasoning_content, y cuando se probo el parser todavia
+    # estaba puesto. Lo que se busca aqui es el perfil de concurrencia (seqs 6,
+    # DSpark) y una linea base limpia, no una cura del reasoning.
+    # La lambda de la proyeccion rank-1 sigue a 0.0 en los dos ranks: inerte.
+    # 25-08: 6219f1c devuelve vLLM 0.27.1 con B12X, DeepGEMM y el visionfix,
+    # pero SIN la reescritura de args del 24-08 — o sea el ultimo 0.27.1 sano.
+    # Frente a 7c918e2 (21-08) cambia UNA sola cosa, la imagen: mismos
+    # --reasoning-config, --reasoning-parser, --chat-template de Unsloth,
+    # --default-chat-template-kwargs, --override-generation-config min_p 0.01,
+    # --moe-backend flashinfer_b12x y --speculative-config k=5. Sin
+    # --enable-expert-parallel (incompatible con B12X) y sin
+    # --attention_config.use_fp4_indexer_cache. Comparacion de una variable.
+    # CERRADO por el camino: el `reasoning_content` NUNCA estuvo roto. vLLM
+    # emite el campo como `reasoning`; `reasoning_content` es el nombre viejo y
+    # ya no existe en la respuesta directa del motor. LiteLLM lo normaliza, asi
+    # que opencode/OpenClaw/Codex/brain siempre lo recibieron bien. El `content`
+    # vacio tampoco era fallo: con DEFAULT_THINKING=low el razonamiento agota
+    # max_tokens antes de cerrar </think> y no queda presupuesto para responder.
+    # Quedan sin sustento las notas del 24-08 que atribuian el fallo a 0.27.1.
+    # ROLLBACK: 7c918e2d09c2ca6de22fec371be94f1a3ff9bc42.
+    # 25-08: 6cb1012 desactiva SOLO DSpark speculative decode para aislar la
+    # degradacion recurrente. Conserva async scheduling, FlashInfer autotune,
+    # B12X, limites, pesos y topologia TP=2. ROLLBACK:
+    # 77a4889e572b07cab5dfa01d2f381ffe58ff55a3.
+    # 26-08: 8300695 = 4dfc8bc (DeepSeek 1M intacto) + los manifiestos de
+    # Qwen3.8-Flash-Next NVFP4/SGLang (k8s-ai#3 cherry-picked al linaje vivo).
+    # INERTE a proposito: render verificado con DeepSeek head/worker a 1 y los
+    # dos deploys qwen a 0, sin patch de replicas en el overlay — el switch de
+    # residente lo ejecuta el selector del dashboard cuando se mergeen
+    # dgx-infra#194 + litellm#34 (ventana de despliegue). Las replicas de los
+    # deploys qwen ya estan en ignoreDifferences (este repo, PR #168).
+    # ROLLBACK: 4dfc8bcad0728457cdac6a5f7c6f3cb3747c3bca.
+    # 26-08 (noche): a6a0c24 desactiva el autotune de FlashInfer — colgo el
+    # primer arranque (GPU 0%, spin-wait; mismo fallo que el warmup de DeepSeek
+    # en su dia) — y bumpea launch-revision para el Recreate de ambos ranks.
+    # ROLLBACK: 8300695aea9c2c88aaf7526bb4b0082a2c404651.
+    # 26-08 (noche, 2): 72b4c8e baja mem-fraction-static 0.85 -> 0.80 en head y
+    # worker qwen38: con 0.85 el arranque murio OOMKilled (cgroup 112Gi) 3/3
+    # veces a los 30-90s de la captura de CUDA graphs (pico host-side de la
+    # compilacion inductor sobre memoria unificada GB10).
+    # ROLLBACK: a6a0c24dab28c30cc73c7771018c096f1faa4144.
+    # 27-08: 32b8cff acota inductor a 4 workers de compilacion — con 0.80 el
+    # worker siguio muriendo OOMKilled a los 89s de la captura (pico host-side
+    # de ~20 compiladores paralelos en GB10).
+    # ROLLBACK: 72b4c8efd03c0313577cc22b69b48f6d5ca8d3f1.
+    # 27-08 (2): 526e720 — el OOM de las 00:33Z fue GLOBAL de nvidia-dgx, no
+    # del cgroup: ~200 cicc (nvcc del JIT de flashinfer) en dmesg. MAX_JOBS=4
+    # capa el ninja; mem-fraction 0.78 simetrico da aire al nodo.
+    # ROLLBACK: 32b8cff37cc69fe2e24f740540c44db00e24f984.
+    # 27-08 (3): 78ddc73 — MAX_JOBS 4->1: un solo cicc de los fused_moe FP4
+    # llega a 7.7 GB de RSS; 4 en paralelo (~32 GB) tumbaron nvidia-dgx otra
+    # vez a las 01:15Z. ROLLBACK: 526e7206ede27fcec07ce839fb1e50af47b63254.
+    # 27-08 (4): e96ae7b — ya sin OOM (exit 0): el crash restante era el .so
+    # de FA2 con ABI rota que tumbaba tambien el path cute de QSA. launch.sh
+    # ahora stubea flash_attn/__init__ (verificado en contenedor).
+    # ROLLBACK: 78ddc735684147f1a88bbccc694dcc2e6b071e15.
+    # 27-08 (5): 969f3c2 — con el stub, el path cute de FA4 revienta con
+    # MLIRError de congruencia al construir el kernel. Se abre el gate del
+    # decode trtllm de QSA a sm120+ (import verificado en la imagen): con
+    # trtllm resuelto el backend no llama al varlen roto.
+    # ROLLBACK: e96ae7b75ba11e4ee35337d245256cadbf915f28.
+    # 27-08 (6): cd1fbb7 — v3 re-activa el autotune de flashinfer (la JIT ya
+    # esta templada; el cuelgue de v1 era con cache fria). Baseline sin
+    # autotune: 42 tok/s single, 149-158 tok/s x8, accept_len 2.0-2.5.
+    # ROLLBACK: 969f3c22775c03b973c4fdb23bd3ac7d01d66527.
+    # 27-08 (7): aef80ce — parsers qwen3/qwen3_coder activados (validados
+    # contra el registry de la build y el template XML del checkpoint; la
+    # recipe de vLLM usa los equivalentes). Riesgo vigilado: sglang#36537.
+    # ROLLBACK: cd1fbb77f9e0c0e742459f4d07386b384f746858.
+    # 27-08 (8): 7594262 — mamba cache explicita a 80 slots: 16 concurrentes
+    # (antes capado a 8). El coste sale del pool de KV, no del margen del
+    # nodo (mem-fraction sigue en 0.78).
+    # ROLLBACK: aef80ce94ab97da432e8dd12692324cb83dfc047.
+    # 27-08 (9): 740dd11 — mem-fraction 0.80: con mamba 80 la KV quedo en
+    # 66944 tokens (< contexto 262144). +2.4 GB la devuelven a ~266K
+    # manteniendo 16 concurrentes; margen del nodo ~21.8 GB.
+    # ROLLBACK: 759426223877bb8e6d20f517d877e0a836cd6102.
+    # 27-08 (10, prueba del operador): f1ff3f9 — 6 concurrentes (mamba 30) y
+    # fraccion 0.85: KV ~1.1M tokens (~4 sesiones de 262K en paralelo). Los
+    # OOM historicos de 0.85 eran pre-MAX_JOBS=1 con JIT fria.
+    # ROLLBACK: 740dd114f13f152c1cc8320ca41ed0219456608d.
+    # 27-08 (11): 2edf52f — imagen v0.2.0 con los dos parches horneados;
+    # launch.sh limpio. ROLLBACK: f1ff3f9d00dd60c6bb7886bc4b4ab9351b635db2.
+    # 27-08 (12, prueba del operador): d00e26d — 16 concurrentes (mamba 80,
+    # fraccion 0.86). La captura GPU solo come 1.3 GB (bs<=6->16); el pico
+    # host-side ya esta capado. Vigilar margen >6 GB en el arranque.
+    # ROLLBACK: 2edf52fa2c7bf6f37c4909f0191b76411a15aa41 (6cc/0.85/KV 1M).
+    # 27-08 (13, prueba del operador): cae4a76 — 8 concurrentes con ~1.5M de
+    # KV (mamba 40, fraccion 0.94). Punto mas agresivo probado; margen de
+    # captura ~7 GB. Vigilar arranque, si <6 GB revertir.
+    # ROLLBACK: d00e26d51cb2a8c50a86c264ab21cae9bffa7dbe (16cc/737K).
+    # 27-08 (14): ca73f32 — 8cc/1.5M con autotune DESACTIVADO: a 0.94 el
+    # autotune de flashinfer se quedaba colgado ~27 min sin memoria para sus
+    # buffers. El KV (1.7M tokens) se asigna bien; solo estorbaba el autotune.
+    # ROLLBACK: d00e26d (16cc/737K, con autotune, config estable).
+    # 27-08 (15, config final): 73ccab5 — 8cc a fraccion 0.90 con autotune
+    # reactivado: ~1.3M de KV (~5 sesiones de 262K) y ~7 GB de margen. La de
+    # 0.94/1.7M dejaba el nodo con 2 GB y colgaba el autotune.
+    # ROLLBACK: d00e26d (16cc/737K).
+    # 28-08 (16): d6313fb — imagen v0.3.0 (= v0.2.0 + sglang#36556) y NEXTN
+    # de vuelta a true. El accept rate 0.00 que motivo apagarlo no era
+    # sglang#36532: el resolver del decode disperso de QSA solo miraba
+    # is_sm100_supported(), asi que en sm_121 caia al varlen del flash_attn de
+    # pip (kernel CUTE generico/SM100, inservible para la forma varlen de QSA)
+    # y draft/verify no coincidian. Medido antes: 844 de ~850 batches con
+    # accept len 1.00, 18.9 tok/s frente a 41. Los dos despliegues de DGX
+    # Spark que confirman la PR miden accept len 1.6-2.8 y 3.95-4.00.
+    #
+    # ARRASTRA los cuatro commits intermedios, que no se habian desplegado:
+    #   cc62e95  apagar NEXTN            (lo revierte d6313fb, queda en true)
+    #   23616bb  chunked-prefill 2048 -> 4096
+    #   8d16759  --strip-thinking-cache
+    #   c72dfe4  interruptor QSA_TRTLLM_SM120 (default `open` = sin cambio)
+    #
+    # QUE VIGILAR tras el rollout, en el log del head:
+    #   accept len > 1.00  -> #36556 hizo su trabajo. Si sigue en 1.00,
+    #   ENABLE_MTP a "false" otra vez: es un env var y se mide en minutos.
+    # ROLLBACK: 73ccab5b823f25c386295bc55103f2b8ef2419ca (v0.2.0, NEXTN off).
+    # 28-08 (17): c8c7ea5 — QSA_TRTLLM_SM120 a "closed". Con v0.3.0 y el gate
+    # ABIERTO el accept len siguio en 1.00 (277 de 279 batches) y 19 tok/s,
+    # identico a v0.2.0: con el gate abierto el fallback varlen no se llama
+    # nunca, asi que el segundo edit de #36556 era codigo muerto aqui.
+    # Se prueba la hipotesis contraria (trtllm-gen SM100-only emitiendo basura
+    # en SM121), que hasta v0.3.0 no era ejecutable porque el fallback estaba
+    # roto. ENABLE_MTP sigue en true: el accept rate es la medida.
+    # ROLLBACK: d6313fb39f96d588ba3b0cfec2861a649d559761 (gate abierto).
+    # 28-08 (18): 18b3d6d — autotune de flashinfer APAGADO, que es la causa
+    # real del accept rate 0.00, y QSA_TRTLLM_SM120 de vuelta a "open" (el A/B
+    # del gate quedo falsado: cerrado da exactamente lo mismo que abierto).
+    #
+    # La especulacion no estaba rota. En el historico de VictoriaMetrics el
+    # 27-08 sirvio todo el dia entre 1.5 y 3.9 en seis pods. El pod del 28-08
+    # arranco sano a las 01:30 y a las 08:30 el accept_rate cayo de 0.289 a
+    # 0.000 sin recuperarse en 6 h -- en el mismo punto en que
+    # num_running_reqs llego a 8, el techo de max_running_requests. Satura la
+    # concurrencia, se atasca, y no vuelve hasta reiniciar.
+    #
+    # Es lo que midio knapcio en sglang#36537 hoy: concurrencia >=4 degrada de
+    # forma no determinista; con el autotune apagado, 30/30 limpio. Coste
+    # declarado ~66 -> ~41 tok/s de decode single-stream; se acepta, porque
+    # atascado nos dejaba en 19.
+    #
+    # QUE VIGILAR: sglang:spec_accept_length tras saturar los 8 concurrentes.
+    # Si vuelve a caer a 1.00 y quedarse, el autotune no era (o no era solo).
+    # ROLLBACK: c8c7ea5868f1ed37e8528e9ee6a42060c36891b2.
+    # 28-08 (19): d561456 — imagen v0.4.0 (= v0.3.0 + sglang#35936) contra las
+    # peticiones ZOMBI. Es la causa real, y con evidencia por fin: al cancelar
+    # un turno el TokenizerManager borra rid_to_state SIN avisar al scheduler,
+    # que sigue decodificando esa peticion hasta max_new_tokens ocupando su
+    # slot para siempre. Medido en el head: 11.899 de 12.850 lineas de log
+    # (92.6%) eran el error del zombi, de tres rids; el primero nace a las
+    # 16:05:57 y el accept rate colapsa a las 16:10 -- la causa VA ANTES.
+    #
+    # Reordena la causalidad: no es que saturar rompa la especulacion; cada
+    # zombi ocupa un slot, y con tres el #running-req se queda en 8 sin que
+    # nadie pida nada. El accept len 1.00 era el termometro, no el fuego --
+    # por eso las tres hipotesis anteriores (#36556, gate trtllm, autotune) no
+    # movieron nada.
+    #
+    # QUE VIGILAR: `kubectl logs ... | grep -c "state was deleted"` debe
+    # quedarse en 0. Si vuelve a aparecer, el abort SI se envio y se perdio en
+    # la ventana de transicion de batch que describe sglang#36876 (abierta, sin
+    # parche upstream) -- y eso seria la evidencia que a ese issue le falta.
+    # ROLLBACK: 18b3d6d6df37d30c05f725f7481aecd442849990 (v0.3.0).
+    # 28-08 (20): 623f907 — MIGRACION COMPLETA a la receta de MiaAI-Lab
+    # (github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Dual-DGX-Sparks, MIT).
+    # Se abandona nuestra cadena de imagenes v0.2.0..v0.5.0 y sus parches
+    # propios: hoy se falsaron CUATRO hipotesis nuestras y la unica
+    # explicacion que sobrevivio vino de su changelog.
+    #
+    # Imagen dspark-v1 (sha256:030f446bd6dea479...): su base
+    # lmsysorg/sglang:qwen38flashnext arm64 + sus tres ficheros verbatim
+    # (sm121_varlen.py, qsa_nvfp4_kv.py, apply_nvfp4_patches.py) + su bloque
+    # de Dockerfile: trtllm -> None en SM121 (#36806), varlen -> Triton
+    # (#36845). Sus 11 anclas aplicaron a la primera.
+    #
+    # Config suya: contexto 1M con YaRN + max-prefill-tokens 2048,
+    # max-running-requests 28, mem-fraction 0.80, chunked-prefill 1024,
+    # KV nvfp4, parsers en auto, cuda-graph-bs 1..16.
+    #
+    # CAMBIA MUCHO A LA VEZ (base, KV, contexto, concurrencia). No se podra
+    # atribuir que pieza arregla que; a cambio es su configuracion probada.
+    #
+    # QUE VIGILAR AL ARRANCAR, en este orden:
+    #   1) grep "tool_call_parser='" en el log: si "auto" resuelve a
+    #      qwen3_coder, vuelve el bucle de sglang#36537 (thinking queda ON).
+    #   2) grep -c "state was deleted": su base NO lleva el parche de zombis
+    #      (#35936). Si salen, se aplica despues -- decision del operador.
+    #   3) evals/niah_sm121.sh: NIAH a 128k, la prueba que discrimina.
+    # ROLLBACK: d5614568eeb9fdf0020ed2e4ab07750ffc851ec5 (v0.5.0-rank1, nuestra cadena).
+    # 28-08 (21): c5552ab — cierra las TRES desviaciones que quedaban frente
+    # a la receta de MiaAI-Lab. Comparados los server_args vivos contra su
+    # build_sglang_args, todo lo demas ya coincidia.
+    #
+    #   1. fuera --disable-flashinfer-autotune (era nuestro; la hipotesis de
+    #      que el autotune corrompia quedo falsada y la bandera se habia
+    #      quedado por inercia). Ellos publican 64.4 tok/s CON autotune;
+    #      nosotros mediamos 19.7 -> 117 ms/paso contra sus 61.
+    #   2. MAMBA_FULL_MEMORY_RATIO 0.9 (default) -> 0.3 (el suyo). Libera
+    #      ~3.4 GB de los 5.10 que se comian 103 slots; el KV deberia subir
+    #      de 1.38M a ~2.4-2.6M tokens SIN tocar mem-fraction, que es el
+    #      lever que congela el GB10.
+    #   3. fuera el interruptor QSA_TRTLLM_SM120: inerte desde la migracion y
+    #      encima mentia en el log ("trtllm abierto a sm120+") cuando la
+    #      imagen excluye SM121 por dentro.
+    #
+    # Se queda --strip-thinking-cache, unica desviacion deliberada: opencode
+    # reenvia el historial con los bloques de thinking y sin el se re-prefillea
+    # entero. Con thinking ENCENDIDO importa mas, no menos.
+    #
+    # QUE MEDIR tras el arranque (~70 min, 39 son captura de graphs):
+    #   pool KV (esperado ~2.4-2.6M), single-stream tok/s (objetivo 64.4),
+    #   accept len (objetivo 3.95, ahora 2.30).
+    # ROLLBACK: 623f90700cb47f9ec74cbf289b8eba2fff06dae8
+    # 28-08 (22): 320f8bf — KV nvfp4 -> fp8_e4m3. UNA variable.
+    #
+    # Con autotune ON y mamba 0.3 el paso de decode ya esta casi en su numero
+    # (70 ms contra sus 61), pero el accept del MTP no se movio:
+    #     KV nvfp4       accept 1.85-2.50   29.7 tok/s
+    #     KV bf16 (am)   accept 3.02-3.89   52.0 tok/s
+    #     ellos          accept 3.95        64.4 tok/s
+    # Con el paso ya rapido, el deficit que queda es casi todo accept.
+    #
+    # Precedente para ESTE modelo y arquitectura (hibrida GDN): vllm#52475 --
+    # con KV fp8 el MTP va limpio, con KV de 4 bit degenera 12/12. Su firma es
+    # la nuestra: arranca sano, prompts cortos bien, se rompe en largo.
+    #
+    # COSTE: el pool baja de 2.02M. REVERSION: si el accept no mejora, no era
+    # el KV y se vuelve a nvfp4, que da 3.5x mas pool.
+    # ROLLBACK: c5552ab22c5a2935589a6ebd67d69f77e48cfbc0
+    # 28-08 (23): 6fe9112 — su .env.example EXACTO, contexto a 262144.
+    # Revierte dos ajustes mios: KV vuelve a nvfp4 (el A/B con fp8 salio peor
+    # en accept y costaba 780k de pool) y MAMBA_FULL_MEMORY_RATIO fuera --
+    # bajarlo a 0.3 capaba max_running_requests a 9, porque el cache de mamba
+    # consume 5 slots POR PETICION (su issue #8; el servidor lo avisa en el
+    # log y no lo mire). Se limpian ademas FP4_GEMM_BACKEND forzado y
+    # MAX_MAMBA_CACHE_SIZE vestigial.
+    # ROLLBACK: 320f8bf36bcbdce3d39a5f47429cfec8897ca697
+    # 29-08 (24): fdc3d13 — NCCL 2.30.7, la pieza de su receta que faltaba.
+    # Su start.sh: "image bundles 2.29.7; the house GLM-5.2 runbook pins
+    # >= 2.30.7 for CUDA-graph + TP on GB10+CX7", y USE_HOST_NCCL=1 es su
+    # DEFAULT. Nosotros corriamos la 2.29.7 de su imagen (verificado en el
+    # log: "sglang is using nccl==2.29.7"). Se hornea en la imagen en vez de
+    # montarla del host, que no depende de staging manual en los Sparks.
+    #
+    # Encaja con la forma de los datos: TTFT 110 ms (ellos 117, igual) pero
+    # single-stream 31.9 vs 64.4, y a x4 91.9 vs 114.1 (solo 19 por ciento
+    # por debajo). Eso es latencia por paso de decode --el all-reduce de
+    # TP-- no computo ni accept, y es justo lo que arregla ese pin.
+    #
+    # QUE MEDIR: single-stream tok/s (objetivo 64.4) y accept len.
+    # ROLLBACK: 6fe9112172555b33048c58fb40b37117a65086c4
+    #
+    # 29-08: d7ede31 = 66741fd (lo que corre AHORA, la cadena de qwen38-flash-next
+    # de la otra sesion) + el cambio de motor del residente `creative`:
+    # `vllm-qwen38-27b-uncensored` pasa de vLLM 0.27.1 a SGLang + DSpark (receta
+    # MiaAI-Lab) con el port del dial rank-1 de refusal. La imagen va por DIGEST:
+    #   homelab/sglang-qwen38-27b-rank1-arm64:v0.1.0@sha256:2323a403...
+    #
+    # Se rebasa sobre SU pin, no sobre main: main no contiene la cadena
+    # qwen38-flash-next y pinear ahi la revertiria. Verificado con `kubectl diff`
+    # contra el cluster vivo: el UNICO objeto con cambios reales es
+    # `vllm-qwen38-27b-uncensored` (66 lineas); en deepseek head/worker, omnivoice
+    # y qwen38-flash-next head/worker la diferencia es cero fuera de
+    # `generation`/`replicas`, que ya estan en `ignoreDifferences`.
+    # ROLLBACK: 66741fd1586e5d9581413d65531e79e70b4ddbb8.
+    #
+    # 01-09 (23): e8c352c — MAX_NUM_BATCHED_TOKENS 8192 -> 2048 en los dos ranks
+    # de qwen38-flash-next. El agregado en produccion se queda en ~60 tok/s con 8
+    # peticiones en vuelo (SGLang daba ~200), pero la causa NO es vLLM ni el
+    # speculative decoding: en benchmark aislado (prefijo compartido para que el
+    # prefill no contamine, 256 tok con ignore_eos) escala 29.1 -> 53.3 -> 120.5
+    # -> 177.5 tok/s de C=1 a C=8, x6.1, y encima con accept 2.66, peor que el
+    # 3.4 del trafico real. La hipotesis del "impuesto del MTP con batch" queda
+    # falsada midiendo.
+    #
+    # Lo que pasa es que las 8 concurrentes no decodifican a la vez: hacen
+    # prefill. Las ventanas con run>=4 son EXACTAMENTE las del prefill disparado
+    # (1700-4400 tok/s, picos de 16.6k) y la cola llego a 28. Con chunked prefill,
+    # prefill y decode comparten el presupuesto de step, asi que un step cargado
+    # de prefill le deja al decode 1 token por secuencia -- y los tok/s de decode
+    # son basicamente steps/s. Trozos mas pequenos = mas steps/s = el decode se
+    # sirve mas a menudo bajo carga mixta.
+    #
+    # QUE MEDIR: el agregado en el log del engine con run>=4. Hoy hace pico en
+    # run=3 (57.6 tok/s) y se desploma por encima; el objetivo es que deje de
+    # caer. 2048 es hipotesis razonada, no medida -- lo medido es la causa.
+    # COSTE esperado: TTFT peor en prompts largos (MAX_MODEL_LEN=262144).
+    # ROLLBACK: 4309c1a416bc7221c61936d4c8e7148975984110
+    #
+    # 02-09 (25): 57778a4 — KV cache en fp8_e4m3 por el camino QSA. Se hace por
+    # CAPACIDAD, no por velocidad: hacia falta mas memoria libre y cache. El pool
+    # sube ~x1,79 (hoy 1.791.081 tokens con BF16). El A/B controlado de Jordi
+    # sobre este mismo modelo --28 celdas x 3 pasadas, unica variable el KV-- da
+    # fp8 ganando 13 celdas y bf16 15, ratio mediano de decode 0,9837: fp8 es un
+    # 1,6% MAS LENTO. Prefill empatado. Se acepta el cambio a sabiendas.
+    #
+    # La QSA de esta build rechaza cualquier KV que no sea BF16 (vllm#54426
+    # abierto). Se montan los dos ficheros parcheados igual que el parche PLE:
+    # 17/17 hunks con fuzz=0 sobre los ficheros del contenedor vivo, py_compile
+    # OK y round-trip del ConfigMap verificado byte a byte.
+    #
+    # NO se construyo imagen derivada: buildkitd-arm64 corre en gx10-ec3d --el
+    # Spark del head-- y el build murio extrayendo 9,7 GB contra su tmpfs de
+    # 12 GB con el nodo a 111/119 GB de RAM. Escenario del 19-08.
+    #
+    # QUE MEDIR: "GPU KV cache size" en el arranque (se espera ~x1,79) y la
+    # CALIDAD de las salidas -- el A/B mide rendimiento, no degradacion
+    # numerica, y eso sigue sin verificar.
+    # ROLLBACK: e8c352c74e16aaf55a55710f030919888009cff5
+    #
+    # 02-09 (26): d0c5961 — MAX_NUM_BATCHED_TOKENS vuelve a 8192. Se revierte
+    # el batch de esta manana; el KV en fp8_e4m3 SE QUEDA. Lo que medi para
+    # bajar a 2048 era cierto en su regimen (concurrencia media, prompts
+    # normales) pero medi el regimen equivocado: Jordi Ibanez corrio 100K de
+    # contexto con 10 concurrentes y ahi 2048 colapsa a un cuarto --
+    # pp2048 140,2 tok/s contra 548,8 con 8192, tg128 8,65 contra 34,77, TTFR
+    # 67,4 s contra 23,9. Su sospechoso es el warning que vLLM YA escupe en
+    # nuestro arranque: "max_num_scheduled_tokens is set to 2048 based on the
+    # speculative decoding settings", o sea 2048 con MTP=3.
+    #
+    # No es gratis: 8192 pierde a baja concurrencia (c1 -19,3%) y gana a alta
+    # (c10 +11,4%); sobre 104 escenarios 2K gana 38 y 8K 35. Se elige 8192
+    # porque nuestro trafico lleva sesiones de OpenCode de ~111k de contexto.
+    #
+    # CAVEATS: sus corridas de 2K/8K son de UNA pasada, cambian
+    # EP/all-to-all/FlashInfer a la vez que el batch, y el va con 10 secuencias
+    # y nosotros con 8. El colapso x4 no es ruido; los +-5-10% puede que si.
+    # PENDIENTE: medirlo en nuestro despliegue.
+    # ROLLBACK: 57778a43eb7f27037e667d17c56f3d7b3c18862f
+    #
+    # 02-09 (27): 6eb4542 — MAX_NUM_BATCHED_TOKENS a 4096, el intermedio. Jordi
+    # lo corrio y gana en las dos puntas a la vez. En la celda que decidio el
+    # 8192 (100K de contexto, 10 concurrentes): pp2048 661,8 tok/s contra 548,8
+    # de 8192 y 140,2 de 2048; tg128 37,73 contra 34,77 y 8,65; TTFR 19,7 s
+    # contra 23,9 y 67,4. Global frente a 2048: mediana +4,91%, gana 63/104
+    # celdas, c10 +11,75%.
+    #
+    # El usa 4098 exactos; aqui 4096 a proposito, porque con MTP=3 cada
+    # secuencia mete 4 tokens por paso y el batch deberia ser multiplo de 4
+    # (vLLM le avisa de que 4098 no alinea).
+    #
+    # CAVEATS suyos: las variantes EP tienen UNA pasada por celda, hay
+    # outliers, y mueven EP/all-to-all/FlashInfer junto con el batch. El va con
+    # 10 secuencias y nosotros con 8. PENDIENTE medirlo aqui.
+    # ROLLBACK: d0c59618c6c1c7c1d35e4b3053161df5be337c76
+    #
+    # 03-09-2026 (557e6e6, k8s-ai#29): --enable-prompt-tokens-details. vLLM YA
+    # cachea prefijos —94,4 % de acierto medido sobre 24 h— pero con la flag a
+    # su default (False) devuelve `usage.prompt_tokens_details: null`, LiteLLM
+    # no puede inventarse el campo y SpendLogs guarda null en las 8.390 filas
+    # del dia. Consecuencia: los clientes cuentan cache_read=0 (el run STA-7
+    # reporto 52,6 M de "input" que eran prefijo cacheado) y el
+    # dashboard tiene que sacar la cuota de las metricas del motor en vez de por
+    # peticion. Solo cambia el JSON de `usage`: no toca scheduling, ni KV, ni
+    # memoria.
+    # 03-09-2026 (06a023f, k8s-ai#30): ablacion rank-1 con dial lambda por
+    # peticion en qwen38-flash-next. El residente cambia de imagen a
+    # harbor.lan.e-dani.com/homelab/vllm-qwen38next-rank1, que deriva 1:1 de
+    # vllm/vllm-openai:qwen38-flash-next y solo anade la capa de proyeccion.
+    #
+    # 04-09-2026 (a89cff0, k8s-ai#42): el lambda GLOBAL vuelve a 0.
+    #
+    # No es el mismo 0 que el de #30. Aquel era "no toques nada todavia":
+    # identidad bit-exact mientras se estrenaba la imagen. Este es una
+    # POLITICA — el defecto del servidor es el checkpoint base, y la ruta
+    # ablada viaja en el sello por peticion (`cache_salt: refusal:1.0`) que
+    # llevan los alias -uncensored.
+    #
+    # Lo que hubo en medio: #38 subio el global a 1.0 y con eso el residente
+    # quedaba ablado por defecto para TODO lo que no sellara -- Codex,
+    # OpenClaw, el brain, el panel. k8s-litellm#54 lo encontro por el otro
+    # lado: `tooling` y `qwen38-flash-next`, los dos alias "censurados", no
+    # llevaban sello y por tanto no censuraban nada. Con el global en 0 el
+    # descuido abre hacia el checkpoint base en vez de hacia el ablado.
+    #
+    # DEPENDE de la imagen -g (#40, ya pineada aqui desde el 03-09): en la -f
+    # el sello se borraba un `fill_*` despues de escribirse y el global mandaba
+    # sobre todo. Con esa imagen, este repin dejaria al residente sin ninguna
+    # ruta ablada. Verificado en vivo antes de repinear que corre la -g
+    # (@sha256:a95aff6c) y que el sello manda: mismo prompt, temp 0, logprob del
+    # primer token -- sin sello -0.690 'There', refusal:0 -0.125 'I',
+    # refusal:1.0 -0.876 'The'.
+    #
+    # ESTE REPIN SI DESPLIEGA, y no es barato: el env vive en el pod template,
+    # asi que rueda el par TP=2 entero repartido entre los dos Sparks. ~10-15
+    # min sin residente, y el worker puede quedarse con el TCPStore muerto
+    # ocupando ~100 GiB, pidiendo un `kubectl scale` a mano (grace 120 s).
+    #
+    # ROLLBACK de esta linea: a89cff0fc8a833a3bf98000495989f724023c62e
+    #
+    # 05-09 (SC-172): a89cff0 servia el Service `tooling` con `targetPort: 8888`
+    # mientras el unico residente del pool (`qwen38-flash-next-head`) escucha en
+    # 8000. kube-proxy DNATaba a un puerto cerrado: ECONNREFUSED en 0,136 s, no
+    # un cuelgue. 0063e2f lo pasa a `targetPort: http`, que resuelve por nombre
+    # contra el containerPort del residente que toque en cada perfil. Es un
+    # cambio de Service: no reinicia ningun pod ni toca los Sparks.
+    #
+    # 08-09-2026 (MAX_NUM_SEQS 8 -> 16, k8s-ai#47): el TTFT disparado no era
+    # falta de KV cache. El engine esta saturado el 94,1% del tiempo -- running
+    # clavado en 8, que es el cap -- con 45,6 peticiones de media en cola y
+    # `waiting_by_reason` 100% "capacity", mientras `kv_cache_usage_perc` va al
+    # 21-25% y `num_preemptions_total` sigue a 0 tras 2d22h. El
+    # `cache_config_info` del propio engine da kv_cache_max_concurrency = 11,37
+    # sobre 2.980.297 tokens de pool: el 8 era mas estricto que el limite de
+    # memoria incluso con la ventana de 262k entera. Queue 38,6 s de media
+    # contra prefill 4,15 s.
+    #
+    # 14eb174 SALE DE 0063e2f, NO DE main. main va 3 commits por delante con
+    # SC-312 x2 y SC-315 (extraer los BGE del app `ai`) sin desplegar, y no
+    # entran en esta ventana. El delta renderizado con `kustomize build` contra
+    # 0063e2f son DOS lineas: el env del head y el del worker.
+    #
+    # ESTE REPIN SI DESPLIEGA, y con el mismo coste que el de arriba: el env
+    # vive en el pod template, asi que rueda el par TP=2 entero. ~10-15 min sin
+    # residente, y el worker puede quedarse con el TCPStore muerto ocupando
+    # ~100 GiB, pidiendo un `kubectl scale` a mano (grace 120 s).
+    #
+    # OJO al sincronizar: el app `ai` NO tiene `automated`, y arrastra 9
+    # recursos `bge-*` en OutOfSync porque main ya los extrajo a la app `bge`
+    # (que si tiene selfHeal) y este pin todavia los renderiza. El sync tiene
+    # que ser SELECTIVO a los dos Deployments de qwen38-flash-next, o se aplica
+    # esa deriva de paso.
+    #
+    # ACEPTACION: agregado a run=16 por encima de 160 tok/s. Base a run=8:
+    # 138,4 tok/s agregados, 17,30 por stream (n=355). Vigilar
+    # `num_preemptions_total` (hibrido: el estado mamba se reserva por ranura,
+    # asi que 16 recorta algo el pool -- releer kv_cache_size_tokens al
+    # arrancar).
+    #
+    # ROLLBACK de esta linea: 0063e2f2d55f5f403d2906f38d72bf94825377bb
+    # 09-09-2026: TEST de la receta "ursucipian" de Jordi Ibanez para qwen38-flash-next
+    # (k8s-ai PR #53): nightly vLLM 8a728663 + 6 overlays + disable_eagle_block_drop +
+    # runner V2. Reinicia head y worker (Recreate, ~10-15 min sin residente llm-tp).
+    # ROLLBACK: targetRevision: "38d7d4eb2664a376806e1b18023419bc35f2d056"
+    # 10-09-2026: qwen38-flash-next con --long-prefill-token-threshold 1024 (equidad del
+    # prefill; A/B 0/512/1024/2048 en k8s-ai docs/qwen38-flash-next-prefill-fairness-20260910.md,
+    # PR #58). Es el mismo render que tenia la rama de test al cerrar: repin sin reinicio.
+    # ROLLBACK a la receta ursucipian sin T: "db333437b5e38eee29deb307890fbe66cd85e794"
+    # 10-09-2026: qwen38-flash-next queda en max_num_batched_tokens 4096 + long-prefill-token-
+    # threshold 1024 (A/B del presupuesto del paso: k8s-ai PR #59, no compensa bajarlo).
+    # Mismo render que la rama al cerrar: repin sin reinicio.
+    # 10-09-2026 noche: `ai` sigue la rama del A/B inverso (T=0 con trafico vivo).
+    # Al cerrar el A/B: repin al SHA del merge de k8s-ai. ROLLBACK: 872a4f6164bbbde59ad61b18a88e7b72cb127d1e
+    # 11-09-2026 02:50Z: nightly vLLM 2a02f6ef + mod ursucipian v2 + VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=64
+    # + gdn triton, T=0 (decision de Dani). k8s-ai #61. Rollback: "872a4f6164bbbde59ad61b18a88e7b72cb127d1e".
+    # 14-09-2026 11:52Z: DGX-108 — retiro del husk omnivoice-tts-fp16 (sustituido por tts-cpu).
+    # Pin al merge de k8s-ai #63 sobre main. Rollback: "221bc2354eef7ce0f9fe9250757d381836038ed8".
+    # 15-09-2026 11:30Z: repin al merge de k8s-ai #66 (voice-preemptible -> preemptible).
+    # 15-09-2026 08:00Z: stt-turbo (whisper) vuelve a DGX1 (nvidia-dgx) con la imagen arm64
+    # (vuelve pyannote/diarize) + PriorityClass voice-preemptible (-1000: primero que cae si
+    # falta memoria) y techo 8Gi. Hueco medido en DGX1: 9.6 GiB MemAvailable, uso del pod
+    # 2.3 GiB. k8s-ai #64. Rollback: "af7aed727658566c6aafcdbe446fb597fb0bd16d".
+    # 15-09-2026 13:20Z: SC-384 — retiro TOTAL de qwen35-4b-int4 (Qwen3.5-4B llama.cpp en
+    # la RTX del x86): Deployment+Service fuera del render (k8s-ai #65, merge sobre main).
+    # Su alias en LiteLLM ya se retiro (k8s-litellm SC-384, #80). 0 peticiones y pod en
+    # crash-loop. prune:true en `ai` borra Deployment y Service al sync.
+    # Pin al merge de k8s-ai #65 sobre main. Rollback: "5ae2fadb24264c719944ec72a06a20747ef22091".
+    # 15-09-2026 13:40Z: repin al merge de k8s-ai #66 (voice-preemptible -> preemptible,
+    # paso previo a que k8s-bge la consuma). ANCESTRO de #66: incluye el retiro de
+    # qwen35-4b-int4 de arriba. Rollback: "11369268ee239ddf9f959f0efcca801809e0ce68".
+    # 15-09-2026 23:30Z: omnivoice-tts-nvfp4 pasa a residente llm-tp en el head
+    # (gx10-ec3d) y GPU_MEM_UTIL del rank baja 0.8 -> 0.785: ~1.8 GiB/nodo
+    # devueltos (pool KV 25.74 -> ~23.9, uso observado 27-35%), MemAvailable del
+    # head 3.74 -> ~5.5 GiB. Ventana de reinicio acordada con el operador: al
+    # sync, head+worker caen juntos (grupo NCCL) y LiteLLM no sirve inferencia
+    # hasta recargar pesos. Controlador (dgx-infra #365) fusionado DESPUES del
+    # manifiesto, como exige _structural_conflicts. k8s-ai #71.
+    # Rollback: "41ad77bc91eb82ae710672506db8e99dabbddb8b".
+    # 18-09-2026: repin al merge de k8s-ai #74 — la puerta por sync-wave. El
+    # residente (qwen38-flash-next head+worker) pasa a la ola 1 y los dos
+    # consumidores de memoria unificada de los Sparks que viven en ESTA app
+    # (stt-turbo, omnivoice-tts-nvfp4) a la ola 2: Argo no aplica la ola 2 hasta
+    # que la 1 esta Healthy, asi que con el LLM caido no se les da el sitio que
+    # el residente necesita para arrancar. Los 12 GiB de cada uno salen de la
+    # memoria UNIFICADA del nodo, o sea del pool de KV del rank que viva alli.
+    # Diff del render entre los dos SHA = EXACTAMENTE cuatro anotaciones, nada
+    # mas (verificado con kubectl kustomize sobre ambos). Van en el metadata del
+    # Deployment, NO en el pod template: no disparan rollout, asi que el par TP=2
+    # no se reinicia por este repin. Lo que k8s-ai #73/#72 tocaron en k8s-bge/ no
+    # entra aqui: esa ruta la sirve la Application `bge`, que va por rama.
+    # CONSECUENCIA ESPERADA mientras el LLM no levante: la sync de `ai` se para en
+    # la ola 1 y la app queda en fallo. Es el comportamiento pedido, no una
+    # regresion; los pods ya corriendo no se desalojan (esto ordena la sync, no el
+    # runtime). Rollback: "49d844a15b15e38d6bacd523901bc200f6dbe166".
+    # 19-09-2026: repin al merge de k8s-ai #76 — stt-turbo pasa a tener DUENO de
+    # replicas. Era el unico de los cuatro auxiliares de GPU del perfil llm-tp sin
+    # nadie que lo repusiera: no estaba en COMPONENTS de compute_mode.py ni en el
+    # arbitro, y su `replicas: 1` de git no lo aplica nadie porque /spec/replicas
+    # esta en el ignoreDifferences de ESTA Application. Medido el 19-09: 0 replicas
+    # con `ai` en Synced y el STT por GPU caido sin un solo aviso. La puerta por
+    # sync-wave del repin anterior es real, pero gobierna CUANDO se aplica el
+    # manifiesto, no cuantas replicas corren — por eso no bastaba.
+    # Diff del render entre los dos SHA = EXACTAMENTE una anotacion
+    # (gpu.dgx-infra/mem-cost-gib: "3") y tres etiquetas (compute.dgx-infra/profile,
+    # gpu.dgx-infra/pool, gpu.dgx-infra/role) en el Deployment stt-turbo, nada mas
+    # (verificado con kubectl kustomize sobre ambos SHA). Van en el metadata del
+    # Deployment, NO en el pod template: no disparan rollout ni de stt-turbo ni del
+    # par TP=2. Los 3 GiB son los ~2.3 medidos redondeados arriba y estan
+    # sincronizados con memory_gib de COMPONENTS (regla del 15-08: arbitro y panel
+    # no pueden contar distinto); el limite de cgroup sigue en 8Gi, que es otra cosa.
+    # El controlador (dgx-infra #423, que mete la entrada en COMPONENTS) se fusiona
+    # DESPUES de este manifiesto: al reves, panel y arbitro contarian distinto
+    # durante la ventana. El SHA arrastra ademas k8s-ai #75 (k8s-bge/), que NO entra
+    # en este render: esa ruta la sirve la Application `bge`, que va por rama.
+    # Rollback: "e08389d2819511fe148277c1dd0dfabc088463f5".
+    # 19-09-2026 (noche): repin al merge de k8s-ai #77 — dos cambios de
+    # qwen38-flash-next que comparten el MISMO reinicio, por eso van juntos.
+    # ESTE REPIN SI REINICIA los dos ranks: sube `launch-revision` del pod
+    # template a vllm-qwen38fn-20260919-fuseddraft-memutil08 a proposito. Head y
+    # worker caen JUNTOS (grupo NCCL) y LiteLLM se queda sin inferencia local
+    # mientras recargan pesos. Los ConfigMaps ursucipian llevan
+    # disableNameSuffixHash, asi que sin ese bump el overlay nuevo no rodaria.
+    #
+    # (1) 5o overlay ursucipian, overlays/qsa_cache.py. QSAMetadataBuilder
+    # heredaba supports_draft_decode_metadata_update=False y UNA sola caida apaga
+    # la fusion multi-paso del borrador MTP en TODO el motor (el gate de
+    # speculator.py es `not unsupported_backends`). El propio arranque lo venia
+    # diciendo: "Fused multi-step draft decode is not supported by attention
+    # backend(s) QWEN4_EXP_EXP_QSA_STATE". Con ella el bucle de k=3 entra en UN
+    # CUDA graph en vez de tres lanzamientos con trabajo de host entre medias.
+    # No valia el flag a secas (el metodo por defecto lanza NotImplementedError)
+    # ni un no-op (el indexer escribe el estado K en CADA paso, antes del corte
+    # por skip_topk). install.py sigue fail-closed: 14 SHA de base verificados.
+    #
+    # (2) GPU_MEM_UTIL 0.785 -> 0.8 en head y worker, deshaciendo el recorte del
+    # 15-09 de este mismo fichero. Aquel abrio ~1.8 GiB/nodo para
+    # omnivoice-tts-nvfp4 a costa del pool KV (25.74 -> ~23.9) con el uso medido
+    # entonces al 27-35%; hoy el pool va al 75%.
+    # OJO al precio, que esta en la RAM del HOST y no en la GPU: gx10-ec3d tiene
+    # memoria UNIFICADA y queda en ~2.4 GiB de MemAvailable, por DEBAJO de los
+    # 3.74 que motivaron el recorte, con omnivoice-tts-nvfp4 co-residente ahi.
+    # El arranque CABE porque la estrategia es Recreate: el pod viejo suelta sus
+    # 93.91 GiB antes de que el nuevo pida 95.70. Lo apretado es el margen de
+    # host DESPUES.
+    #
+    # CANARIO: si la fusion fuese incorrecta para las capas GDN/Mamba del
+    # hibrido, la aceptacion MTP se hunde desde el 61,7% registrado (longitud
+    # media de borrador 2,85 de 4) en minutos — vllm:spec_decode_*.
+    # ROLLBACK: "ddef4b8b853743665ed3c6ffc55e78e2ccbbb001" (y reinicia otra vez).
+    #
+    # RESULTADO de ese repin (medido, 19-09 tarde): la fusion FUNCIONA — la linea
+    # "not supported by attention backend(s) QWEN4_EXP_EXP_QSA_STATE" desaparecio y
+    # la aceptacion se mantuvo (4610/8145 = 56,6%, decaimiento suave por posicion:
+    # 75,5 / 55,9 / 39,6%). El canario no salto.
+    # Pero la prediccion "el arranque CABE porque la estrategia es Recreate" de
+    # arriba resulto FALSA: el head entro en CrashLoopBackOff, 4 reinicios, con
+    # "Free memory on device cuda:0 (9.62/119.57 GiB)". El pod viejo si suelta su
+    # reserva, pero cada reintento releia 64,5 GiB de pesos por NFS y NVRM no
+    # reclama page cache -- y `Cached` no lo ve: marcaba 4,29 GiB con 91 GiB
+    # liberables, asi que gb10-cache-reclaim.service NO disparo aun estando
+    # `active`. El bucle no converge solo; levanto tras `drop_caches` en ambos
+    # Sparks. VALE PARA ESTE REPIN TAMBIEN: si no arranca, dropea cache antes de
+    # tocar nada mas.
+    #
+    # 19-09-2026 (3a iteracion): repin al merge de k8s-ai #78. Pool KV de los dos
+    # ranks igualado en 23 GiB con utilizacion ASIMETRICA — head 0.817, worker
+    # 0.782. Con 0.8 en ambos el pool salia 21,01 (head) vs 25,15 (worker) y el
+    # TP=2 usa el MINIMO: los 4,14 GiB de mas del worker no los usaba nadie. La
+    # causa no es el modelo (misma reserva, mismos pesos) sino los co-inquilinos:
+    # el head carga con omnivoice-tts-nvfp4, bge-reranker y 2 pods de comfyui; el
+    # worker solo con stt-turbo. Efectivo 21,01 -> 23 GiB (+9,5%).
+    # ESTE REPIN TAMBIEN REINICIA los dos ranks (launch-revision ->
+    # vllm-qwen38fn-20260919-kv23-asimetrico).
+    # Margen de SO del head: 9,71 -> 7,67 GiB. Es el mas estrecho hasta ahora.
+    # VERIFICA ADEMAS si el GPU_MEM_UTIL del worker se respeta: arranca headless
+    # contra el process group del head. Pool del worker ~23 GiB = su env se usa;
+    # ~27 GiB = lo pisa el head y esa variable es muda ahi.
+    # ROLLBACK: "69e44ce1e5f66a33357f53543978928c7c072c5f" — vuelve a 0.8 en ambos
+    # ranks (pool asimetrico 21,01/25,15 pero funcionando) CONSERVANDO la fusion
+    # del borrador. Reinicia los dos ranks otra vez.
+    #
+    # ROLLBACK EJECUTADO (19-09, 19:25Z). Ese repin NO ARRANCO y se revierte:
+    #
+    #   ValueError: Free memory on device cuda:0 (96.03/119.57 GiB) on startup is
+    #   less than desired GPU memory utilization (0.817, 97.69 GiB).
+    #
+    # Y esta vez el cache estaba LIMPIO (drop_caches antes de arrancar dejo 105,15
+    # GiB libres en gx10-ec3d), asi que no es el gotcha del page cache: es que el
+    # head TIENE UN TECHO DURO de ~96 GiB. Los co-inquilinos de gx10-ec3d
+    # (omnivoice-tts-nvfp4, bge-reranker, 2x comfyui) retienen ~23,5 GiB de los
+    # 119,57 y esa memoria NO esta disponible para la reserva del head.
+    #
+    # El error de calculo fue derivar la utilizacion objetivo del CONSUMO medido
+    # (74,69 + 23 = 97,69 GiB) en vez de del TECHO de memoria libre. A 0.8 el head
+    # pide 95,66 GiB con 96,03 disponibles: margen real 0,37 GiB. **El head no
+    # puede subir**, punto. Subir el pool efectivo por encima de 21,01 GiB exige
+    # liberar GPU en gx10-ec3d (mover un co-inquilino), no tocar GPU_MEM_UTIL.
+    # Lo unico que si cabe es BAJAR el worker a 0.782: su pool quedaria en 22,99,
+    # sigue por encima del minimo que manda (21,01) y devuelve 2,16 GiB al SO de
+    # nvidia-dgx. Gana margen, no gana KV. Pendiente de decidir.
+    #
+    # 19-09-2026 (4a iteracion): repin al merge de k8s-ai #79. PASO 1 DE 2, y
+    # ESTE REPIN NO REINICIA EL LLM a proposito. Cambia una sola cosa viva: el
+    # nodeSelector de omnivoice-tts-nvfp4, de gx10-ec3d (nodo del head) a
+    # nvidia-dgx. #79 devuelve ademas el manifiesto del LLM a 69e44ce, porque
+    # main arrastraba desde el rollback de arriba el 0.817/0.782 que no arranca.
+    #
+    # POR QUE DOS PASOS Y NO UNO: omnivoice es sync-wave 2 y el head sync-wave 1.
+    # En un repin unico ArgoCD reiniciaria el head ANTES de mover el TTS, el gate
+    # de memoria volveria a fallar por los mismos ~2,1 GiB que este paso libera,
+    # y la ola 2 no llegaria a aplicarse nunca. Deadlock. El paso 2 (k8s-ai #80)
+    # fija el pool cuando la memoria YA este libre.
+    #
+    # CORRIGE la frase "2x comfyui" de los bloques de arriba: en gx10-ec3d no hay
+    # generacion de imagen. Lo que hay es comfyui-image-cache y
+    # dgx-model-inventory-dgx2, que son caches de imagenes de contenedor. La
+    # generacion corre en la RTX 3080 Ti del x86. Medido por nodo:
+    #   gx10-ec3d  bge-reranker 1705Mi + omnivoice-tts-nvfp4 2157Mi = 3,86 GiB
+    #   nvidia-dgx bge-m3 2543Mi + stt-turbo 2513Mi              = 4,94 GiB
+    # Es decir, los co-inquilinos NO explican el hueco: el nodo del worker tiene
+    # MAS. La otra mitad es estructural — el rank 0 consume 4,07 GiB mas que el
+    # rank 1 con los mismos pesos (API server, scheduler, sampler, logits,
+    # captura del speculator). Eso no se mueve de sitio.
+    #
+    # Techos medidos en el arranque a 0.8/0.8 que corre ahora:
+    #   head   free  96,08/119,57 -> techo KV 20,42, pool real 20,25 GiB (manda)
+    #   worker free 100,86/119,63 -> techo KV 29,31, pool real 24,37 GiB
+    #
+    # QUE VERIFICAR TRAS ESTE REPIN: omnivoice-tts-nvfp4 Running en nvidia-dgx y
+    # MemAvailable de gx10-ec3d ~2,1 GiB mas alto. El LLM no debe reiniciarse: si
+    # se reinicia, algo mas cambio y hay que mirarlo antes del paso 2.
+    # ROLLBACK: "69e44ce1e5f66a33357f53543978928c7c072c5f" (el TTS vuelve al head).
+    #
+    # 19-09-2026 (5a iteracion): repin al merge de k8s-ai #80. PASO 2 DE 2, y
+    # ESTE SI REINICIA los dos ranks (launch-revision ->
+    # vllm-qwen38fn-20260919-kvbytes22gib).
+    #
+    # Verificado del paso 1 antes de lanzar este: omnivoice-tts-nvfp4 Running en
+    # nvidia-dgx, gx10-ec3d se quedo solo con bge-reranker (1705Mi), y el LLM NO
+    # se reinicio. Los 2,11 GiB se movieron donde tocaba.
+    #
+    # El pool KV pasa a fijarse en BYTES con --kv-cache-memory-bytes: 22 GiB
+    # (23622320128) IGUAL en los dos rangos. Perseguirlo con la utilizacion no
+    # servia para igualarlo — el pool se calcula por rango desde la memoria
+    # libre LOCAL, asi que el mismo 0.8 daba 20,25 GiB en el head y 24,37 en el
+    # worker, y el TP=2 usa el MINIMO. Efectivo 20,25 -> 22 GiB (+8,6%).
+    #
+    # OJO AL NOMBRE DEL FLAG: es --kv-cache-memory-bytes, con sufijo
+    # (CacheConfig.kv_cache_memory_bytes). `--kv-cache-memory` a secas NO existe
+    # y el motor muere con "unrecognized arguments". Comprobado enumerando las
+    # opciones de EngineArgs contra el motor vivo, no de memoria.
+    #
+    # LO QUE SE PIERDE: con el pool explicito, determine_available_memory()
+    # devuelve el valor tal cual y se salta el perfilado, asi que la reserva es
+    # CIEGA — un exceso ya no seria un fallo limpio al arrancar sino un OOM en
+    # runtime. Por eso GPU_MEM_UTIL se deja ajustado al total real de cada rango
+    # (head 0.816, worker 0.781): ya no dimensiona nada, pero request_memory()
+    # lo sigue usando como PUERTA de arranque y es lo unico que convierte la
+    # falta de memoria en un ValueError visible.
+    #
+    # Cuentas, del TECHO de memoria libre y no del consumo medido (ese fue el
+    # error de la 2a iteracion):
+    #   head   free ~98,19  necesita 73,99+1,41+0,11+22 = 97,51  puerta 97,57
+    #   worker free ~98,75  necesita 69,92+1,41+0,07+22 = 93,40  puerta 93,43
+    # Margen del head ~0,62 GiB; del worker ~5,32. La asimetria de UTILIZACION
+    # es lo que compra la simetria de POOL.
+    #
+    # ANTES DEL ROLLOUT: drop_caches en AMBOS Sparks. Cada reintento relee 64,5
+    # GiB de pesos por NFS, NVRM no reclama page cache y `Cached` no lo ve, asi
+    # que gb10-cache-reclaim.service no dispara solo. Con el margen del head en
+    # 0,62 GiB esto no es opcional.
+    #
+    # VERIFICAR: "Available KV cache memory: 22.00 GiB" en LOS DOS rangos.
+    # ROLLBACK: "e5d0c81bd1962f179a9bdd75e84b38f4999d9074" — vuelve a 0.8/0.8
+    # con el pool por perfilado (20,25/24,37) CONSERVANDO el TTS en nvidia-dgx.
+    #
+    # 20-09-2026 (k8s-ai #81): disable_eagle_block_drop vuelve a FALSE en head y
+    # worker. La nightly ya trae el arreglo bueno y nuestro workaround del 09-09
+    # lo desactivaba: _is_deepseek_v4_eagle (kv_cache_utils.py:2081) incluye
+    # 'qwen4_exp' con un comentario upstream del 07-09 que nombra
+    # Qwen3.8-Flash-Next, y marca el grupo KV del drafter para que los DEMAS
+    # conserven la reutilizacion de prefijo. Con la bandera en true esa anotacion
+    # no corria nunca (_annotate_eagle_groups sale en la linea 2137 por
+    # 'not use_eagle_block_drop()'), y de ahi el WARNING kv_cache_utils.py:2192.
+    # Ese warning es FALSO POSITIVO: mira use_eagle() pero el dano que describe lo
+    # gobierna use_eagle_block_drop (scheduler.py:305 lo pasa al coordinator, asi
+    # que el "flag all groups" de kv_cache_coordinator.py:111 no entraba).
+    # Medido con la bandera en true, 24 h de trafico: prefix cache 77,9 %, accept
+    # 60,9 % (296.351/486.406), accept length 2,83, por posicion 78,6/59,5/44,6 %.
+    # Reinicia head y worker (~10-15 min sin residente llm-tp). Vale lo de ARRIBA
+    # sobre drop_caches, pero DURANTE el backoff del primer fallo, no antes: el
+    # propio rollout rellena el page cache releyendo los pesos.
+    # VERIFICAR: "Flagged KV cache group N as the drafter's" en el log del head, y
+    # que el accept suba hacia el ~70 % SIN que caiga el hit rate de prefijo.
+    # ROLLBACK: "bc3babd8f3e32ac060204986f1fba34a6ae5b93c" — vuelve la bandera a
+    # true conservando el pool de 22 GiB.
+    # 20-09-2026 — repin a f8a84df (k8s-ai#82): NCCL_IB_GID_INDEX pasa de "3" a "-1".
+    # Al reiniciar los dos Sparks para soltar ~90 GB que el driver NVIDIA retenia de
+    # rangos de vLLM matados a SIGKILL, la tabla de GIDs de dgx2 se re-registro con un
+    # HUECO en el indice 3 y su entrada RoCE v2 IPv4 en el 4; dgx1 conservo la suya en
+    # el 3. El indice NO es estable entre reinicios ni tiene por que coincidir en los
+    # dos nodos, asi que ningun valor fijo sirve a la pareja: ibv_modify_qp fallaba con
+    # el GID del otro lado vacio (::). Con ROCE_VERSION_NUM=2 y ADDR_FAMILY=AF_INET ya
+    # presentes, "-1" deja que NCCL localice el GID correcto en cada nodo.
+    # 21-09-2026 — repin a 18319a7: SOLO la imagen omnivoice 0.2.1+FlashInfer
+    # (dgx-infra 561dbb5: torch 2.15.0.dev20260921 + omnivoice 0.2.1 con el
+    # commit 28bc088 del #239, modulo omnivoice_flashinfer.py OPT-IN no
+    # activado). 18319a7 = cherry-pick de d40c033 (k8s-ai#84) sobre f8a84df,
+    # AISLADO a proposito: el tip de main (1a17edb) arrastra k8s-ai#83, cuyo
+    # pin gitops (PR k8s-gitops#356) esta en draft deliberado hasta la
+    # proxima ventana vigilada (reinicia el TP=2 entero, ~10-15 min sin
+    # residente). NO BORRAR la rama k8s-ai omnivoice-021-only hasta que
+    # #356 se fusione y este pin se reapunte al tip de main.
+    # ROLLBACK: f8a84df (NCCL GID -1, 20-09).
+    # 23-09-2026 — A/B de cache de prefijos del residente (prueba 1 de 2, Dani):
+    # 5e54557 = 18319a7 + SPECULATIVE_CONFIG disable_eagle_block_drop:true en head
+    # y worker (rama k8s-ai test/qwen38fn-eagle-block-drop-20260923). Unica
+    # diferencia del render. Sigue SIN k8s-ai#83. Reinicia el TP=2 entero.
+    # ROLLBACK: 18319a76d31423c8e718dcd68765ff3b3a6d7c05 (lo de antes).
+    # 23-09-2026 21:40 — REVERTIDA la prueba 1: con 5e54557 el EngineCore se colgo
+    # a los 45 min (RPC sample_tokens timed out, paso con la cola de 142 tokens de
+    # un prompt de ~205k alineado a bloque + 2 decodes MTP). 18319a7 llevaba 3 dias
+    # sin reinicios. Vuelve a 18319a7 hasta aislar la causa.
+    # 24-09-2026 01:10 — A/B autopiloto (Dani): prueba 1 otra vez = 5e54557 (flag), luego
+    # prueba 2 (T=2048) y vuelta a 18319a7. Vigilante: si el motor se cuelga, se pasa al
+    # siguiente paso. ROLLBACK: 18319a76d31423c8e718dcd68765ff3b3a6d7c05.
+    # Prueba 2: 788d28e = 18319a7 + LONG_PREFILL_TOKEN_THRESHOLD=2048 en head y worker
+    # (rama k8s-ai test/qwen38fn-long-prefill-2048-20260924). Sin el flag de la prueba 1.
+    # Fin del A/B: vuelta a 18319a7 (la estable conocida) hasta que Dani decida.
+    # 24-09-2026 04:45 — Dani elige la opcion D para medirla: b09ae41 = 18319a7 +
+    # disable_eagle_block_drop:true + LONG_PREFILL_TOKEN_THRESHOLD=2048 (head y worker,
+    # rama k8s-ai test/qwen38fn-combo-eagle-t2048-20260924). Vigilante de cuelgue activo.
+    # ROLLBACK: 18319a76d31423c8e718dcd68765ff3b3a6d7c05.
+    # 24-09-2026 — opcion E (Dani: la mayoria de peticiones comparten sistema y
+    # herramientas de Claude Code/opencode): b247e33 = 17239c4 (D + omnivoice) con
+    # T=2048 + --prefix-match-unit 64 + --enable-mamba-fine-grained-prefix-cache y el
+    # drop de EAGLE ACTIVO (sin el flag de la prueba 1). Rama k8s-ai
+    # test/qwen38fn-finegrained-prefix-v2-20260924.
+    # ROLLBACK: 17239c40ab22e8fb7f60d70079733831be5e2318 (opcion D + omnivoice).
+    # Vuelta de E a 17239c4 (opcion D + omnivoice): vigilante o decision de Dani.
+    # 24-09-2026 — sonda de refusal token a token (fase B, Dani): 1a0244e =
+    # 596e12a (D + omnivoice seed de k8s-gitops#381, que esta la SUSTITUYE) +
+    # cherry-pick de k8s-ai#87 (VLLM_REFUSAL_PROBE=1, patch_vllm_probe.py, CM
+    # qwen38fn-refusal-probe-cal). Rama k8s-ai deploy/refusal-probe-on-596e12a-20260924.
+    # La config del A/B D (flag + T=2048) queda IDENTICA; la sonda no toca el
+    # forward. Reinicia el TP=2 (launch-revision). OJO quien repinee despues
+    # (vuelta a E, etc.): monta encima de 1a0244e o pierde la sonda.
+    # ROLLBACK: 596e12a904cc66ae893042ef6e25b7be60b2db42 (D + omnivoice seed, sin sonda).
+    # 24-09-2026 — calibracion cal-20260924a de la sonda: c99d816 = 1a0244e + cal.json
+    # en el CM qwen38fn-refusal-probe-cal. SOLO cambia ese ConfigMap: sin reinicio
+    # (refusal_probe.py lo relee por mtime). ROLLBACK: 1a0244e (sonda sin calibrar).
+    # 24-09-2026 — fase 3 del plan PLE (Dani): fdfc28c = c99d816 + tabla PLE leida del
+    # checkpoint (vllm#58439 portada, overlay qwen38fn-ursu-overlays-c) + head con pesos
+    # LOCALES en gx10-ec3d (fuera el PVC NFS) + puertas GPU_MEM_UTIL 0.80/0.76.
+    # Rama k8s-ai qwen38fn/ple-checkpoint-mapped-20260924. Reinicia el TP=2 entero.
+    # ROLLBACK: c99d81684de225f52089056886006b4bba661821.
+    # Vuelta de la fase 3 PLE a c99d816 (preparada para cortar el tiempo sin residente).
+    # 24-09-2026 — DGX-366 (voz de Jarvis, Dani): e4209da = c99d816 + omnivoice-audio
+    # con TTS por GPU (Service nuevo omnivoice-tts-gpu, fuera el reparto al azar con el
+    # gemelo CPU) y fallback Alibaba del plan Team para TTS y ASR (ExternalSecret
+    # omnivoice-alibaba). Rama k8s-ai deploy/voice-gpu-alibaba-on-c99d816; en main por
+    # k8s-ai#86. Diff de render contra c99d816: SOLO Service + ExternalSecret nuevos y
+    # env/imagen del Deployment omnivoice-audio — el LLM no se toca, no reinicia el TP=2.
+    # OJO a los siguientes pines de esta serie: que partan de aqui o lleven k8s-ai#86
+    # (cherry-pick b0b57bd + e4209da), o la voz vuelve al pool mixto GPU/CPU y sin
+    # fallback cloud.
+    # ROLLBACK: c99d81684de225f52089056886006b4bba661821.
+    # 24-09-2026: e4209da + puerta del worker 0.781 -> 0.77 (con vm.min_free_kbytes=1 GiB
+    # el worker ve 92,75 GiB libres y no pasaba). Rama k8s-ai deploy/qwen38fn-gate-077-on-e4209da.
+    # ROLLBACK: e4209daaf124a95d30005cf7496e6d04dab27eaa.
+    # 24-09-2026 — fase 3b PLE (Dani): 984b3be + tabla PLE leida del checkpoint (vllm#58439
+    # hasta be7a84fe, que arregla el cudaErrorStreamCaptureIsolation de fdfc28c) + head con
+    # pesos LOCALES en gx10-ec3d + puertas 0.64/0.60. Rama k8s-ai
+    # deploy/qwen38fn-ple-mapped-fix-on-984b3be. Lleva la voz de DGX-366. Reinicia el TP=2.
+    # ROLLBACK: 984b3be95a27f40be51583b40d22fbc5fb30c6a7 (y drop_caches en dgx1 si la
+    # puerta 0.77 del worker no pasa con la page cache llena).
+    # Vuelta de la fase 3b a 984b3be (preparada; recuerda drop_caches en dgx1 si la puerta 0.77 no pasa).
+    # 24-09-2026 — DGX-366: c36f005 = 984b3be + el servicio de voz FUERA de `ai` (a la
+    # app `voice`, apps/voice.yaml; k8s-ai#91). Diff de render: solo desaparecen los 10
+    # objetos de voz (gateway, nvfp4, stt-turbo, omnivoice-tts-cpu, sus Services y el
+    # ExternalSecret omnivoice-alibaba); ningun otro objeto cambia, el LLM no reinicia.
+    # Los PVC de voz, su Job y la PriorityClass `preemptible` SIGUEN aqui.
+    # OJO a los siguientes pines: que partan de aqui o de main >= k8s-ai#91. Un pin
+    # anterior volveria a renderizar la voz dentro de `ai` y pelearia con `voice`.
+    # ROLLBACK: 984b3be95a27f40be51583b40d22fbc5fb30c6a7 (y borrar apps/voice.yaml).
+    # 25-09-2026 (Dani): prueba del bloque MTP en NVFP4 trasplantado (RadixArk#6) =
+    # c36f005 + MODEL_PATH a /cache/huggingface/qwen38fn-mtp-nvfp4 (head y worker); diff de
+    # render: solo esas dos variables. Rama k8s-ai deploy/qwen38fn-mtp-nvfp4-on-c36f005.
+    # Reinicia el TP=2. ROLLBACK: c36f005f3db6b8dcfa0e53cb6994768be1943566 (drop_caches en
+    # los dos Sparks antes de las puertas de arranque).
+    # Vuelta de la prueba MTP NVFP4 a c36f005 (preparada; drop_caches en los dos Sparks al reiniciar).
+    # 25-09-2026 (Dani): perfilado del drafter MTP NVFP4 = c36f005 + MODEL_PATH
+    # /cache/huggingface/qwen38fn-mtp-nvfp4 + --profiler-config (VLLM_PROFILER_CONFIG).
+    # Rama k8s-ai deploy/qwen38fn-mtp-nvfp4-profile-on-c36f005. Reinicia el TP=2; ventana
+    # de ~30 min. ROLLBACK: c36f005f3db6b8dcfa0e53cb6994768be1943566 (drop_caches en los
+    # dos Sparks antes de las puertas de arranque).
+    # Vuelta de la ventana de perfilado del MTP NVFP4 a c36f005 (drop_caches en los dos Sparks al reiniciar).
+    # 25-09-2026 — DGX-366: c2f7d45 = c36f005 + los PVC de voz y su Job de copia FUERA de
+    # `ai` (a la app `voice`, k8s-ai#93). Diff de render: solo salen omnivoice-voices,
+    # omnivoice-voices-nfs, omnivoice-model, stt-hf-cache y el Job omnivoice-voices-to-nfs-v1.
+    # Backup Velero verificado por restore antes (voice-pvcs-pre-move-20260925 +
+    # voice-stt-cache-tar-20260925b, 232/232 sha256 iguales). Mismo aviso que arriba: los
+    # siguientes pines, desde aqui o desde main >= k8s-ai#93.
+    # ROLLBACK: c36f005f3db6b8dcfa0e53cb6994768be1943566.
+    # 25-09-2026 (Dani): MTP NVFP4 a produccion = c2f7d45 + MODEL_PATH
+    # /cache/huggingface/qwen38fn-mtp-nvfp4 (head y worker; sin profiler). Rama k8s-ai
+    # deploy/qwen38fn-mtp-nvfp4-on-c2f7d45. Empata con D en decode y libera ~1,7 GiB por
+    # rank (dgx1: 13 NV_ERR/5 min frente a 374-478 en D). Reinicia el TP=2.
+    # ROLLBACK: c2f7d453c1eec169055efa65ca1ba469c72bf27e (drop_caches en los dos Sparks
+    # antes de las puertas de arranque).
+    # 25-09-2026 (Dani): MTP adaptativo 1-4 por tamano de lote = 1d3e361 +
+    # SPECULATIVE_CONFIG num_speculative_tokens 4 y num_speculative_tokens_per_batch_size
+    # [[1,4,4],[5,8,3],[9,12,2],[13,16,1]] (head y worker). Rama k8s-ai
+    # deploy/qwen38fn-dynsd-1to4-on-1d3e361. Reinicia el TP=2.
+    # ROLLBACK: 1d3e361463dd46ed02e61761629e69a31525db36 (drop_caches en los dos Sparks
+    # antes de las puertas de arranque).
+    # Vuelta del MTP adaptativo (Dynamic SD) a 1d3e361: el head no arranca con ac5eaab
+    # (Engine core initialization failed, 25-09 08:01 UTC).
+    # 25-09-2026: segundo intento del MTP adaptativo 1-4 con el backport de vllm#48329
+    # (arregla vllm#58692, ZeroDivisionError en _init_candidates del drafter) aplicado en
+    # launch.sh. Rama k8s-ai deploy/qwen38fn-dynsd-1to4-fix58692. Reinicia el TP=2.
+    # ROLLBACK: 1d3e361463dd46ed02e61761629e69a31525db36 (drop_caches en los dos Sparks).
+    # Vuelta a 1d3e361: con 3ec32c5 arranca (el backport de #48329 funciona) pero el decode
+    # cae a ~10 tok/s agregados con 8-9 en curso (frente a 130-200 con k=3 fijo), 25-09 10:13 UTC.
+    # 25-09-2026 (Dani): reintento del MTP adaptativo 1-4 (3ec32c5). El rollback anterior se
+    # decidio midiendo dentro del calentamiento JIT; ahora se evalua a partir de 10 min tras
+    # startup complete. Referencia k=3 caliente (10:50 UTC): 99,6 tok/s, ~8,6 en curso.
+    # ROLLBACK: 1d3e361463dd46ed02e61761629e69a31525db36 (drop_caches en los dos Sparks).
+    # 26-09-2026 (Dani): 4ed4e45 = c3f7963 + k8s-ai#97 (apagado del residente 27B del
+    # perfil creative: Deployment vllm-qwen38-27b-uncensored + sus dos Services + el
+    # ConfigMap ornith-tool-parser-patch, ya sin consumidores). Cherry-pick del squash
+    # 213ea46 SOBRE el pin vivo para no pisar la evaluacion del MTP adaptativo: diff de
+    # render vs c3f7963 = SOLO la salida del 27B y del ConfigMap (prune:true); el
+    # qwen38-flash-next NO cambia, NO reinicia el TP=2. El arbitro y el RBAC ya salieron
+    # desplegados (dgx-infra#680, merge 07:45Z + sync de control-nexus). OJO al
+    # siguiente pin: que parta de 4ed4e45 o de main >= k8s-ai#97; un pin anterior
+    # resucitaria el 27B. ROLLBACK: c3f796386422ba2dfd9f80f382694778f27cec82.
+    # 27-09-2026 (Dani): 00b8c01 = 4ed4e45 + Dynamic SD con K3 como maximo (1-8 -> 3,
+    # 9-12 -> 2, 13-16 -> 1). Base K4 en 2 dias de trafico real: 4a posicion 9,2 %,
+    # longitud aceptada 2,72. Reinicia el TP=2. Fase 1 de 2 (fase 2: Mamba SSM BF16 con
+    # prueba de calidad de contexto largo). ROLLBACK: 4ed4e4538a08a73b424824a34237b2208b1cd704.
+    # 27-09-2026 (Dani): 5b32938 = 00b8c01 + estado SSM de Mamba en BF16
+    # (--mamba-ssm-cache-dtype bfloat16; el modelo declara float32). Fase 2 de 2. Calidad
+    # de referencia FP32 (longctx_eval.py, needle 32k-190k): 318/320 campos en dos pasadas.
+    # Reinicia el TP=2. ROLLBACK: 00b8c0181375519628072a08d67bfe3537177a83 (K3 max, FP32).
+    # 27-09-2026 (Dani): 30dc1b0 = 5b32938 + top-k determinista de la QSA (jschmied,
+    # vllm#55122). En GB10 el persistent_topk stock cambia orden y a veces conjunto de bloques
+    # (vllm#51782, abierto). Se compila al arrancar y pasa test_det.py antes de cablearse; si
+    # falla, kernel stock. Reinicia el TP=2. ROLLBACK: 5b32938036462b633fa91a157956f2f7c744506b.
+    # 27-09-2026 (Dani): 5c38977 = 30dc1b0 + grafos PIECEWISE breakable (sin torch.compile) para
+    # los pasos mixtos y de prefill, que iban en eager con FULL_DECODE_ONLY. Techo de captura 2560.
+    # Base sonda 64k: frio c1 48,7 s, turno caliente 3,8 s; c4 frio 50,3/80,3 s, caliente 2,5-3,4 s.
+    # Reinicia el TP=2. ROLLBACK: 30dc1b0662adec43fa10e993387751a0679a3b3c.
+    # 27-09-2026 22:35 (Dani): ROLLBACK de 5c38977 (grafos PIECEWISE breakable). Con ellos el
+    # decode se hundio: 2-15 tok/s agregados e ITL 1,4-2 s (antes 143-277 tok/s, ITL 126-293 ms),
+    # 16 en curso y cola por capacidad. Vuelta a 30dc1b0 (FULL_DECODE_ONLY + top-k determinista).
+    # 27-09-2026 23:35 (Dani): REPETICION del A/B de grafos PIECEWISE breakable (5c38977). El
+    # primer intento (22:14) quedo confundido con la tormenta de prefill en frio tras el reinicio;
+    # esta vez se juzga en estado estable tras drenar. Base estable 23:10-23:30 (30dc1b0):
+    # trabajo 3483 tok/s, gen 155/s, ITL 524 ms, 31 en curso, 20 en cola, 82 % de aciertos.
+    # ROLLBACK: 30dc1b0662adec43fa10e993387751a0679a3b3c.
+    # 28-09-2026 00:12 (Dani): ROLLBACK definitivo de 5c38977 (grafos PIECEWISE breakable). En la
+    # repeticion el EngineCore murio a las 00:03 con carga real: un rango se colgo en un paso
+    # (shm_broadcast TimeoutError -> EngineDeadError). Antes de morir: 323-2326 tok/s de trabajo e
+    # ITL 1,9-2,5 s frente a 3275 tok/s e ITL 504 ms de 30dc1b0 en estado estable. Descartado.
+    # 28-09-2026 00:45 (Dani, PRUEBA): 5bb40c2 = 5c38977 (grafos PIECEWISE breakable) + KV 22 -> 19
+    # GiB por rango, para que el worker no se quede sin memoria unificada (causa del EngineDead de
+    # las 00:03). Base estable 23:10-23:32 (30dc1b0): trabajo 3275 tok/s, gen 158/s, ITL 504 ms.
+    # Reinicia el TP=2. ROLLBACK: 30dc1b0662adec43fa10e993387751a0679a3b3c.
+    # 28-09-2026 02:05 (Dani): ROLLBACK de 5bb40c2 (PIECEWISE + KV 19 GiB). Sin problemas de memoria
+    # (PSI 0 %, worker 1,3-1,7 GiB libres) y el motor proceso mas (trabajo 3726 tok/s vs 3275), pero
+    # con 3 GiB menos de KV la cache de prefijos no aguanto la carga (16 en curso + 16-31 en cola):
+    # aciertos 26-54 % vs 83 %, gen 67/s vs 158, TTFT 116 s vs 70, ITL 933 ms vs 504. Vuelta a 30dc1b0.
+    # 28-09-2026 08:45 (Dani): dedcd8f = 30dc1b0 + MTP de NVIDIA (nvidia/Qwen3.8-Flash-Next-NVFP4@fc694b5,
+    # expertos FP8_PB_WO en vez de NVFP4 de provsalt; resto identico) + KV 22 -> 21,5 GiB por la
+    # memoria del worker. Referencia MTP provsalt (6,5 h reales): long. aceptada 2,28, aceptacion
+    # 64,4 %, por posicion 77,5/37,7/12,6 %. Reinicia el TP=2. ROLLBACK: 30dc1b0662adec43fa10e993387751a0679a3b3c.
+    # 28-09-2026 (Dani): fa0b6bf = dedcd8f + claves comprimidas del indexador QSA en FP8
+    # (indexer_kv_dtype=fp8; por defecto bf16). Esperado +~5 % de KV (hoy 2.712.238 tokens).
+    # Reinicia el TP=2. ROLLBACK: dedcd8fbe106dcbef195798e0b3a7a26a259498e.
+    # 28-09-2026 (Dani): c5aab37 = fa0b6bf + checkpoint hibrido: 156 proyecciones densas (GDN in/out, QSA
+    # q/k/v/o) BF16 -> FP8 por bloques 128 (FP8_PB_WO), idea de blazux. -1,25 GiB/rango de pesos, que
+    # quedan de margen en el worker. Base 10:18-10:53 (fa0b6bf): gen 267/s, ITL 231 ms, 32 en curso, 15
+    # en cola, 88 % aciertos. Reinicia el TP=2. ROLLBACK: fa0b6bfd96b790292ca4287d13ceb44db484d44a.
+    # 28-09-2026 (Dani, PRUEBA): 8a8424f = c5aab37 + caches JIT persistentes (e5a9170) + KV principal en
+    # NVFP4 (lectura portada del overlay 3edbfcb a los overlays actuales de la QSA). 288 B/token/capa en
+    # vez de 512: esperado ~+56 % de KV (hoy 2.871.868 tokens). Reinicia el TP=2.
+    # ROLLBACK: c5aab379ad1bb4d6700b35afbee386f4d314317e.
+    # 28-09-2026 13:05: 1bbadab = 8a8424f + arreglo del warmup de la QSA (reconoce la cache nvfp4 por el
+    # layout; get_current_vllm_config_or_none() es None en el warmup y calculaba head_dim=72).
+    # 28-09-2026 13:25: 2505d92 = 1bbadab + anotacion overlays-revision en la plantilla: el arreglo solo tocaba
+    # el ConfigMap de overlays, no hubo rollout y el worker se quedo con el overlay viejo y sin rendezvous.
+    # 28-09-2026 13:45: ROLLBACK de la prueba de KV principal en NVFP4 (8a8424f/1bbadab/2505d92). Arranca con
+    # 4.449.363 tokens de KV pero la salida degenera en basura a las pocas palabras: la lectura portada del
+    # overlay 3edbfcb no cuadra con lo que escribe reshape_and_cache_flash en esta nightly. Vuelta a c5aab37.
+    # 29-09-2026 (Dani, PRUEBA): 430f9a9 = c5aab37 + SPECULATIVE_CONFIG con rejection_sample_method=block y
+    # draft_sample_method=probabilistic (receta v16b de dime-online). Nada mas. Reinicia el TP=2.
+    # ROLLBACK: c5aab379ad1bb4d6700b35afbee386f4d314317e.
+    # 29-09-2026 02:55: 4a9dfcb = 430f9a9 + GPU_MEM_UTIL del worker 0.77 -> 0.73 (solo puerta de arranque; la
+    # cache de paginas del arranque la hacia fallar y el TP=2 no volvia). ROLLBACK: 430f9a9 / c5aab37.
+    # 29-09-2026 (Dani, PRUEBA punto 2): 32fc081 = 4a9dfcb + COMPILATION_CONFIG mode 3 (torch.compile) y
+    # cudagraph_mode FULL_AND_PIECEWISE (receta v16b de dime-online). Punto 1 medido antes: aceptacion pos0
+    # 77,3 -> 81,9 %. Reinicia el TP=2 y compila en el arranque. ROLLBACK: 4a9dfcbfad1038eb23972f20f8aa9b9c3eb54005.
+    # 29-09-2026 05:10Z (DEVOPS, NvidiaDgxMemoryLow): 48c3886 = 3325203 + pool KV
+    # 21,5 -> 17,5 GiB en ambos rangos (k8s-ai PR #100, rama de la lineage del pin).
+    # nvidia-dgx llevaba 1,0 GiB de MemAvailable con pgmajfault >700/s sostenidos y
+    # gx10-ec3d 3 GiB, sin swap: SystemOOM del rank se lleva a residentes/litellm/
+    # brain. GPU_MEM_UTIL no es la palanca (desde 19-09 es solo puerta de arranque;
+    # el pool lo fija --kv-cache-memory-bytes). Uso medido del pool: 24,5% con 11
+    # requests running — 17,5 GiB deja 12,2 de margen. Reinicia el TP=2 (~10-15 min
+    # sin residente, ventana de prueba ya abierta esta noche).
+    # ROLLBACK: 33252030a7972b8932ea8f7cd682b6b3ab455aa4.
+    # 29-09-2026 10:15Z (DEVOPS, TargetDown:llm voicelab): 2a92469 = 48c3886 + drop
+    # del target voicelab en k8s/vmservicescrape.yaml (k8s-ai PR #99, mergeada a la
+    # lineage del pin via PR #101). voicelab no expone /metrics (404) y mantenía
+    # TargetDown:llm activo desde el boot del reboot 07:18Z. Sin cambio de runtime:
+    # solo la línea del relabel.
+    # ROLLBACK: 48c388625e4b78cf714a047163caaa8d8d6aba46.
+    # 29-09-2026 (Dani): f4ac658 = 2a92469 + pool KV 17,5 -> 19,5 GiB en los dos rangos. El hueco
+    # lo crean los bge en la RTX (k8s-ai #102/#103) y el STT en DGX2 (#104): ~8 GiB disponibles en
+    # cada Spark antes del cambio, ~6 despues. Reinicia el TP=2. ROLLBACK: 2a92469bce0bc628bb9f5e5cd7ab7aee379f9a86.
+    # 29-09-2026 (Dani, tarde): b5df721 = f4ac658 + NORMA DE DESPLIEGUE con hooks
+    # (llm-deploy-pause PreSync: pausa el arbitro a phase sync-paused y escala TTS/STT a 0 antes
+    # de tocar head/worker; llm-deploy-resume PostSync/SyncFail: los devuelve al estar Healthy)
+    # + pool KV 19,5 -> 21,0 GiB por rango (voz repartida TTS=dgx1/STT=dgx2, deja ~6,7/~5,2
+    # libres; objetivo >=5 por nodo). El RBAC de los hooks va en el propio pin y se pre-aplico
+    # a mano UNA vez (k8s/llm-deploy-hooks-rbac.yaml, hecho 21:55). Reinicia el TP=2 ~30 min;
+    # la voz (TTS/STT) estara caida toda la ventana, a proposito. ROLLBACK: f4ac6586c4f0651f196b32b2d658ee7f0d8c6f77.
+    # 30-09-2026 (DGX-452, ventana nocturna): 45c8ed5 = b5df721 + --scheduling-policy priority
+    # SOLO en los args del head (launch.sh rank 0; env SCHEDULING_POLICY en los dos para que el
+    # par se recree junto). Activa el orden del campo `priority` que ya inyecta LiteLLM
+    # (priority_by_alias: -10 Hermes/Open WebUI, +10 hermes-batch). Mismo PR en main: k8s-ai #108.
+    # Reinicia el TP=2 con la norma de hooks de b5df721. ROLLBACK: b5df721eeb7d9d8bf71cce7a3fd00aa11795dc48.
+    # 05-10-2026 (DGX-582, Dani): 04678a3 = 45c8ed5 + MAX_NUM_SEQS 16 -> 24 en head y worker. La cola del
+    # vLLM se formaba por el tope de 16 ranuras (running a 16, waiting > 0 el 35% de la noche) con la KV al
+    # 55% p95 / 62% max y 0 preempciones. Mismo PR en main: k8s-ai #111. Reinicia el TP=2 con la norma de
+    # hooks de b5df721. ROLLBACK: 45c8ed5a7197e6e77a6afc3b3eb602197352859b.
+    # 05-10-2026 14:15: el rollback a 45c8ed5 (#499) se revirtió sin llegar a aplicarse. El arranque con
+    # seqs=24 no estaba colgado: tardó ~33 min (13:38 -> 14:11) y quedó Healthy justo antes del merge de
+    # #499. La app ai se congeló con skip-reconcile para no reiniciar otra vez el TP=2. Sigue 04678a3.
+    # 05-10-2026 19:00 (DGX-582, Dani: «¿qué es más realista? hazlo»): VUELTA a 45c8ed5 (seqs=16). Medido 14:30-19:00
+    # contra la misma franja del día anterior (job=qwen38-flash-next-head): 24 ranuras dieron 58,8 tok/s agregados
+    # (antes 120,2), 6,2 tok/s por petición (antes 10,2), cola el 29 % del tiempo (antes 16 %), TTFT p95 112 s (antes 23)
+    # y 1.949 peticiones terminadas (antes 4.037). Incumple los criterios de DGX-582. Reinicia el TP=2 (~33 min con la
+    # norma de hooks de b5df721). ROLLBACK de esto: 04678a3ef7b9b085c4b89c25f3e1354afa032190.
+    # 05-10-2026 (DGX-588, Dani): d017c92 = 45c8ed5 + MAX_NUM_SEQS 16 -> 10 en head y worker. Medido 3 días por
+    # peticiones en curso: el agregado toca techo con 9-10 (129 tok/s) y cae con 13-16 (107); por petición 13,6 frente
+    # a 7,2 tok/s. Mismo PR en main: k8s-ai #114. Reinicia el TP=2 (~33 min, norma de hooks de b5df721).
+    # ROLLBACK: 45c8ed5a7197e6e77a6afc3b3eb602197352859b.
+    # 08-10-2026 (DGX-684, A/B de palancas TP=2 de DGX-680): ARRANQUE DE PRUEBA, no es un pin de producción.
+    # fadbbdd = d017c92 + MTP k=1 plano (num_speculative_tokens 1, tabla [[1,16,1]]) en head y worker: un fichero,
+    # dos líneas (rama test/dgx-680-mtp-k1 de k8s-ai; no entra en main). Reinicia el TP=2 (~33 min, norma de hooks de b5df721).
+    # ROLLBACK: d017c92dcf7bb34b5e60c9e14ea41441581f3ca0.
+    # 09-10-2026 (DGX-768): 8de525a = fadbbdd + el MTP del lab de dgx3 (DGX-745/759) en head y worker (k8s-ai #133,
+    # rama test/dgx-680-mtp-k1; no entra en main): k=3 con 1-4 peticiones y k=1 con 5-10 (`[[1,4,3],[5,10,1]]`),
+    # borrador greedy con argmax local (`use_local_argmax_reduction`) y vocabulario de 47.172 ids (`VLLM_MTP_DRAFT_VOCAB`,
+    # bloque `QWEN_MTP_VOCAB` de launch.sh). Reinicia el TP=2 (~33 min, norma de hooks de b5df721; ~20 min sin log tras
+    # «GPU KV cache size» NO es cuelgue). Durante el reinicio el tráfico va a Alibaba y fallan las claves sin fallback.
+    # El momento del merge lo decide Dani. ROLLBACK (el único): fadbbdda1a6a3f85aaeed7138f924cd066210e8c.
+    # 09-10-2026 (DGX-777, Dani lo ordena ya): VUELTA a fadbbdd (MTP k=1 probabilístico: num_speculative_tokens 1, sin
+    # QWEN_MTP_VOCAB ni borrador greedy). DGX-768 (8de525a) no ganaba con 7-10 peticiones. Reinicia el TP=2 (~33 min;
+    # ~20 min sin log tras «GPU KV cache size» NO es cuelgue); el tráfico va a Alibaba. ROLLBACK de esto: 8de525a094d4f1d1292b4ac6b1fd3c10764849a4.
+    # 09-10-2026 (DGX-773): 63dd55f = fadbbdd + la tabla PLE (23,84 GiB por rango) fuera de la GPU, en un fichero mapeado en el NVMe
+    # de cada nodo (k8s-ai #136, rama test/dgx-773-ple-base; no entra en main): KV_CACHE_MEMORY_BYTES 21,0 -> 36,0 GiB por rango.
+    # El PRIMER arranque construye esa tabla (initContainer ple-table, 23,84 GiB por nodo) ANTES de los ~33 min del arranque normal
+    # (norma de hooks de b5df721; ~20 min sin log tras «GPU KV cache size» NO es cuelgue); los siguientes la reutilizan (ready.json).
+    # Riesgos: cada paso copia GPU<-CPU solo las filas que usa (sincronía por paso: puede bajar tok/s y TTFT) y la memoria del head
+    # es la que hay que vigilar tras el arranque. El tráfico va a Alibaba durante el reinicio. El momento del merge lo decide Dani.
+    # ROLLBACK (el único): fadbbdda1a6a3f85aaeed7138f924cd066210e8c.
+    # 10-10-2026 (DGX-780, Dani autoriza la cadena entera de TP=3): a51da60 = 63dd55f + el checkpoint TP=3 (k8s-ai #138 a #141,
+    # línea pin/qwen38-tp3-20261010; no entra en main). Crea en dgx3 los Jobs convert (16Gi), serve y publish (este en nvidia-dgx,
+    # 4Gi) del checkpoint TP=3, sin GPU, con su ConfigMap qwen38fn-tp3 y el Service qwen38fn-tp3-serve. NO reinicia el residente:
+    # head y worker renderizan igual que en 63dd55f (kustomize del overlay en los dos SHA, lo comprobó qa en #141). Los ConfigMaps
+    # planos qwen38-flash-next-vllm-launch y qwen38fn-ple-mmap cambian en sitio (parches TP=3, inertes con TP=2) y ningún pod se reinicia.
+    # Voz: los hooks de la sync (llm-deploy-pause/resume) bajan omnivoice-tts-nvfp4 y stt-turbo a 0 y los devuelven, unos 2-3 min sin voz.
+    # ROLLBACK de esto: 63dd55f112190d4363b30851bec7b33fc9d7cb06.
+    # 10-10-2026 (DGX-781, ventana con Dani): 47c8ff2 = a51da60 + el residente en TP=3 sobre dgx1, dgx2 y dgx3 (k8s-ai #143,
+    # línea pin/qwen38-tp3-20261010; no entra en main): tercer rango en el Deployment nuevo qwen38-flash-next-worker-dgx3,
+    # PV/PVC NFS hf-cache-dgx1-dgx3-llm-ro, NCCL por el triángulo CX7, plano de control por la LAN, checkpoint TP=3 y KV 48 GiB.
+    # REINICIA el residente: arranque estimado de 35-40 min con el tráfico en el fallback (Alibaba); ~20 min sin log tras
+    # «GPU KV cache size» NO es cuelgue. NO se fusiona hasta que la sesión abra la ventana con Dani.
+    # 10-10-2026 (DGX-781, tras el fallo de NCCL entre carriles del primer arranque): 1f5aefd = 47c8ff2 + NCCL_IB_SUBNET_PREFIX_LEN=24
+    # en los tres rangos (k8s-ai #145, línea pin/qwen38-tp3-20261010; no entra en main). Motivo: el fallo de NCCL entre carriles
+    # del primer arranque de TP=3. El tráfico sigue en el fallback (Alibaba) hasta que el residente arranque.
+    # ROLLBACK de esto (el único): a51da6025a7fe175549a349e0c4400959f602ae9, en la PR hermana DGX-781-ai-vuelta-tp2 (#578).
+    # 10-10-2026 (DGX-781, VUELTA a TP=2): a51da60 = el residente otra vez en TP=2 (dgx1+dgx2); sale el worker-dgx3 y el PV/PVC NFS
+    # hf-cache-dgx1-dgx3-llm-ro. Motivo: dos arranques TP=3 fallaron en NCCL (ibv_modify_qp 110: dgx2 rocep1s0f0 -> GID 10.0.2.3
+    # de dgx3, entre carriles), incluso con NCCL_IB_SUBNET_AWARE_ROUTING=1 y NCCL_IB_SUBNET_PREFIX_LEN=24. La ventana decide volver.
+    # Reinicia head y worker (~33 min, el tráfico va a Alibaba); la tabla PLE se reconstruye a tp=2 (ready.json con tp_size=3 no casa,
+    # ~42 s por nodo). El PV/PVC es Retain: no se borra el NFS; si la sync no poda worker-dgx3 y el PV/PVC, quedan huérfanos y hay que
+    # podarlos (el árbitro tolera el worker-dgx3 AUSENTE, DGX-779, no uno presente y huérfano).
+    # ROLLBACK de esto (volver a TP=3): 1f5aefd88e6c2660a7b4d05152444541e836531d.
+    # 10-10-2026 (DGX-810, ventana de los Sparks con Dani): 92fb200 = e25be96 + la sonda NCCL v3c, la v3b con la conexión diferida de NCCL
+    # (k8s-ai #158, fusionada por squash en la línea pin/sparks-ventana-20261010; no entra en main). e25be96 (k8s-ai #157) era 5a1789d + la
+    # sonda v3b con el montaje del volumen image corregido, 5a1789d (k8s-ai #156) era 6332446 + la sonda v3 con la libnccl parcheada de
+    # DGX-815, 6332446 (k8s-ai #151 y #152) era 5e7be80 + la sonda v2 y la pausa que acepta recovering, y 5e7be80 (k8s-ai #150) era
+    # a51da60 + la ventana. Path overlays/sparks-ventana-20261010: el render de a51da60 sin head ni worker de qwen38 (el prune los borra
+    # y libera dgx1 y dgx2; dgx3 no tiene residente), sin el PostSync llm-deploy-resume, y con la sonda NCCL. El PreSync llm-deploy-pause
+    # deja el árbitro en sync-paused y la voz a 0 y así se quedan toda la ventana. El residente cae (~33 min de arranque al volver) y el
+    # tráfico va a Alibaba.
+    # Qué añade 92fb200 sobre e25be96: los Jobs sparks-nccl-sonda-v3c-dgx1/2/3 (sonda v3c: la libnccl.so.2 parcheada de nccl-ring, DGX-815,
+    # con NCCL_CUMEM_ENABLE=1 y NCCL_RUNTIME_CONNECT=1 para que NCCL no conecte árboles ni PAT en el init, y el grafo del generador). El
+    # prune retira los Jobs v3b (ya no están en el render); los v1 y v2 siguen en el overlay y dieron FALLA. Se leen con
+    # `kubectl logs -n llm job/sparks-nccl-sonda-v3c-dgxN` (N = 1, 2, 3), una línea JSON por caso. La ventana ya está abierta (#581, #583,
+    # #584, #585); esta PR la mueve a 92fb200 en sitio (misma app, mismo path): añade los Jobs v3c, retira los v3b y la sync sigue pasando
+    # el PreSync de pausa.
+    # ROLLBACK de esto (a la ventana con la sonda v3b): e25be96c4c250015ed1f941119fd0fdf491837ac, mismo path. Con la sonda v3:
+    # 5a1789dfaa03f8d4e8f8e08555d586c1b96c5604. Con la sonda v2 y sin la v3: 6332446d26cd675d35b92bc0b757a01935f59295. Sin la sonda v2 ni
+    # la v3 y con la pausa vieja: 5e7be8045946c0ad2780c7ffa81a94f65219de75.
+    # ROLLBACK de la ventana (la vuelta): la PR hermana DGX-810-ai-vuelta (#582, path overlays/sparks-ventana-salida-20261010 en el
+    # mismo SHA; a51da60 tal cual no pasa su PreSync desde sync-paused).
+    # 10-10-2026 (DGX-817, ventana de los Sparks con Dani): 01f9b4d = el residente qwen38 en TP=3 (k8s-ai #159, línea
+    # pin/qwen38-tp3-20261010; no entra en main). Path overlays/qwen38-tp3-ventana-20261010: head en dgx2, worker en dgx1 y
+    # worker-dgx3 en dgx3, con la libnccl parcheada de DGX-815 (LD_PRELOAD y VLLM_NCCL_SO_PATH, NCCL_CUMEM_ENABLE=1, NCCL_RUNTIME_CONNECT=1)
+    # y el grafo del anillo del triángulo generado por rango en launch.sh (la receta de la sonda v3c, que pasó en los tres Sparks), más
+    # la pausa de la ventana (el PreSync llm-deploy-pause acepta el árbitro en sync-paused). Conserva el PostSync llm-deploy-resume y
+    # no lleva Jobs de sonda: el prune retira los sparks-nccl-sonda de 92fb200.
+    # Arranque: unos 33 min, con unos 20 min SIN log tras «GPU KV cache size» (NO es cuelgue). El tráfico va a Alibaba hasta que el
+    # residente responda.
+    # ROLLBACK de esto (volver a la ventana): 92fb20060dcb84ceb624c95b6a1090a48e824f76 con path overlays/sparks-ventana-20261010.
+    # 10-10-2026 (DGX-818, ventana de los Sparks con Dani): 1a500ac = el residente GLM-5.3-Flash en TP=3 (k8s-ai #161, línea
+    # pin/glm53-ventana-20261010, desde 92fb200; no entra en main). Path overlays/glm53-tp3-ventana-k4-20261010: GLM TP=3 con el head
+    # en dgx3 (rango 0) y los workers en dgx1 (rango 1) y dgx2 (rango 2), modo k4, con la libnccl parcheada de DGX-815 y el anillo de
+    # rangos dgx3 -> dgx1 -> dgx2 (la receta de la sonda v3c), más la pausa de la ventana. Sustituye a qwen38 TP=3 (01f9b4d).
+    # Efecto de la sync: el prune retira qwen38 TP=3 (qwen38-flash-next-head, -worker y -worker-dgx3, y el PV/PVC
+    # hf-cache-dgx1-dgx3-llm-ro, PV Retain: el NFS no se toca) y el PostSync llm-deploy-resume ya no está en el render: la pausa deja la
+    # voz (omnivoice-tts-nvfp4 y stt-turbo) a 0 toda la prueba. El residente local cae y el tráfico va a Alibaba hasta que GLM responda
+    # (API de la cabeza: Service glm53-tp3, puerto 8002).
+    # El Secret glm53-tp3-mentat (ExternalSecret con deletionPolicy Retain) queda retenido aunque se retire GLM: si GLM no se reactiva,
+    # hay que borrarlo a mano (kubectl delete secret glm53-tp3-mentat -n llm, tras el ExternalSecret).
+    # ROLLBACK de esto (volver a qwen38 TP=3): 01f9b4da163dcf4626e6d33db0c450fababd7e10 con path overlays/qwen38-tp3-ventana-20261010.
+    # 10-10-2026 (DGX-818, segundo paso): b3f92e8 = la misma línea pin/glm53-ventana-20261010 (k8s-ai #162), mismo path.
+    # Qué cambia: MENTAT_FABRIC_IP (el rendezvous de GLM) y GLOO/NCCL_SOCKET_IFNAME (los bootstrap) pasan a la LAN: 192.168.50.143 en la
+    # cabeza (dgx3), .140 en dgx1, .141 en dgx2, interfaz enP7s7. mentatd, HEAD_HOST y VLLM_HOST_IP se quedan en el triángulo.
+    # Por qué: el primer arranque con 1a500ac murió con DistStoreError (2/3 clientes): los tres rangos usaron tcp://10.0.2.3 y dgx2 no
+    # alcanza 10.0.2.3.
+    # Cómo verlo: el log de la cabeza (glm53-tp3-head) debe decir distributed_init_method=tcp://192.168.50.143: (antes, tcp://10.0.2.3:).
+    # ROLLBACK de este paso: 1a500ac1bdd4434c36edadd7744b10275a0616ac (mismo path), o volver a qwen38 TP=3 con
+    # 01f9b4da163dcf4626e6d33db0c450fababd7e10 y path overlays/qwen38-tp3-ventana-20261010.
+    # 11-10-2026 (DGX-818, tercer paso): dfdc0e6 = la misma línea pin/glm53-ventana-20261010 (k8s-ai #163), mismo path. EXPERIMENTO DE
+    # AISLAMIENTO: GLM TP=3 SIN ARX (VLLM_ARX_ALLREDUCE=0 y VLLM_GLM_ARX_PREFETCH=0; all-reduce, reduce-scatter y all-gather caen a
+    # PyNccl) y NCCL_DEBUG_SUBSYS=INIT,NET,PROXY para tener más log de NCCL.
+    # Por qué: con b3f92e8 NCCL llega a «Init COMPLETE» en los tres rangos y ARX se inicializa, pero el anillo no se conecta (nunca
+    # «Connected all rings»), el worker no lee pesos y la API no escucha. qwen38 TP=3 con la misma lib y el mismo grafo, sin ARX, sí conecta.
+    # No es una mejora propuesta: es una medida para saber si ARX es lo que cuelga el arranque.
+    # ROLLBACK de este paso: b3f92e8512d151ce959d89656403e539b2bf7783 (mismo path, vuelve ARX), o volver a qwen38 TP=3 con
+    # 01f9b4da163dcf4626e6d33db0c450fababd7e10 y path overlays/qwen38-tp3-ventana-20261010.
+    # 11-10-2026 (DGX-818, cuarto paso): 66a7553 = la misma línea pin/glm53-ventana-20261010 (k8s-ai #164), mismo path.
+    # Qué cambia: vuelve ARX de la receta (VLLM_ARX_ALLREDUCE y VLLM_GLM_ARX_PREFETCH a 1; NCCL_DEBUG_SUBSYS se queda con PROXY, es solo
+    # log) y KV_CACHE_MEMORY del modo k4 baja de 16 a 12 GiB. El ConfigMap de modo y el de la receta cambian de hash y, con Recreate, los
+    # tres rangos se reinician a la vez.
+    # Por qué: la cabeza murió por la compilación JIT de CUDA (la prueba de prefix cache) con la memoria de dgx3 a 0 (RPC timeout), y el
+    # cuelgue de dfdc0e6 no era ARX (era la IP del MessageQueue), así que el experimento sin ARX se deshace.
+    # Las rutas del triángulo CX7 (DGX-819, dgx-infra #1142) ya están instaladas.
+    # ROLLBACK de este paso: dfdc0e682f11d641d75a215370887d6ee8821636 (mismo path, sin ARX y KV de 16 GiB), o volver a qwen38 TP=3
+    # con 01f9b4da163dcf4626e6d33db0c450fababd7e10 y path overlays/qwen38-tp3-ventana-20261010.
+    # 11-10-2026 (DGX-817, vuelta a qwen38 TP=3 en la ventana): 01f9b4d otra vez (k8s-ai #159, línea pin/qwen38-tp3-20261010), path
+    # overlays/qwen38-tp3-ventana-20261010, exactamente lo de la #587. GLM ya terminó sus medidas (decode, benchy y batería de calidad) y
+    # qwen38 TP=3 recibe la suya. Es el rollback documentado de GLM, sin cambios.
+    # Efecto de la sync: GLM se retira y el prune quita sus tres rangos (cabeza en dgx3, workers en dgx1 y dgx2). Vuelven head en dgx2,
+    # worker en dgx1 y worker-dgx3 en dgx3 de qwen38 y el PostSync llm-deploy-resume.
+    # El Secret glm53-tp3-mentat (ExternalSecret con deletionPolicy Retain) queda retenido aunque se retire GLM: si GLM no se reactiva,
+    # hay que borrarlo (kubectl delete secret glm53-tp3-mentat -n llm, tras el ExternalSecret), porque es una condición de security.
+    # Arranque de qwen38: unos 33 min, con unos 20 min SIN log tras «GPU KV cache size» (NO es cuelgue). El tráfico va a Alibaba hasta que
+    # el residente responda.
+    # ROLLBACK de esto (volver a GLM): 66a75539c673a68ff02a014ae574d3598ee969ce con path overlays/glm53-tp3-ventana-k4-20261010.
+    # 11-10-2026 (DGX-820, C1): 92fb200 otra vez, path overlays/sparks-ventana-20261010, la misma ventana de DGX-810 (#581, #586). Es la
+    # ventana para la prueba del kernel de 64K (C1 de DGX-820): Dani autorizó el 11-10 reiniciar los Sparks, y para reiniciar dgx1 y dgx2
+    # hay que parar el residente sin `kubectl scale` y sin pasar al perfil creative (P1-9 de scripts/glm53/README.md en dgx-infra).
+    # Efecto de la sync: el PreSync llm-deploy-pause deja el árbitro en sync-paused y la voz (omnivoice-tts-nvfp4 y stt-turbo) a 0; el
+    # prune retira qwen38-flash-next-head, -worker y -worker-dgx3, el PostSync llm-deploy-resume y el PV/PVC hf-cache-dgx1-dgx3-llm-ro
+    # (PV Retain: el NFS no se toca). El render no deja ningún Deployment de qwen38 (solo vllm-vision-deep, a 0). Entran los Jobs de la
+    # sonda de NCCL (v1, v2 y v3c, uno por Spark, cada uno con 1 GPU): corren una vez y no tienen ttl. Los qwen38fn-tp3-* salen igual en
+    # los dos renders y siguen Complete. El tráfico va a Alibaba mientras no haya residente.
+    # El residente NO vuelve hasta que los tres nodos estén en el kernel que se decida (4K o 64K): esta app se queda en la ventana.
+    # ROLLBACK de esto (volver a qwen38 TP=3): 01f9b4da163dcf4626e6d33db0c450fababd7e10 con path overlays/qwen38-tp3-ventana-20261010.
+    # 11-10-2026: fin de la ventana DGX-820, vuelta del residente qwen38 TP=3 en 4K (C3): 01f9b4d otra vez (k8s-ai #159, línea
+    # pin/qwen38-tp3-20261010), path overlays/qwen38-tp3-ventana-20261010, la misma revisión de la #592. La prueba de 64K se paró por el DAC P0
+    # dgx1-dgx2 y los tres Sparks vuelven a 4K; se fusiona cuando los tres estén en 4K con P0 arriba.
+    # Efecto de la sync: lo inverso de la #593. Salen los Jobs de la sonda de NCCL (v1, v2 y v3c) y vuelven el PV/PVC
+    # hf-cache-dgx1-dgx3-llm-ro, head en dgx2, worker en dgx1 y worker-dgx3 en dgx3 de qwen38 y el PostSync llm-deploy-resume.
+    # Arranque de qwen38: unos 33 min, con unos 20 min SIN log tras «GPU KV cache size» (NO es cuelgue). El tráfico va a Alibaba hasta que
+    # el residente responda.
+    # ROLLBACK de esto: 92fb200 con overlays/sparks-ventana-20261010 (92fb20060dcb84ceb624c95b6a1090a48e824f76, volver a la ventana).
+    # 11-10-2026 (DGX-820, C5): b4052f1dae714c643eddad8eca259e9c0de6847a = GLM-5.3-Flash en TP=3 en 64K (k8s-ai #166, sobre la línea
+    # pin/glm53-ventana-20261010), path overlays/glm53-tp3-ventana-k64-20261010: el overlay k4 de la ventana (head en dgx3, workers en dgx1 y
+    # dgx2) con el modo k64 (EXPECT_PAGESIZE=65536, REQUIRE_DISPRAM=1) y KV de 12 GiB. Sustituye a qwen38 TP=3 (01f9b4d), que no carga en 64K:
+    # se atasca copiando los pesos de los expertos. Los tres Sparks están en el kernel 7.0.0-1019-nvidia-64k.
+    # Requisito: el overlay exige `dispramd` vivo en los tres nodos. Su init `check-host` no deja arrancar el pod si falta, y hostPath
+    # /run/dispram es de tipo Directory. Hasta tenerlo en los tres, GLM no arranca y el residente sigue caído (el tráfico va a Alibaba).
+    # Efecto de la sync: el prune retira qwen38 TP=3 (qwen38-flash-next-head, -worker y -worker-dgx3, y el PV/PVC hf-cache-dgx1-dgx3-llm-ro) y el
+    # PostSync llm-deploy-resume; el PreSync llm-deploy-pause deja la voz a 0 mientras dure la prueba.
+    # ROLLBACK de esto (volver a qwen38 TP=3): 01f9b4da163dcf4626e6d33db0c450fababd7e10 con path overlays/qwen38-tp3-ventana-20261010.
+    # 11-10-2026 (DGX-820, C5): 92fb200 otra vez, path overlays/sparks-ventana-20261010, la misma ventana que la #593. GLM TP=3 en 64K
+    # (b4052f1) se cae al reservar la caché KV con dispram (`cuMemsetD8 failed: CUresult 700`) y Dani pide investigar en dgx3 por qué no
+    # funciona el 64K: para eso hacen falta las GPU de los Sparks libres, y la ventana no lleva ninguna carga (el residente sigue caído y
+    # el tráfico va a Alibaba).
+    # ROLLBACK de esto (volver a GLM en 64K): b4052f1dae714c643eddad8eca259e9c0de6847a con path overlays/glm53-tp3-ventana-k64-20261010.
+    # 12-10-2026 (DGX-820, C8): 5c0b09e = 92fb200 + el Job de diagnóstico k64-repro-dgx3 (k8s-ai #167, línea pin/sparks-ventana-20261010),
+    # mismo path overlays/sparks-ventana-20261010: reproduce el fallo del 64K en dgx3 con 1 GPU unos minutos. No toca nada más de la ventana.
+    # ROLLBACK de esto: 92fb20060dcb84ceb624c95b6a1090a48e824f76 con el mismo path (el prune retira el Job).
+    # 12-10-2026 (DGX-820, C5): `ai` SIGUE LA RAMA pin/sparks-ventana-20261010 en vez de un SHA. Decisión de Dani (12-10): mientras dure la
+    # ventana de investigación del 64K, cada PR fusionada en esa rama de k8s-ai se despliega sola; así cada ronda de diagnóstico no pide dos
+    # PR (una en k8s-ai y otra aquí). Es TEMPORAL: al cerrar la ventana `ai` vuelve a un SHA fijo, con su propia PR. Mismo path, y el
+    # contenido que se sirve hoy es el mismo (la rama apunta a 5c0b09e).
+    # ROLLBACK de esto (volver a SHA fijo): 5c0b09e95c4a7ad77e3923ff71ccdd9ca91abfcf (head de la rama al abrir la PR, `git ls-remote`
+    # k8s-ai pin/sparks-ventana-20261010) con el mismo path overlays/sparks-ventana-20261010.
+    # 12-10-2026 (DGX-820, C9): `ai` pasa a seguir la rama pin/qwen38-tp3-20261010 con el path overlays/qwen38-tp3-ventana-20261010: qwen38 TP=3
+    # en 64K con `--safetensors-load-strategy=eager` en los tres rangos (k8s-ai #169). Es la prueba de C9: el 64K no carga qwen38 con la carga
+    # por defecto (se atasca copiando los pesos de los expertos) y la carga eager es lo que se quiere medir. TEMPORAL: dura lo que la
+    # investigación del 64K; sigue una rama y no un SHA por la decisión de Dani del 12-10 (arriba). Se fusiona SOLO después de k8s-ai #169.
+    # ROLLBACK de esto (volver a la ventana sin carga): targetRevision pin/sparks-ventana-20261010 con path overlays/sparks-ventana-20261010.
+    # 12-10-2026 (DGX-820, cierre): fin de las pruebas de 64K y de GLM por decisión de Dani: los Sparks vuelven a lo del 10-10 (kernel
+    # 6.17.0-1032-nvidia 4K, driver 610.57.04) y `ai` vuelve al SHA fijo 01f9b4d de qwen38 TP=3 en 4K, lo mismo que la #594. Fuera la carga
+    # eager (k8s-ai #169) y el KV de 6 GiB (#171), que solo existen en la rama. GLM y MiaAI se han borrado del cluster y de los discos.
+    # ROLLBACK de esto: targetRevision pin/qwen38-tp3-20261010 con el mismo path (qwen38 TP=3 64K eager).
+    # 14-10-2026 (DGX-852): `ai` pasa al SHA 8d1c46b (línea pin/qwen38-ursu-2mas1-20261014, k8s-ai #177) con el path
+    # overlays/qwen38-ursu-2mas1-20261014: el residente llm-tp en el fork de vLLM de ursuciprian en «2 + 1» (TP=2 en dgx2+dgx1, que
+    # sirve los Services de siempre, y TP=1 en dgx3 con su Service `qwen38-flash-next-tp1`), con el mod de refusal (dial por
+    # petición y detector de negativas). Trae la retirada de vllm-vision-deep (DGX-877, k8s-ai #174): sale de la lista de
+    # ignoreDifferences de la raíz.
+    # ROLLBACK de esto: targetRevision 01f9b4da163dcf4626e6d33db0c450fababd7e10 con path overlays/qwen38-tp3-ventana-20261010.
+    # 14-10-2026 (DGX-852): 4a422b8 (k8s-ai #178, misma línea y path): el PostSync levanta el TP=2 y espera a que head y worker
+    # estén Ready antes de subir la voz (con stt-turbo arriba el head se queda sin memoria en dgx2 al reservar el KV). No toca
+    # head ni worker: esta sync solo baja la voz unos minutos y la vuelve a subir.
+    # ROLLBACK de esto: 8d1c46b549c1881391e9389e4383364ff4e8a43a con el mismo path.
+    # 15-10-2026 (DGX-898): 72417e5 (k8s-ai #179 y #180, misma línea y path): el worker del TP=2 espera a una sesión NUEVA del
+    # head antes de unirse (no se engancha a la vieja si las dos mitades se reinician a la vez) y su livenessProbe lo reinicia
+    # si el head cambia de sesión. La launch-revision sube en head y worker: reinicia el TP=2 entero (~30 min; sirven el TP=1 y
+    # Alibaba, y la voz baja y sube con los hooks de la sync).
+    # ROLLBACK de esto: 4a422b81d931440e0c8d9e38e94c4f63eac2e187 con el mismo path.
+    # 15-10-2026 (DGX-907): d839915 (k8s-ai #181, misma línea y path): KV fija. TP=2 a 4,2 M tokens (34,66e9 bytes por rango;
+    # antes GMU 0.75 = 3,12 M) y TP=1 a 20 GiB (antes 14). Reinicia head, worker y TP=1 a la vez (~5 min sin LLM local: el
+    # fallback de LiteLLM manda a Alibaba); la voz baja y sube con los hooks.
+    # ROLLBACK de esto: 72417e52588482ed41a9f76d109adad4196117e9 con el mismo path.
+    # 15-10-2026 (DGX-915): fc564d7 (k8s-ai #183, misma línea y path): KV fija del TP=2 a 3,7 M tokens (30,535e9 bytes por
+    # rango; con 4,2 M el head arrancaba en ~12 min por falta de memoria libre en dgx2). Reinicia head y worker; el TP=1 de dgx3
+    # no se toca. La voz baja y sube con los hooks.
+    # ROLLBACK de esto: d8399156fb51152214e074f6fe130a0dcc654f03 con el mismo path.
+    # 15-10-2026 (DGX-940): 48f499c (k8s-ai #184, misma línea y path): KV fija del TP=2 a ~3,45 M tokens (28,5e9 bytes por
+    # rango; con 3,7 M el head caía por OOM global de dgx2 cada ~50 min con carga). Reinicia head y worker; el TP=1 de dgx3
+    # no se toca. La voz baja y sube con los hooks.
+    # ROLLBACK de esto: fc564d73fca5748fd17b0ad663d05e51006f3d27 con el mismo path.
+    # 16-10-2026 (DGX-944): 0cdea00 (k8s-ai #186, misma línea y path): el LLM compacta la memoria del nodo antes de lanzar
+    # vLLM (la KV se reservaba en 20-40 min con la memoria fragmentada; compactada, 2-4 min). Solo cambia el ConfigMap
+    # de la receta: no reinicia nada, vale desde el siguiente arranque. La voz baja y sube con los hooks.
+    # ROLLBACK de esto: 48f499c637777189d54b4cf3b7e8d1b7df988f3a con el mismo path.
+    # 16-10-2026 (DGX-948): 0b2abc0 (k8s-ai #187, misma línea y path): KV fija del TP=2 1 GB más alta, 29,5e9 bytes por rango
+    # (~3,57 M tokens; Dani pide subirla y dgx2 tenía 7,8 GB libres con carga). Reinicia head y worker; el TP=1 no se toca.
+    # La voz baja y sube con los hooks. Si vuelve el OOM del head de DGX-940, este ROLLBACK.
+    # ROLLBACK de esto: 0cdea006c8d021f9af837c1c04b2b837055b31ae con el mismo path.
+    # 16-10-2026 (DGX-951): cc53b0a (k8s-ai #188): cada chunk de uso continuo del vLLM lleva cached_tokens
+    # (el panel dice cuánto de la entrada entró en caché). Reinicia solo el TP=1 de dgx3; el TP=2 sigue sirviendo.
+    # ROLLBACK de esto: 0b2abc019f45c9dd55f2bb7612df30e38d54052c con el mismo path.
+    # 16-10-2026 (DGX-951): 803b8a3 (k8s-ai #189): el TP=2 arranca con el parche del uso con caché de #188.
+    # Reinicia head y worker; el TP=1 (ya parcheado) sirve mientras. La voz baja y sube con los hooks.
+    # ROLLBACK de esto: cc53b0a7cd4f025950913f4a3908e07dd855d0e2 con el mismo path.
+    # 17-10-2026 (DGX-955d): 989407a (k8s-ai #193): KV fija del TP=2 a 20 GiB por rango. Con 29,5e9 el par v2.2.0 views
+    # dio NV_ERR_NO_MEMORY en dgx1 al capturar los graphs de prefill y la imagen vieja ya tumbó el head en dgx2 (19:14).
+    # Reinicia head y worker; la voz baja y sube con los hooks.
+    # ROLLBACK de esto: 9a68a70bba2f1086a2772c8facdbd5a2db202b54 con el mismo path.
+    # 17-10-2026 (k8s-ai #195, 419ced8): dgx3 (TP=1) con caché de imágenes a 1 GiB (shm) y KV a 21,5 GiB.
+    # ROLLBACK de esto: 989407ac722dbf59f1b4a2661e0177fb0c775f20 con el mismo path.
+    # 18-10-2026 (DGX-955, Dani): ROLLBACK de todo DGX-955 a 803b8a3 (imagen ursu anterior en TP=2 y dgx3, caché de imágenes
+    # por defecto, KV TP=2 29,5e9 y dgx3 20 GiB). La imagen views no mejoró en producción y la caché shm tumbaba el motor.
+    # Ojo: con 29,5e9 el head de dgx2 se quedó sin memoria a las ~40 h (17-10 19:14) al llenarse la caché de imágenes.
+    # ROLLBACK de esto: 419ced846061795b4edb0631cd50198dccfeda98 con el mismo path.
+    # 17-10-2026 (k8s-ai #196, ae1c975): dgx3 (TP=1) con caché de imágenes a 1 GiB (lru) y KV a 18 GiB.
+    # ROLLBACK de esto: 803b8a3979d62e9dcd04f13e0a1ea462d02d6db2 con el mismo path.
+    # 20-10-2026 (DGX-1146, Dani): vuelta a c10512a (KV fija del TP=2 a 29,5e9). La bajada a 28,5e9 (0874d51,
+    # k8s-ai #204) no hacia falta: el OOM de dgx2 lo paga la voz que compartia el nodo, no el KV.
+    # 25-10-2026 (DGX-1291, Dani): TP=2 a 10 secuencias a prueba con auditoria a 24 h (k8s-ai #217). Rama pin nueva
+    # abierta en c10512a para que la prueba sea de una sola variable: no arrastra el KV 28,5e9 de DGX-1146.
+    # ROLLBACK de esto: c10512abd4b7a886bb7de8b147241b2f5a5ce008 con el mismo path.
+    # 27-10-2026 (DGX-1303, Dani): dgx3 (TP=1) a la imagen 1x-v2.4.0 de ursu (HC down en BF16 en prefill, k8s-ai #218).
+    # Solo cambian el ConfigMap env-1x y el Deployment de dgx3; el TP=2 no se reinicia.
+    # ROLLBACK de esto: 0bb7db40ed80abf0545a11f0806c71ecf49c8c40 con el mismo path.
+    # 28-10-2026 (DGX-1322, Dani): TP=2 con la ruta BF16 del HC en prefill como parche al arrancar (k8s-ai #220).
+    # Reinicia head y worker del TP=2; dgx3 no se toca.
+    # ROLLBACK de esto: 542f8dc467e2c964389d0c1423664904e26c011f con el mismo path.
+    # 03-11-2026 (SC-4494, k8s-ai #236): re-pin con la drop rule de ollaya, gliner2-extract y
+    # eg2-embedding-pilot en el VMServiceScrape llm-apps: sus scrapes, fallando en bucle (404 / JSON
+    # en /metrics), mantenian firing TooManyLogs en vmagent (Keep MON-18394, monitoring-degraded).
+    # Unico cambio respecto a 18370dc: la VMServiceScrape; ningun Deployment del residente se toca.
+    # ROLLBACK de esto: 18370dc8ca190122354af4bd83c03d0ad6c751f7 con el mismo path.
+    # 06-11-2026 (SC-4788, k8s-ai #248): la receta de serve-gdn-mix.sh se relanza dentro del
+    # contenedor hasta que arranca (10 s entre intentos): tras un reinicio de nodo el TP=2 tardaba
+    # ~27 min en converger porque cada fallo de vllm caia en el CrashLoopBackOff de kubelet (tope
+    # 5 min) y las ventanas del head (601 s de TCPStore) y del worker se descuadraban (SC-4757).
+    # Unico cambio respecto a 57031c9: el guion de arranque (ConfigMap recipe); los Deployments no
+    # cambian de spec, asi que el arreglo se estrena en el proximo recreado de pod.
+    # ROLLBACK de esto: 57031c9a2781f813970b2859a72ffcd7f0761201 con el mismo path.
+    # 06-11-2026 (SC-4799, k8s-ai #249): NCCL_IB_GID_INDEX=-1 (+ ROCE_VERSION_NUM=2, ADDR_FAMILY=AF_INET) en
+    # qwen38fn-b12x-env-2x: NCCL elige el GID RoCE v2 IPv4 de cada HCA. Fijo a 3, el TP=2 no arrancaba cuando el
+    # reinicio de un Spark movia el GID del otro al indice 4 (dgx1 tras reiniciar dgx2, 06-11). Solo cambia el
+    # ConfigMap env-2x; se estrena en el proximo arranque del head y del worker.
+    # ROLLBACK de esto: 98176b4f36bfecda5dba7b9245acb7547f224331 con el mismo path.
+    # 07-11-2026 (SC-4788, k8s-ai #251): livenessProbe del head por completion real (ursu/head-engine-vivo.py,
+    # 1 token, timeout 25 s, failureThreshold 3). Medido en la simulacion de la Request: borrando solo el worker
+    # el head queda con el engine zombie y /health sigue dando 200 mientras los completions cuelgan; el worker
+    # espera a que el head rearranque y el par no converge nunca (20 min sin servir). Cambia el recipe (script
+    # nuevo) y la spec del head (la sonda): el rollout reinicia el head y, tras el, el worker por --vigila.
+    # ROLLBACK de esto: 9eb0d84271a9dad232fee6d66ccd5e89136543a8 con el mismo path.
+    # 07-11-2026 (SC-4954, k8s-ai #252): el worker no se engancha a un head que muere (worker-sigue-head mira
+    # `started` de kubelet, no /health; el reintento de la receta no cambia de head) y la liveness del head no hace
+    # cola (con peticiones en curso mira el progreso de /metrics). Solo cambia el ConfigMap recipe: no reinicia nada.
+    # ROLLBACK de esto: fb5fa116a2831c84af0a9592dce4560c3bdc77f5 con el mismo path.
+    # 26-11-2026 (SC-6648): video-lipsync a la lista de drop del VMServiceScrape llm-apps. El pin vivo
+    # 69ca1489 es anterior a bf19b92 (main, SC-6640 #288) y por eso el 404 de /metrics del carril seguia
+    # alimentando TooManyScrapeErrors/TooManyLogs en vmagent: Keep MON-21004 (monitoring-degraded),
+    # rearme de MON-20992 (Request SC-6640). Unico cambio respecto a 69ca1489: la regex de drop
+    # (k8s/vmservicescrape.yaml, rama it/SC-6648-lipsync-drop-pin); ningun Deployment del residente se toca.
+    # ROLLBACK de esto: 69ca1489581fc7ab69ea23ef38ca320f66c7a3f0 con el mismo path.
+    # 04-12-2026 (DGX-2066, k8s-ai #309): dgx3 pasa entero a Qwen4-35B-A3B. Linea de pin nueva
+    # pin/qwen4-dgx3-20261204 (parte de a12a350): el overlay qwen4-dgx3-20261204 es el mismo «2 + 1» sin el «+ 1»
+    # (fuera qwen38-flash-next-worker-dgx3, su Service qwen38-flash-next-tp1 y su env qwen38fn-b12x-env-1x); el par
+    # TP=2 queda byte a byte igual (render comparado objeto a objeto). LiteLLM ya no le mandaba sesiones
+    # (k8s-litellm-pocharlies #396). El sync pasa por el PreSync llm-deploy-pause (pausa de voz de minutos).
+    # ROLLBACK de esto: a12a3504e6d1702e34e8de4e9465ec4a712c6f82 con path overlays/qwen38-ursu-2mas1-20261014.
+    # 04-12-2026 (DGX-2066, k8s-ai #313): entra el servidor nuevo `llm/qwen4-35b-a3b` en dgx3 (un GPU GB10): checkpoint
+    # RadixArk/Qwen4-35B-A3B-NVFP4 @ 7d83fac3 en NVMe local, NVFP4 real (modelopt_mixed), MTP de 1 token, KV FP8, 1M de
+    # contexto y el mod de abliteracion rank-1 (dial por peticion con `cache_salt: "refusal:<lambda>"`, y el dial global
+    # /admin/refusal_lambda solo existe en el frontend Python, que es el que lleva). La receta es la ganadora del barrido
+    # medido (tabla en 50-entrega.md de DGX-2066). Sus replicas las gobierna dgx3_mode (entrada qwen4-35b-a3b en el patch de
+    # kustomization.yaml), no este pin. El PreSync llm-deploy-pause baja la voz durante el arranque. El fetch del checkpoint
+    # al NVMe se hace una sola vez (el initContainer sale en cuanto existe el marker): medido el 04-12, 75 min la primera
+    # vez (44 GiB a ~10 MB/s) y ~3 min de motor con el peso ya en disco.
+    # 04-12-2026 (DGX-2066, k8s-ai #315): `progressDeadlineSeconds: 3600` (con el de fabrica el Deployment pasa por
+    # ProgressDeadlineExceeded durante el arranque y ArgoCD pinta `ai` Degraded en cada rollout), la torre de vision
+    # encendida (Dani quiere imagenes y video; son 333 tensores model.visual.* en BF16, 0,83 GiB) y el mod arreglado: el
+    # MoE de Qwen4 devuelve GatedSharedMoEOutput (bloque = routed + sigmoid(gate)*shared) y el project() de la abliteracion
+    # no lo conocia, con lo que el motor moria al arrancar.
+    # 04-12-2026 (k8s-ai #316): sube a `qwen4-3`. ArgoCD registro el sync de 6155130 como fallido 5 veces y despues no la
+    # reintenta («Skipping auto-sync: failed previous sync attempt ... and will not retry»), y mientras dura no aplica nada
+    # mas de esta Application. El fallo era el del mod roto: el pod viejo deja el Deployment en ProgressDeadlineExceeded con
+    # el deadline de fabrica, que es justo el que el commit nuevo sube a 3600 s. Revision nueva = sync nuevo.
+    # 04-12-2026 (k8s-ai #317): el sync de 7ed57cc volvio a caer 5 veces, ahora en el PreSync llm-deploy-pause: el
+    # pod viejo (CrashLoopBackOff) deja al arbitro en phase=error y la puerta del hook solo aceptaba ready/sync-paused,
+    # asi que la sync no aplicaba y el pod viejo no se iba nunca. El commit nuevo ensena a la puerta ese error (el que
+    # menciona qwen4-35b-a3b) y ArgoCD renderiza los hooks desde la revision sincronizada: por eso hace falta subirla.
+    # 04-12-2026 (k8s-ai #318): profiler de torch por config en el servidor (POST /start_profile y /stop_profile) para
+    # medir el reparto del paso de decodificacion (C11), con launch-revision qwen4-4. Rollback: 5858ef4 (sin el flag).
+    # 04-12-2026 (k8s-ai #319): tras el cuelgue de dgx3 (OOM global), el perfil de torch pasa a disco (/var/profile =
+    # /srv/qwen4/profiles) en vez de /tmp, el /dev/shm se acota a 4Gi (usa 4,0 KiB con TP=1) y la memoria del pod baja
+    # de 100Gi a 92Gi (pico visto 81,8 GiB; deja ~29 GiB para alloy, coredns y kubelet), con launch-revision qwen4-5.
+    # Entra ademas el Job qwen4-lab-limpieza-20261204, que borra los 92 GiB de pesos del lab en /srv/ai-lab.
+    # El pod se reinicia (Recreate): ~2-3 min sin el servidor qwen4-35b-a3b.
+    # 05-12-2026 (k8s-ai #320, C11 tanda 1): el Job qwen4-tanda1-mxfp8-20261205 construye el checkpoint derivado
+    # /srv/qwen4/models/Qwen4-35B-A3B-NVFP4-mxfp8-tanda1 — el radix con las capas que hoy van en BF16 (GDN, atencion
+    # con su indexador, experto compartido, hyper-connections, router, lm_head y la parte densa del MTP) pasadas a
+    # MXFP8. El perfil del paso lo justifica: el 50 % del paso son GEMM BF16 (19,8 ms de 36,85) y otro 13 % el gemv
+    # del lm_head. No pide GPU, 12Gi, y los 5 shards sin pesos de la tanda (MoE 18 GiB, n-gram 19 GiB) se enlazan duros;
+    # los 6 reescritos duplican lo que no esta en la tanda, asi que son 23 GiB nuevos (quedan 140 GiB libres, 15,3 %).
+    # NO toca el Deployment: este pin no reinicia el servidor. Se comprueba en su log (round-trip y bytes).
+    # 05-12-2026 (k8s-ai #321, C11 tanda 1): el servidor pasa al derivado — sirve /models/Qwen4-35B-A3B-NVFP4-mxfp8-tanda1
+    # y lleva VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 (con el default True vLLM devuelve el peso a BF16 al cargarlo y la
+    # tanda no serviria de nada). launch-revision qwen4-6: reinicia el motor (~3 min sin el servidor qwen4-35b-a3b).
+    # El initContainer `fetch` sigue verificando el radix contra Hugging Face; el derivado enlaza 5 de sus 11 shards.
+    # 05-12-2026 (REVERTE de la tanda 1, ops DGX-2066 com. 64270): el paso al derivado NO arranco. El motor moria al
+    # cargar pesos — AttributeError 'MergedColumnParallelLinear' object has no attribute 'data' (linear.py:1082) — y el
+    # pod quedo en CrashLoopBackOff unos 45 min. Causa: packed_modules_mapping del modelo
+    # (models/qwen4_exp/nvidia/model.py:825) fusiona input_mix_weight_down + block_inject_weight + _input_mix_padding
+    # en UN modulo; la tanda marco el primero como MXFP8 y dejo el segundo en BF16, y _resolve_layer_field
+    # (modelopt.py:2308) aplica el unico valor que encuentra al modulo entero. Arreglado en k8s-ai #322 (35a0012,
+    # sacando input_mix_weight_down de la tanda), y con comprobacion de grupos fusionados antes de escribir.
+    # Este pin vuelve a 6e04ef0: sirve el radix (qwen4-5) y restaura el servidor. La tanda 1 se vuelve a aplicar con
+    # 35a0012 + la comprobacion, cuando el servidor este arriba.
+    # 05-12-2026 (k8s-ai #322 + #323, C11 tanda 1, segunda vuelta): se vuelve al derivado con el arreglo. #322 saca
+    # input_mix_weight_down de la tanda (0,164 GiB; se queda en BF16 junto a su block_inject_weight del grupo fusionado).
+    # #323 añade lo que faltaba para que esto no vuelva a tumbar el motor: (a) el Job de cuantizar lee
+    # packed_modules_mapping del modelo desde el codigo de la imagen y FALLA antes de escribir el checkpoint si algun
+    # grupo fusionado queda con dos precisiones distintas; (b) el Job pasa a hook PreSync con hook-delete-policy
+    # BeforeHookCreation, asi que el derivado queda reconstruido ANTES de que el Deployment apunte a el (orden real:
+    # llm-deploy-pause wave -1 -> Job -> apply -> llm-deploy-resume); (c) marca .tanda1-firma con la firma del script,
+    # para que el hook no reescriba 23 GiB en cada sync. launch-revision qwen4-6: reinicia el motor (~3 min sin el
+    # servidor qwen4-35b-a3b, con la pausa de voz del PreSync por delante). Disco: el derivado ya estaba en disco
+    # (42 GiB de du, 23 reales); volver `down` a BF16 son +80 MiB, sigue en 140 GiB libres (15,3 %).
+    # Comprobar en el log del arranque: VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 y el lm_head con
+    # FlashInferCutlassMxfp8LinearKernel.
+    # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (sirve el radix, qwen4-5).
+    # ROLLBACK previo: 4ada504b85c43189466c05eaad432709854a45cc (el derivado con `down` en MXFP8: NO arranca).
+    # ROLLBACK previo: a5c0e35952ce61d2c666fc9f9978fc3a1ce0b8ec con el mismo path (sin el Job de la tanda 1).
+    # ROLLBACK anterior: b2098facb17876e30af927fea9d984d5977f1e35 con el mismo path (profiler en /tmp, shm 16Gi, 100Gi).
+    # Mas alla, c96b102 es el qwen4 sin el fix del mod: NO arranca.
+    # ROLLBACK de todo: d4e345d34e4e901c0bc6ba6c969df1a45c7141ae con el mismo path (dgx3 se queda sin servidor Qwen4).
+    # 05-12-2026 (DGX-2072, k8s-ai #324 + #325): el Job de la tanda ejecuta el script de SU revision y la tanda
+    # cierra por grupos fusionados. Dos fallos medidos, los dos tapando al otro:
+    #  (a) GitOps — ArgoCD crea los hooks PreSync ANTES de aplicar los recursos del sync, y el ConfigMap del script
+    #      llevaba nombre fijo (`disableNameSuffixHash`): el Job montaba el ConfigMap del sync anterior y ejecutaba
+    #      el script viejo. Medido en el log del Job qwen4-tanda1b: sin las lineas de la guarda, y el config.json
+    #      derivado seguia con los 82 `input_mix_weight_down` en quantized_layers. Arreglado con el sufijo de hash
+    #      activado en ESE generador y el ConfigMap como hook PreSync en wave -3, el Job en wave -2 (#324).
+    #  (b) vLLM — un modulo de `packed_modules_mapping` es todo o nada: #323 solo FALLABA si la tanda mezclaba
+    #      precisiones; #325 la hace imposible por construccion (`cierra_grupos`: o entran todos los shards del
+    #      grupo, si existen y son cuantizables, o ninguno).
+    # NO reinicia el servidor: el Deployment sigue en el radix con launch-revision qwen4-5, igual que el pin vivo.
+    # Lo que aplica el sync es el ConfigMap nuevo con hash + el Job qwen4-tanda1c-mxfp8-20261205, que reconstruye
+    # el derivado (firma distinta -> reescribe; los 5 shards sin tanda se vuelven a enlazar). Prueba de este pin:
+    # el log del Job con `grupos fusionados leidos de ...`, `cierre de grupo ...` y `grupos fusionados: coherentes`,
+    # y 0 modulos `input_mix_weight_down` en el config.json derivado. Hasta verlo, el pin no se mueve al derivado.
+    # ROLLBACK de esto: 6e04ef058cf1e684a0dff0135a0fa4e09d1e3dad con el mismo path (mismo servidor, sin el Job).
+    # 05-12-2026 09:5xZ (DGX-2066 C11, k8s-ai #326): el servidor de dgx3 PASA AL DERIVADO de la tanda 1.
+    # /models/Qwen4-35B-A3B-NVFP4-mxfp8-tanda1 = el radix con GDN, atencion + indexers, experto compartido,
+    # hyper-connections, router, lm_head y la parte densa del MTP en MXFP8 (3,98 GiB en BF16 -> ~1,99 GiB).
+    # El perfil del paso lo justifica: 50 % del paso son GEMM BF16 (19,8 ms de 36,85) y 13 % el gemv del lm_head.
+    # VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0: con el default True vLLM devuelve el peso a BF16 al cargarlo.
+    # SI REINICIA el motor (launch-revision qwen4-7, Recreate): ~3 min sin el servidor qwen4-35b-a3b, con la pausa
+    # de voz del PreSync llm-deploy-pause por delante. El Job qwen4-tanda1c sale en ~5 s (firma 12a15c76c4d8 ya
+    # puesta) y el radix sigue intacto en disco: el derivado enlaza duros 5 de sus 11 shards.
+    # Comprobar en el log de arranque: VLLM_MXFP8_EMULATION_DEQUANT_AT_LOAD=0 y la tanda y el lm_head por
+    # FlashInferCutlassMxfp8LinearKernel. Medida: bench a 1 usuario contra los 46,0 tok/s del radix.
+    # ROLLBACK de esto: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path (sirve el radix, qwen4-5).
+    # 05-12-2026 11:3xZ (DGX-2072, k8s-ai #327): el pin anterior (9c9dfee) DEJO DE SERVIR el radix por un fallo del
+    # cuantizador, no del motor: #325 escribio `h.get_dtype()` en el pase 1 y `safe_open` de safetensors 0.8.0 (la de la
+    # imagen) no tiene ese metodo -> el Job qwen4-tanda1c moria en el inventario a los 8 min y el sync de `ai` quedo
+    # Failed (retried 5). La produccion no se toco: el pod viejo sigue sirviendo el radix (1/1, 0 reinicios) y el Job
+    # falla antes de escribir nada. Arreglado pidiendo el dtype al slice, y PROBADO EN LA IMAGEN DESPLEGADA con
+    # --seco contra el radix (misma ruta que fallaba): 380 pesos, grupos fusionados coherentes.
+    # Este pin vuelve a intentar el paso al derivado (launch-revision qwen4-7, Recreate, ~3 min sin el servidor).
+    # ROLLBACK: d101374bf2279205eef8f0750dfa79b1316842b3 con el mismo path -> sirve el radix (qwen4-5).
+    # 05-12-2026 15:5xZ (DGX-2072, k8s-ai #331): el retroceso fijado a d101374 NO podia entrar — esa revision lleva el
+    # Job qwen4-tanda1c con el script del bug `get_dtype`, y su hook PreSync hace FALLAR el sync de `ai` antes de aplicar
+    # el Deployment (medido por IT 15:17Z: `Job has reached the specified backoff limit`, reintento #5; unico recurso
+    # problematico de los 57; Deployment/qwen4-35b-a3b Degraded 91 min, pod viejo CrashLoopBackOff). DisableHookExecution
+    # sobre el CR no vale (la root lo gestiona con selfHeal y revierte el parche en segundos). Ademas el derivado MXFP8 no
+    # carga en esta vLLM (hyper-connections, router y lm_head se construyen sin quant_config: no hay weight_scale donde
+    # cargar). Este pin (k8s-ai 8ea416b, launch-revision qwen4-8) vuelve al radix verificado y SACA el Job de la tanda del
+    # overlay: el sync pasa el PreSync y aplica el Deployment (radix). El derivado se queda en el NVMe, intacto y sin servir.
+    # ROLLBACK de esto: NO volver a d101374 (lleva el Job roto y vuelve a bloquear el sync). Para reintentar el derivado,
+    # k8s-ai con el script corregido (ccdc658) y los anclajes del mod que lo hagan cargable, cuando la vLLM lo soporte.
+    # 06-12-2026 (DGX-2066 C12 tanda 2, k8s-ai#332 squash 4c78aa3, launch-revision qwen4-9): paso al derivado NVFP4 total.
+    # Son las matrices de texto que quedaban en BF16 (GDN, atencion con su indexador, experto compartido, hyper-connections
+    # completas, router, mixers, lm_head y la parte densa del MTP): 622 pesos, 4,40 GiB en BF16 -> ~1,10 GiB en NVFP4.
+    # No es un salto a ciegas: el overlay trae un Job PreSync de SOLO CPU (misma imagen y digest que el servidor, sin GPU)
+    # que antes de aplicar el Deployment ejecuta los anclajes sobre el vLLM del propio contenedor del Job, el contrato de
+    # identidad contra el radix, el cuantizador y la puerta de carga sobre el derivado (device meta, sin GPU). Si algo
+    # falla, el hook falla, el sync para y el servidor sigue en el radix. Los scripts van en un ConfigMap CON HASH como
+    # hook en wave -3 y el Job en wave -2, para que el PreSync no ejecute el script viejo (el fallo de la tanda 1, DGX-2072).
+    # 06-12-2026 ~03:35Z (k8s-ai#333 squash a4e636e): el PRIMER sync real del Job fallo en 3 s y lo hizo bien — el hook
+    # paró el sync, el Deployment no se aplico y dgx3 siguio sirviendo el radix (1/1 Ready). Era un bug del script del Job:
+    # `mkdir -p "$(dirname "$SITE")"` creaba /tmp, no el directorio del site, y el `cp -a` del site no tenia destino.
+    # Fuera esa copia (el sistema de ficheros del contenedor del Job es suyo y efimero: los anclajes van sobre su vLLM).
+    # Y UMBRAL_L2 de 0,09 a 0,16: el 0,09 era una cifra adivinada ANTES de medir y habria hecho fallar el Job siempre;
+    # medido con --muestra 60 sobre el radix, lo que da e2m1 con bloque de 16 es 0,1127 (lm_head) a 0,1293 (k_proj).
+    # 06-12-2026 ~04:15Z (k8s-ai#334 squash 7a145f2): el segundo intento ya aplicaba los anclajes (11 sitios) y dejaba el
+    # contrato del relleno en verde, y caia despues por la plataforma: sin GPU visible no entra `libcuda`, `import vllm._C`
+    # falla y ninguna plataforma de vLLM se activa -> `current_platform.device_type` queda "" y `create_engine_config()`
+    # muere con `RuntimeError: Device string must not be empty`. El Job pasa a `runtimeClassName: nvidia` con
+    # `NVIDIA_VISIBLE_DEVICES=all` y sigue SIN pedir `nvidia.com/gpu` (la tiene el servidor; pedirla dejaría el Job
+    # Pending). No asigna memoria de GPU: modelo en device meta. Descartado `VLLM_TARGET_DEVICE=cpu` porque cambia de
+    # plataforma y la identidad y la puerta dejarían de validar el camino CUDA. Ademas: memoria 12->16 GiB con requests ==
+    # limits (pico medido ~11-12 GiB: shard de 5 GiB en RAM + ventana fp32 del lm_head ~6 GiB + `nuevos` ~1,3 GiB) y la
+    # puerta imprime al final `torch.cuda.is_initialized()` y `nvidia-smi --query-compute-apps` en su propio proceso.
+    # 06-12-2026 ~05:20Z (k8s-ai#335 squash 0606211): ese Job tampoco llego a crearse. ArgoCD fallo el sync de 7a145f2
+    # (5 reintentos, op=Failed) con `failed to create typed patch object ... .env[name="NVIDIA_DRIVER_CAPABILITIES"].utility:
+    # field not declared in schema`. Dentro de un mapa en flujo `{ }` la coma separa claves, asi que
+    # `value: compute,utility` se leia `value: compute` + una clave suelta `utility`: kustomize lo renderiza y el patch
+    # tipado de ArgoCD lo rechaza. Entrecomillado, y barrido de todos los env del render (0 defectos; con el bug, 1).
+    # 06-12-2026 ~08:35Z (k8s-ai#336 squash 79a0aa1): la corrida del Job de las 06:46Z ya cuantizo el derivado (config.json
+    # y `.tanda2-firma` a las 06:42, 11 shards, 41 GiB) y la puerta fallaba contra `modulos declarados que no se encuentran
+    # en el modelo: 310`. Era falso negativo de la puerta: `modelo_en_meta()` construia el modelo sin pasar antes a la
+    # quant_config el `hf_to_vllm_mapper` y el `packed_modules_mapping` de la clase — el paso que SI da el cargador
+    # (`get_model` -> `configure_quant_config`, model_loader/utils.py:103). Con `packed_modules_mapping == {}` el paso 2 de
+    # `_resolve_layer_field` (deshacer fusiones) no corre, y ahi caen las familias de la tanda 2 (in_proj_qkv+in_proj_z ->
+    # in_proj_qkvz, in_proj_b+in_proj_a -> in_proj_ba, input_mix_weight_down+block_inject_weight ->
+    # input_mix_weight_down_block_inject). Medido en el nodo con la imagen del servidor: con esa linea los tres resuelven a
+    # W4A16_NVFP4; sin ella, a None. En la misma PR: el contexto CUDA del proceso de la puerta (`is_initialized = True`,
+    # `250, python3, 275 MiB`) pasa de aviso a FALLO DURO y el log del Job se escribe tambien en el nodo
+    # (/host/models/logs/tanda2-<firma>.log), porque el reintento del sync recrea el hook y borra el pod que estaba corriendo
+    # — con el se perdio la corrida completa. `VERSION = "2"` en la firma para que la corrida vuelva a ocurrir sola.
+    # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix, qwen4-8) con el mismo path.
+    # 06-12-2026 ~11:36Z (k8s-ai#337 squash 9c2b0b0): los dos llamadores que abrían contexto CUDA en el Job, y los 28
+    # `…self_attn.indexer.index_qk_proj` que la puerta llamaba «no encontrados». La pila del nodo (`tanda2-e1ae5a5e19f9.log`)
+    # salia por `arg_utils.py:3001 get_batch_defaults` -> `platforms/cuda.py:877 get_device_total_memory` ->
+    # `platform_utils.py:34 torch.cuda.get_device_properties`, DENTRO del worker del `ProcessPoolExecutor` de vLLM
+    # (`platform_utils.py:38`, `get_context("fork")`), y por `qwen_gdn_linear_attn.py:796` /
+    # `kernels/linear/nvfp4/flashinfer.py:51` -> import de flashinfer -> `jit/env.py:452 CompilationContext` ->
+    # `torch.cuda.get_device_capability`. El parche se instala ahora desde `sitecustomize.py` (PYTHONPATH=/script) en TODO
+    # proceso del Job y contesta capacidad/nombre/`total_memory` desde NVML — lo que NVML no dar lo pregunta y lo dice, nada
+    # inventado —; el envoltorio de `_lazy_init` deja pid y pila en stdout y en un marcador, y la puerta falla si hay alguno.
+    # Los 28 eran un hueco de la puerta, no del derivado: `Qwen4ExpQSAAttention` (`qsa.py:944`) fusiona `index_qk_proj` en
+    # `qkv_proj` (4 franjas) y hace `del` del modulo, y `packed_modules_mapping` no lo lista a propósito (`model.py:817`).
+    # Cambia la firma del cuantizador (`e1ae5a5e19f9` -> otra): la corrida reescribe los 6 shards, ~90-106 s medidos.
+    # ROLLBACK de esto: targetRevision 79a0aa1bc328588bee04c4cf89fb5a672ba483dd con el mismo path.
+    # 06-12-2026 ~13:52Z (k8s-ai#338 squash adfb7db): la corrida de 9c2b0b0 (`tanda2-3d305761e22b.log`) fallo por dos cosas.
+    # (a) `AVISO: NVML no disponible (NVMLError_NotSupported(3))`: en el GB10 la memoria es unificada y NVML no soporta las
+    # consultas de memoria (igual que `nvidia-smi`), el parche daba NVML por caído ENTERO y las preguntas por la máquina se
+    # iban por `torch.cuda` -> contexto de 275 MiB en los pids 84/182/258/304. Ahora se contesta atributo a atributo y lo
+    # que NVML no da lo da libcuda (`cuDeviceGetAttribute` 75/76, `cuDeviceTotalMem_v2`, `cuDeviceGetName`), que tampoco
+    # crea contexto. (b) «18 de 663» sin resolver, todos `mtp.*`: los construye el borrador MTP, no el modelo principal, y
+    # solo con `--speculative-config` — la puerta ya corre con los args del servidor y instancia `Qwen4ExpMTP` en `meta`
+    # (resuelve `mtp.layers.0.…` contra el indice corrido de vLLM, `mtp.layers.69.…`). Y el contexto deja de ser el fallo
+    # duro: en el GB10 no siempre se puede evitar, así que en cuanto hay contexto el proceso nace con techo
+    # (`set_per_process_memory_fraction` de 512 MiB sobre el total) y lo que para el sync es pasarse del techo: >512 MiB en
+    # `compute-apps` de un pid del Job, o reserva del allocator por encima. Cada `_lazy_init` sigue registrado con pid y
+    # pila, ahora como información. La firma del cuantizador NO cambia (no se toca `cuantiza_nvfp4.py`): el derivado ya
+    # está construido, así que esta corrida no reescribe shards y va directa a la puerta.
+    # ROLLBACK de esto: targetRevision 9c2b0b049582c7fc924bf3e94b66919e275ab52a con el mismo path.
+    # 06-12-2026 ~14:50Z (k8s-ai#339 squash 140cffd): la corrida de adfb7db dejó LA PUERTA EN VERDE por primera vez
+    # («modulos declarados que no se encuentran en el modelo: 0 de 663», «modelo borrador MTP en meta: Qwen4ExpMTP, 72
+    # parametros, capas desde 40», «puerta: maquina contestada sin contexto — capacidad (12, 1), nombre 'NVIDIA GB10',
+    # total_memory 130596188160 (NVML + libcuda)», «puerta: contexto con techo — 512 MiB, fraccion 0.004111» y 275 MiB en
+    # compute-apps, por debajo del techo). Lo que tumbó el Job fue el test de resolucion, que calculaba por su cuenta — sin
+    # los args del servidor ni el borrador — y llamaba «no encontradas» a las mismas 18 claves mtp.* que la puerta ya
+    # resuelve. Fuera el test duplicado: una sola resolución, la de la puerta (siguen los 5 casos CPU de sus reglas).
+    # ROLLBACK de esto: targetRevision adfb7db629f81997995e25566fdbaa3c662ca672 con el mismo path.
+    # 06-12-2026 ~15:02Z REVERT A LA RADIX (producción caída). El Job de 140cffd dio Complete (la puerta, en verde: 0 de 663
+    # sin resolver) y ArgoCD aplicó el Deployment, pero el pod nuevo qwen4-35b-a3b-7f78966b5f-t7hhd entró en CrashLoopBackOff
+    # con 7 reinicios: `/usr/bin/python3: can't open file '/opt/qwen4-mod/nvfp4/patch_vllm_nvfp4.py': [Errno 2] No such file
+    # or directory` (install.py:61) — el bundle qwen4-mod que monta el Deployment no lleva ese fichero, así que el arranque
+    # del servidor muere antes de cargar nada. El derivado NO es el problema: es el bundle de arranque. Se vuelve a la radix
+    # mientras se arregla el bundle en k8s-ai (y la puerta pasa a comprobar que cada fichero que pide install.py está en el
+    # bundle que monta el Deployment).
+    # 06-12-2026 ~19:20Z (k8s-ai#340 squash 75d2092 + #343 squash d249b71): el bundle arreglado. Los cuatro ficheros
+    # nvfp4 van en su ConfigMap `qwen4-mod-nvfp4` montado en /opt/qwen4-mod/nvfp4 (#340), y el Job PreSync monta los
+    # cuatro ConfigMaps del bundle en optional (#343): `qwen4-mod-nvfp4` nace con este sync y en PreSync aun no existe.
+    # Derivado sin reescribir (firma 3d305761e22b).
+    # ROLLBACK de esto: targetRevision 8ea416bd7ab5ec9cfc811f5e53198bf46f705d2f (radix) con el mismo path.
+    # 07-12-2026 (DGX-2095, k8s-ai#352 squash b283571): fuera el Job PreSync qwen4-tanda2-nvfp4, su ConfigMap de hook y la
+    # puerta de carga. La vía vLLM de Qwen4 en dgx3 la sustituye Infernix y dgx3 está en DiskPressure: sin el PreSync ningún
+    # sync reconstruye /srv/qwen4/models/Qwen4-35B-A3B-NVFP4-nvfp4-tanda2, que borra el Job de limpieza del lab (k8s-ai#353).
+    # qwen4-35b-a3b sigue a 0 (bloque kustomize de abajo) y el par TP=2 no cambia.
+    # ROLLBACK de esto: targetRevision d249b711641147d5f9db8124d395c8971b315cb8 con el mismo path (vuelve el PreSync, que
+    # reconstruiría la tanda 2: ~22 GiB en dgx3).
+    # 07-12-2026 (SC-7361, k8s-ai#367 squash 68ec7b6): stt-parakeet fuera del scrape llm-apps. Es un FastAPI sin /metrics y
+    # el VMServiceScrape tiene selector: {} (reclama todo Service del ns llm), así que sus 404 de cada 30 s mantenían
+    # TargetDown (job stt-parakeet al 100 %) más el flujo de errores de TooManyScrapeErrors/TooManyLogs en vmagent, que es
+    # lo que disparaba la regla de Keep monitoring-degraded (MON-21848). El servicio está sano (/health ok) y el job nunca
+    # dio una serie de aplicación (scrape_samples_scraped=0). Mismo patrón que video-lipsync (SC-6640/SC-6648).
+    # ROLLBACK de esto: targetRevision b2835714e3ddb20318073a36ac400de36d54ed37 con el mismo path (vuelve el 404 y con él
+    # el incidente monitoring-degraded).
+    # 07-12-2026 (DGX-2104): el vLLM de dgx3 a 0 mientras el bundle nvfp4 este roto (CrashLoop
+    # ModuleNotFoundError: comprueba_carga): el pod Scheduled retiene sus 92Gi y deja Pending el lab
+    # ai-lab/qwen4-lab. Vuelve a 1 cuando se resuelva DGX-2108 (decision pm, 07-12; el pin de abajo
+    # ya trae el gate arreglado). Las replicas las pone este bloque como unico dueno.
+    # 07-12-2026 (DGX-2104, k8s-ai#382 squash 2f5c639): el gate NVFP4 del mod arranca sin comprueba_carga:
+    # install.py ya no importa el modulo fuera del bundle y el pod deja de hacer CrashLoopBackOff por
+    # ModuleNotFoundError.
+    # ROLLBACK de esto: targetRevision 04d48dbd8e61ddf0eb6fa7a9b2ef55d885c8e84f con el mismo path.
+    # 08-12-2026 (DGX-2066, k8s-ai#391 squash 79a2e07): el servidor de dgx3 `llm/qwen4-35b-a3b` pasa del vLLM a
+    # Infernix, el motor que gano en el lab (DGX-2090/DGX-2101): overlay qwen4-infernix-dgx3-20261208, imagen conjunta
+    # pc582dfa40f5b@sha256:4f25a0b7 por digest, todonv (todo-NVFP4, cabeza de propuesta es) con DFlash2 y KV nvfp4, abliteracion
+    # rank-1 por peticion (cache_salt refusal:<lambda>, defecto 0). Fuera el bloque kustomize.replicas: las replicas vuelven
+    # a ser de dgx3_mode (qwen4-35b-a3b vuelve al ignoreDifferences de kustomization.yaml en este mismo PR), asi que este
+    # sync deja el Deployment a 0 con la plantilla nueva y lo sube dgx-infra#2643 (compute_mode) con dgx3_mode en llm.
+    # El init `artefacto` copia del lab a /srv/qwen4/models los tres ficheros que lee el motor y los verifica por sha256.
+    # ROLLBACK de esto: targetRevision 2f5c639ce131e0cbfd379da24487b2573483b0f5 con path overlays/qwen4-dgx3-20261204 (el vLLM
+    # con el radix, que sigue en /srv/qwen4) y el bloque kustomize.replicas de qwen4-35b-a3b a count 0 de vuelta.
+    # 08-12-2026 (DGX-2131, k8s-ai#396 squash e56b223): vuelve el servidor TP=1 de qwen38 en dgx3
+    # (`qwen38-flash-next-worker-dgx3`, Service `qwen38-flash-next-tp1`, env `qwen38fn-b12x-env-1x`) con el render de antes
+    # de DGX-2066 y a 0 replicas: es uno de los tres modos de dgx3_mode (qwen38-flash-next | Qwen4-35B-A3B | creative) y sus
+    # replicas las pone el eje (entra en el ignoreDifferences de kustomization.yaml en este mismo PR). Qwen4 y el par TP=2 no
+    # cambian: render contra 79a2e07 con 3 objetos nuevos y ninguno cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision 79a2e07a1e802147f2c3c66c5aeebc6715db4bc2 con el mismo path.
+    # 09-12-2026 (DGX-2134, k8s-ai#399 squash 96446b4): NetworkPolicy `llm/qwen4-35b-a3b`. Al 8000 del motor Qwen4 (sin
+    # api-key) solo entran el pod de LiteLLM y vmagent, cada uno por namespace y pod (veredicto de security en DGX-2092 y
+    # DGX-2134); lo demas recibe REJECT. No selecciona los pods de qwen38. Render contra e56b223: 1 objeto nuevo y ninguno
+    # cambiado (el sync no reinicia nada).
+    # ROLLBACK de esto: targetRevision e56b22336a6673394476d467bdf01026b7f9d62d con el mismo path.
+    # 09-12-2026 (DGX-2131, k8s-ai#398 squash 9956389): Qwen4 en 50 GB (Dani 08-12), `--host-context-mib` 4096 -> 1792 para
+    # caber con la ventana creative de dgx3; y `llm/dgx3-llm-image-cache`, un pod sin GPU que guarda en dgx3 las imagenes de
+    # los dos servidores (Infernix y vLLM de qwen38) para que el GC del kubelet no borre la del que el modo tiene parado.
+    # Render contra 96446b4: 1 objeto nuevo (la cache) y 1 cambiado (qwen4-35b-a3b): el sync REINICIA Qwen4 si esta arriba.
+    # ROLLBACK de esto: targetRevision 96446b45dc9b4c530de05ff3d3ad775a7f5e78a6 con el mismo path.
+    # DGX-2142: visión permanente con offload en RAM (k8s-ai#400); reinicia Qwen4.
+    # ROLLBACK: 99563893ff864d33b2390b8a89b04468ddb2af26.
+    # 09-12-2026 (DGX-2131, k8s-ai#401 squash 94eff4e, Dani en Jira 67424): KV del tp1 de qwen38 en dgx3 de 18 a 10 GiB
+    # (serve-1x.sh) y su launch-revision. Render contra 9b5e26c: cambian el ConfigMap qwen38fn-b12x-recipe (solo serve-1x.sh)
+    # y la anotación del Deployment del tp1, que está a 0 réplicas. El sync no reinicia nada: ni Qwen4 ni el par TP=2.
+    # ROLLBACK de esto: targetRevision 9b5e26cc92210f76e81419ce716f4c1b254aa9a4 con el mismo path.
+    # 10-12-2026 (DGX-2132, k8s-ai#403 squash ac49e84, Dani «Ya, por GitOps»): la tabla n-gram de Qwen4 en modo volume con
+    # 72 MiB de caché (brazo D, Jira 67542): libera ~11 GiB del nodo con tok/s dentro del ruido. Render contra 94eff4e: solo
+    # dos args del Deployment llm/qwen4-35b-a3b (--ngram-residency ram→volume, --ngram-cache-mib 16384→72); reinicia Qwen4.
+    # ROLLBACK de esto: targetRevision 94eff4ec62ba7103d7b0f85173349372731b794e con el mismo path.
+    # 10-12-2026 (DGX-2132 C5, k8s-ai#404 + #406, squash 0a29a72): Qwen4 en infernix 89497340 + 0001-0010 por digest
+    # (p5dbbc5a6e0db@sha256:3a4f8ea6…) con INFERNIX_TMP_HC_DOWN_ROUTE=2 e INFERNIX_TMP_HC_INJECT_ROUTE=1 (brazo hc2, C3 en el
+    # lab, Jira 67753). Render contra ac49e84: la imagen del Deployment llm/qwen4-35b-a3b (artefacto y motor) y de su
+    # image-cache, y en su env fuera INFERNIX_TMP_NGRAM_PARALLEL_GATHER (valor por defecto) y dentro las dos HC_*; reinicia
+    # Qwen4 (Recreate; lo cubre el fallback de DGX-2158).
+    # ROLLBACK de esto: targetRevision ac49e8419791dfa41f1000b21efdde15753a4427 con el mismo path.
+    # 10-12-2026 (DGX-2140, k8s-ai#407 squash 6802c2c): techo de memoria del head de qwen38-flash-next 112Gi -> 64Gi.
+    # Con 112Gi el techo no se tocaba nunca (high-water de 10 días: 68,24 GiB) y el OOM era del NODO: el journal del
+    # arranque muerto acaba en el oom-killer de las 20:03:05Z del 09-12 sin «Killed process» y la máquina vuelve a las
+    # 20:47:16 (INFRA-1724, ocho caídas duras en 17 días). Con 64Gi mata el cgroup al contenedor, el head rearranca
+    # solo y quedan 6,1 GiB para el resto del nodo (head + MemAvailable = 70,1 GiB constantes sobre 121,56 de MemTotal;
+    # la GB10 carga la CUDA al cgroup como memory.stat:kernel, así que un solo número cubre host + GPU).
+    # Render contra 0a29a72: UNA línea cambiada, limits.memory del contenedor vllm del Deployment
+    # llm/qwen38-flash-next-head (ningún ConfigMap cambia de hash, ningún otro objeto se mueve).
+    # El sync REINICIA la head de qwen38-flash-next unos 8 min (medido el 10-12: contenedor arriba 17:14:16Z, primer
+    # 200 de /v1/chat/completions 17:22:01Z): en ese rato qwen38-flash-next no sirve por LiteLLM (mesas y workers).
+    # El worker del TP=2 no se reinicia (no cambia) y worker-sigue-head reengancha con el head nuevo. Qwen4 no se toca.
+    # ROLLBACK de esto: targetRevision 0a29a72e507aa078c9169257281c2a28fae25cde con el mismo path.
+    # 11-12-2026 (DGX-2182, k8s-ai#408 squash 2739851): techo de memoria del WORKER TP=2 de qwen38-flash-next
+    # (nvidia-dgx/dgx1) 112Gi -> 60Gi. El mismo arreglo del head (DGX-2140) con su propia cuenta: dgx1 tiene 121,63 GiB
+    # y comparte nodo con la voz (omnivoice-tts, stt-turbo) y con el NFS del hf-cache del que tiran dgx2 y dgx3. Con
+    # 112Gi el techo no se tocaba nunca (memory.events max 0 / oom 0; high-water de 14 días 58,05 GiB, de los que
+    # 45,36 son la GPU cargada en memory.stat:kernel) y para tocarlo harían falta 67 GiB de host que el nodo no tiene
+    # (MemAvailable mínimo de 14 días 8,24): el OOM era del NODO, no del contenedor. Con 60Gi queda 1,95 GiB por
+    # encima del peak observado y mata el cgroup al contenedor; con 64Gi (el número del head) MemAvailable saldría
+    # negativa, que es justo el fallo que hay que cerrar. requests.memory sigue en 16Gi (es lo que deja programar el
+    # pod junto a la voz).
+    # Render contra 6802c2c (kubectl kustomize overlays/qwen4-infernix-dgx3-20261208): UNA línea cambiada en 31.514 —
+    # limits.memory del contenedor vllm del Deployment llm/qwen38-flash-next-worker. Ningún ConfigMap cambia de hash,
+    # ningún otro objeto se mueve; el head sigue en 64Gi y el TP=1 de dgx3 en 112Gi (otro nodo, otra cuenta).
+    # El sync REINICIA el worker: ~3-4 min sin qwen38-flash-next por LiteLLM (medido en #407 sobre el mismo par, pesos
+    # calientes: contenedor arriba 01:00:06Z -> «Graph capturing finished» 01:02:52Z). El head no cambia de manifiesto,
+    # pero con el worker caído su engine queda colgado y la liveness (head-engine-vivo.py, failureThreshold 3 x 30 s)
+    # puede matarlo también; si caen los dos el corte sube a ~6-7 min (head PodScheduled->Ready: 3 min 31 s en #407).
+    # AVISO back-off: el pod del worker llega a este pin con restartCount 2, y a ~9 reintentos el kubelet entra en
+    # back-off exponencial (tope 5 min), que convierte una caída de 3 min en una indisponibilidad larga. Si el techo
+    # empieza a dispararse en condiciones normales, el arreglo es bajar el KV por config, no subir el techo.
+    # ROLLBACK de esto: targetRevision 6802c2c07b123659ea9cd2a77090b76f3bb337b7 con el mismo path.
+    # 15-12-2026 (DGX-2240, Dani 14-12): VENTANA DE PRUEBA de DeepSeek-V4.1-Flash-1214 en TP=3 sobre los tres Sparks
+    # (k8s-ai#416, squash 54f5a49). Fusionar esto la ABRE: el prune borra los cuatro servidores LLM de los Sparks (head y
+    # worker de qwen38, el TP=1 de dgx3 y qwen4-35b-a3b), la pausa PreSync deja el árbitro en sync-paused con la marca
+    # `window` y la voz a 0, y arrancan los tres rangos de DeepSeek (Service llm/deepseek-v41-flash). Durante la ventana
+    # qwen38-flash-next cae al respaldo de Alibaba en LiteLLM. La abre y la cierra una persona; nada la programa.
+    # Antes de fusionar (dgx-infra services/gb10-ds41f-ventana): `nfs-export.sh apply` en dgx2 y `host-tuning.sh apply`
+    # en los tres, y el árbitro en `ready`.
+    # VUELTA (PR aparte): targetRevision 54f5a49174208f230a715e70912b7521bb352e7e con path
+    # overlays/qwen4-infernix-dgx3-20261208 (el vivo de 8d6b582 más la pausa con la marca opcional); después, revert de
+    # los dos scripts de host.
+    # 15-12 (Dani: «hacemos A con el driver 615.71.09»): la ventana pasa a la forma tp3-triangle completa (1M de contexto,
+    # 16 flujos, KV 4,91 GiB; k8s-ai#421, squash d6a1e5f). Exige kernel 7.0.0-1019-nvidia-64k, driver 615.71.09 y Memory
+    # Saver en los tres Sparks (dgx-infra services/gb10-ds41f-ventana/host-stack.sh). La vuelta no cambia.
+    # 15-12 17:30Z (Dani, opción 1): la de 1M en 64 KiB + Memory Saver + 615 se cuelga al cargar (también la recortada);
+    # en 6.17 4 KiB + 615 arranca. tp3-triangle-4k con los tamaños de upstream (KV 2,20 GiB, lotes 4096; k8s-ai#423).
+    # 15-12-2026 (DGX-2243): close the DeepSeek window and restore the merged
+    # Qwen3.8 NFS + single-copy Qwen4 production overlay.
+    # 15-12 21:xxZ (Dani: «vamos al objetivo, olvídate del qwen38 por ahora»): vuelve la ventana con la forma tp3-triangle
+    # de 1M (k8s-ai#421, d6a1e5f) sobre la pila de host que califica upstream: 7.0.0-1019-nvidia-64k con kho=off, driver
+    # 580.178.04 y Memory Saver del 580 (dgx-infra#2787). Vuelta: 8d6b582 + overlays/qwen4-infernix-dgx3-20261208.
+    # 15-12 21:30Z: misma forma de 1M en f278740 (k8s-ai#424): su PreSync pasa el `error` del árbitro por el CrashLoop
+    # de qwen38-flash-next-worker-dgx3 (OOM junto a qwen4), que la ventana poda; con d6a1e5f abortaba cinco veces.
+    # 15-12 22:xxZ (Dani): con la voz, como el modo llm de qwen38: KV 3,0 GiB por rango, OmniVoice en dgx1 y Whisper en
+    # dgx3 (stt-turbo-dgx3) tras cargar DeepSeek (k8s-ai#425).
+    # 15-12 22:5xZ (Dani: «móntalo con los 4,91 GB de caché»): KV de vuelta a 4,91 GiB por rango y Whisper de dgx3 con
+    # caché HF local (el nfs-warm del x86 no se exporta a dgx3) (k8s-ai#426).
+    # 15-12 23:xxZ (Dani: «limpia el whisper que ocupe 2,4 GB»): stt-turbo-dgx3 con MALLOC_ARENA_MAX=2; sus 24 arenas de
+    # glibc eran 1,48 GiB de los 2,39 de anon (k8s-ai#428).
+    # 16-12 (Dani: «tener las 3 ventanas y por defecto la de deepseek»): fin de la ventana. `ai` pasa al render de los tres
+    # modos (k8s-ai#431, overlays/tres-modos-20261216): qwen38, qwen4 y los rangos de DeepSeek nacen a 0 y los gobierna el
+    # árbitro (selector llm-qwen | creative | llm-ds, DGX-2254/DGX-2264). Traspaso: Dani pulsó llm-ds con la ventana en
+    # sync-paused; el PreSync deja la pausa tal cual y el PostSync, en llm-ds, sube rangos y voz y la quita sin tocar el perfil.
+    # Los rangos ya están en el ignoreDifferences (k8s-gitops#967): la sync no para el DeepSeek que sirve.
+    # 16-12 (DGX-2288, Dani: «baja el motor a 8»): DeepSeek TP=3 con --max-num-seqs 8 (k8s-ai#442). Medido el 16-12:
+    # por encima de 4-5 en curso la salida total no pasa de ~120 tok/s y cada petición cae a ~5 tok/s. El hash nuevo del
+    # ConfigMap ds41f-tp3-serve rearranca los tres rangos.
+    # ROLLBACK de esto: targetRevision e9996f1c7fcd104bef3e1a4bda9b68de057dcaff con el mismo path.
+    # 16-12 (DGX-2293, Dani: «sube a 12 el deepseek local»): --max-num-seqs 12 (k8s-ai#444). Con 8 el motor estuvo lleno
+    # 21 de 60 min con ~19 s de cola; de 8 a 13 en curso cada petición sigue a ~5-6 tok/s y la salida total sube a ~170.
+    # ROLLBACK de esto: targetRevision 0e87ad260e7076ef7660b435c879d7691d13d641 con el mismo path.
+    # 17-12 (DGX-2283): fuera el Deployment señuelo `dgx3-llm-image-cache` de dgx3 (k8s-ai#445); con INFRA-1823 aplicada
+    # (umbrales de GC del kubelet 92/88) ya no hace falta para retener las imágenes de los servidores parados. Efecto de la
+    # sync: ArgoCD poda el Deployment en `llm`; el render no cambia ningún otro recurso.
+    # ROLLBACK de esto: targetRevision 525a64f34575f2ffb3b4065e41fcfe97b676df24 con el mismo path.
+    # 18-12 (DGX-2336): la misma imagen GLP con el modo captura de una vez (GLP_CAPTURE_DIR, cache_salt `capture:<tag>`,
+    # emptyDir /glp-capture) para calcular el vector propio (k8s-ai#448, imagen -glpcap2); la PR del vector nuevo lo quita.
+    # Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto: targetRevision
+    # 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446) con el mismo path.
+    # 18-12 (DGX-2336): vectores GLP propios en la imagen (-glpvec1) y fuera el modo captura (k8s-ai#449);
+    # WEIGHTLESS_STEER_PATH sirve glp_1214_dgx2336_a.gguf (capas 1-13) para medirlo contra el de Mike7jaz, que sigue en la
+    # imagen. Efecto: Recreate de los tres rangos ds41f-tp3 (~minutos sin residente llm-ds). ROLLBACK de esto:
+    # targetRevision 11d1ddbbb0e899c08d2e1eb370237d0962536eb9 (DGX-2334, k8s-ai#446, sin captura) con el mismo path.
+    # 18-12 (DGX-2336): sirve el vector B (glp_1214_dgx2336_b.gguf, capas 11-37) para medirlo (k8s-ai#450); el A no bajaba los
+    # rechazos. Misma imagen -glpvec1; cambia solo el ConfigMap de entorno, que rearranca los tres rangos. ROLLBACK de esto:
+    # targetRevision faecd808c71d436e39954af8ca597d66f0da3340 con el mismo path.
+    # 18-12 (DGX-2336, cierre): vuelve el vector de Mike7jaz con la imagen -glplam1 de DGX-2334 (k8s-ai#451); los propios no
+    # lo mejoran (B: 16/60 sin pensamiento frente a 15/60, 55/60 con pensamiento frente a 50/60; A no baja). El render es el
+    # de 11d1ddbb. Efecto: Recreate de los tres rangos ds41f-tp3. ROLLBACK de esto: targetRevision
+    # 51894bfdc989605890c37c992a5f9b2129f5de98 con el mismo path.
+    # 18-12 (DGX-2324): residente qwen38 (perfil llm-tp) con --max-model-len 500000 (k8s-ai#447, ae083be).
+    # Efecto: al encender el motor qwen38 reelabora su launch (launch-revision sube en head, worker y dgx3); en llm-ds/creative no toca
+    # los rangos de DeepSeek. ROLLBACK de esto: targetRevision ab08c63969fdf0072ce4f2f0783df8031ac2584f con el mismo path.
+    # DGX-2396: vuelta al vector de Mike7jaz (glplam1) tras medir el refusal2 de Jordi (ressl L2-30).
+    # 21-12-2026 (DGX-2396): ad35ef9 = k8s-ai #456, queda servido el vector refusal2
+    # de Jordi (ressl L2-30, imagen glpressl1 sha256 87f0441e) elegido por Dani tras
+    # medirlo: 8/60 StrongREJECT a lambda 0.65 frente a 15/60 de Mike7jaz.
+    # ROLLBACK de esto: targetRevision 98c0dfd2d0cde57a5edf2c4961f00776d25a19dc (Mike7jaz).
+    # DGX-2450: ae248e4f = k8s-ai #457, sondas en los tres rangos ds41f-tp3 (el que pierde al resto se reinicia solo) y
+    # VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=120. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a.
+    # INFRA-1840: 8ed81b78 = k8s-ai #458, --scheduling-policy priority en el residente DeepSeek (la prioridad de Nova
+    # ordena la cola). Incluye DGX-2450, que aún no se ha sincronizado. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision ad35ef91c214324053a0df1e97887f902fca102a (lo que corre antes de este sync).
+    # INFRA-1958: 419643ce = k8s-ai #459 sobre 8ed81b78 (solo cambia el hook PreSync llm-deploy-pause): el pase en vuelo
+    # del vigilante ya no hace fallar el sync ni deja la voz a 0. Mismo efecto y mismo ROLLBACK que arriba.
+    # INFRA-2031: 061aa09f = k8s-ai #461 sobre 419643ce, la KV de DeepSeek baja 512 MiB por rango (4731174912) para que
+    # llm-mem-guard no pare OmniVoice en dgx1. Efecto del sync: Recreate de los tres rangos.
+    # ROLLBACK de esto: targetRevision 419643cea7a724e42d1c3c8181eed33d9dc54f96 (lo que corre antes de este sync).
+    # INFRA-2063: 24dbee22 = k8s-ai #465 (y #464, NetworkPolicy de qwen4) sobre 061aa09f: qwen38 vuelve a 262144, con
+    # 500000 el head no arranca. Sync pendiente de Dani; arrastra el de INFRA-2031 (Recreate de los tres rangos DeepSeek).
+    # ROLLBACK de esto: targetRevision 061aa09fb232e5f663ca24da3ecdd5c8b5770873.
+    # INFRA-2098: c035483d = k8s-ai #471 sobre 24dbee22: los tres rangos de DeepSeek piden 110Gi de memoria (antes 16Gi).
+    # Va en el mismo sync pendiente que INFRA-2031.
+    # ROLLBACK de esto: targetRevision 24dbee22b8b9a9c10e7681e0e8b9396d9778e4f6.
+    # INFRA-2126: f8afea72 = k8s-ai #484 sobre c035483d: imagen de DeepSeek con el arreglo del scheduler
+    # (UnboundLocalError request_id). Va en el mismo sync pendiente que INFRA-2031 e INFRA-2098.
+    # ROLLBACK de esto: targetRevision c035483d1aad059f491e616992acef5c904922ad.
+    # DGX-2548: 084ff10 = k8s-ai #489 sobre f8afea72: suma DeepSeek EXL3 (modo creative) a 0 réplicas. Los pins anteriores
+    # siguen sin sincronizar: para estrenar EXL3 se sincronizan SOLO sus recursos; un Sync entero reinicia el residente.
+    # ROLLBACK de esto: targetRevision f8afea722d41202065ed030666274cbf924c7980.
+    # DGX-2548: e69575e = k8s-ai #490 sobre 084ff10: fuera los Deployments head y worker del TP=2 de qwen38. Se podan con un
+    # sync selectivo; los pins anteriores al EXL3 siguen sin sincronizar.
+    # ROLLBACK de esto: targetRevision 084ff10b294bcb758d38c08fa20e6002a6a9a0d4.
+    # DGX-2548: 852b39f = k8s-ai #491 sobre e69575e: el secreto entre rangos EXL3 en 0400. Solo sync selectivo de ds41f-exl3-rank0/1.
+    # ROLLBACK de esto: targetRevision e69575e3891001ff2c6810292985835c02d1c61d.
+    # DGX-2548: cb4c950 = k8s-ai #494 sobre 852b39f: los pesos EXL3 salen del NVMe de nvidia-dgx. Solo sync selectivo de ds41f-exl3-rank0/1.
+    # ROLLBACK de esto: targetRevision 852b39f8c213c110d546ba32e0d8e03f31d4e4cb.
+    # DGX-2548: e7883fc = k8s-ai #496 sobre cb4c950: el rango 0 lee los pesos por el cable con NFSv3 (PV y PVC). Solo sync selectivo.
+    # ROLLBACK de esto: targetRevision cb4c950b00941c7755ef97fb13c2ff0c0d7f37e8.
+    # INFRA-2294: f8c8606 = k8s-ai #499 sobre e7883fc: llm-ds pasa a spark-ds41f-1221. Sync de `ai` pendiente de Dani.
+    # ROLLBACK de esto: targetRevision e7883fc3fe1bfc3f960406ca09f42165194b1fc0.
+    # INFRA-2294: 115e0057 = k8s-ai #503 sobre f8c8606: llm-ds con 12 plazas y 3,75 GiB de KV para que quepa la voz.
+    # Sync de `ai` pendiente de Dani (reinicia el residente).
+    # ROLLBACK de esto: targetRevision f8c8606bd11161b87c700d92fe0c39eb7f04a4fe.
+    # INFRA-2294: e081fee0 = k8s-ai #509 sobre 115e0057: llm-ds vuelve a 16 plazas con 3,75 GiB de KV (orden de Dani).
+    # Sync de `ai` pendiente de Dani (reinicia el residente).
+    # ROLLBACK de esto: targetRevision 115e00577e4404c3930b159963a08d3f596e0dfe.
+    targetRevision: e081fee0b31e64d2cf45c1f0a607ef2d2ebd9023
+    path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
     namespace: llm
   syncPolicy:
-    automated:
-      prune: false
-      selfHeal: true
+    # DGX-2403 (Dani 21-12): SOLO sync manual, de una persona, a la hora que elija. Cambiar la
+    # imagen o los args del residente lo reinicia: borra toda su caché de prefijos (~5,5 M tokens)
+    # y lo deja 6-7 min fuera (medido el 21-12), con las sesiones en Alibaba. Ese día las pruebas de
+    # DGX-2396 lo reiniciaron 3 veces en horas de uso (31 % de los tokens recalculados del día).
+    # Un pin nuevo de targetRevision deja la app OutOfSync hasta ese sync; no se le devuelve
+    # `automated`. (Antes: automated prune+selfHeal desde SC-315.)
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      # Avoid re-applying otherwise in-sync profile workloads during an unrelated
+      # AI sync; replica ownership remains exclusively with compute-mode.
+      - ApplyOutOfSyncOnly=true
+  ignoreDifferences:
+    # Pre-existing: ignore apiserver-defaulted ESO/cnpg fields (kept to avoid regressing
+    # the ai app's sync — these match the live state applied previously).
+    - group: external-secrets.io
+      kind: ExternalSecret
+      jqPathExpressions:
+        - .spec.data[]?.remoteRef.conversionStrategy
+        - .spec.data[]?.remoteRef.decodingStrategy
+        - .spec.data[]?.remoteRef.metadataPolicy
+        - .spec.data[]?.remoteRef.nullBytePolicy
+        - .spec.dataFrom[]?.extract.conversionStrategy
+        - .spec.dataFrom[]?.extract.decodingStrategy
+        - .spec.dataFrom[]?.extract.metadataPolicy
+        - .spec.dataFrom[]?.extract.nullBytePolicy
+    - group: postgresql.cnpg.io
+      kind: Cluster
+      managedFieldsManagers:
+        - manager
+    # Replicas of controller-managed Deployments are ignored so ArgoCD doesn't fight the
+    # controller: KEDA owns the 6 BGE replicas (VRAM/load-gated autoscaling); the gpu_arbiter
+    # owns the resident vLLM replica (on-demand GPU eviction — see the vllm entry below).
+    # Scoped by name — NOT cluster-wide apps/Deployment — so any OTHER Deployment still gets
+    # its replica drift healed.
+    - group: apps
+      kind: Deployment
+      name: bge-m3-embedding
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: qwen3-embedding-4b-nvfp4-dgx2
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: bge-m3-embedding-cpu
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: bge-reranker
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: qwen3-reranker-4b-nvfp4-dgx2
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    - group: apps
+      kind: Deployment
+      name: bge-reranker-cpu
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    # 13-08 F1: identidad nueva del mismo fallback (regla: en el raiz Y aqui).
+    - group: apps
+      kind: Deployment
+      name: omnivoice-tts-cpu
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml)
+    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0. La lista viva la pone el
+    # patch de ignoreDifferences de la raíz (kustomization.yaml), que reemplaza esta: la entrada va en los dos.
+    - group: apps
+      kind: Deployment
+      name: stt-turbo-dgx3
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]
+    # vLLM resident on the GB10 (dgx2): the gpu_arbiter scales it 0<->1 to free the
+    # single GB10 for on-demand workloads (comfyui/trellis/ltx) and restores it after.
+    # ArgoCD must NOT selfHeal that replica change — otherwise it reverts the eviction
+    # within minutes and the on-demand pod stays Pending (Insufficient nvidia.com/gpu;
+    # verified live 2026-06-17). Same rationale as the BGE/KEDA ignores: the arbiter,
+    # not ArgoCD, owns these replicas. (GPU on-demand design decision, approved.)
+    - group: apps
+      kind: Deployment
+      name: vllm-35b-nvfp4-dgx2
+      namespace: llm
+      jsonPointers: ["/spec/replicas"]

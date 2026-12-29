@@ -1,0 +1,152 @@
+# Captura de `helm get values longhorn -n longhorn-system` del 15-08-2026 (chart longhorn-1.11.2).
+# Verificado ese dia contra el cluster VIVO con `kubectl diff --server-side`:
+# exit 0, cero diferencias. Es decir, esto describe lo que de verdad corre.
+#
+# Regla aprendida adoptando nfs-warm: si el objeto vivo y `helm get values` no
+# coinciden, manda el OBJETO VIVO. Los valores de una release se quedan obsoletos
+# en cuanto alguien parchea el objeto a mano.
+#
+# Es la capa de ALMACENAMIENTO: `persistence.defaultClass: true` la convierte en la
+# StorageClass por defecto del cluster. `prune: false` y ninguna prisa.
+#
+# `guaranteedInstanceManagerCPU` es el % de CPU RESERVADO en cada nodo de Longhorn por
+# el instance-manager. Es la respuesta a "por que el instance-manager come tanto": no
+# lo consume, lo tiene reservado. Bajarlo libera requests pero le quita margen al plano
+# de datos. Hoy v1 = 5 % (~400m en los ks5) y v2 = 12 %. El valor v1 lo bajo EN VIVO la
+# sesion de INFRA-623 el 07-10-2026 (de 12 % / ~960m a 5 %) y esta linea lo reconcilia
+# en git (INFRA-628). Va como string JSON compacto, identico al Setting vivo: el escalar
+# 5 se normalizaria a v1=5 y v2=5. Solo aplica a pods IM nuevos; los existentes
+# conservan su reserva hasta que se recreen.
+#
+# `reclaimPolicy: Retain`: borrar un PVC NO borra el volumen. Es lo que salva los
+# datos cuando alguien borra algo por error.
+#
+# `systemManagedComponentsNodeSelector: storage-longhorn:true` -- sauvage NO lleva
+# esa etiqueta y por eso no es nodo de Longhorn. No es un fallo.
+#
+# 20-08-2026: este ConfigMap es el UNICO dueño de los Settings de Longhorn.
+# Antes `k8s-infra` declaraba tambien Setting CRs sueltos y uno de ellos ponia
+# storage-over-provisioning-percentage a 112 mientras esto decia 110. El manager
+# sincroniza ConfigMap -> Setting CR al arrancar, `k8s-infra` lo devolvia a 112 por
+# selfHeal, y la escritura del manager moria con "the object has been modified" ->
+# fatal en daemon.go:109 -> CrashLoopBackOff. El 20-08 tumbo el manager de ks5-cp-3,
+# dejo 33 volumenes degradados y con ellos harbor-database, o sea el registry entero.
+# Se subio este valor a 112 (el techo que documenta el capacity gate del 02-08) para
+# que ambas fuentes convergieran, y se borraron los CRs duplicados de `k8s-infra`.
+# No volver a declarar Settings de Longhorn fuera de aqui.
+#
+# `replicaAutoBalance: best-effort`: cuando un nodo vuelve de una caida, Longhorn NO
+# rebalancea solo si esto esta en `disabled` (su default). Tras el incidente del 20-08
+# ks5-cp-1 quedo al 97 % de sobreaprovisionamiento y ks5-cp-3 al 17,5 %: las replicas
+# se reconstruyeron en los demas y nadie las devolvio. Con `best-effort` las mueve el
+# propio Longhorn, y `concurrentReplicaRebuildPerNodeLimit: 1` acota el trafico.
+attacherReplicaCount: 2
+csi:
+  attacherReplicaCount: 2
+  provisionerReplicaCount: 2
+  resizerReplicaCount: 2
+  snapshotterReplicaCount: 2
+defaultSettings:
+  # Auto-upgrade de engines: 1 durante INFRA-166 (1.12.1 y 1.13.0); 0 tras
+  # verificar los 91 volúmenes en v1.13.0 (INFRA-166, 09-10). Volver a >0 solo
+  # para un bump de engines con el mismo procedimiento.
+  concurrentAutomaticEngineUpgradePerNodeLimit: 0
+  concurrentReplicaRebuildPerNodeLimit: 1
+  createDefaultDiskLabeledNodes: true
+  defaultDataPath: /var/lib/longhorn
+  defaultReplicaCount: '{"v1":"3","v2":"3"}'
+  guaranteedInstanceManagerCPU: '{"v1":"5","v2":"12"}'
+  # SC-3063 (purga de réplicas huérfanas, keep-causa deployment-degraded:47658437cd):
+  # los directorios de réplica sin Replica CR se detectaban como Orphan CR pero nadie
+  # los purgaba: ~298 GiB en ubuntu (SC-2611), 139 GiB en ks5-cp-3 (SC-1615), y el
+  # disco de Longhorn salía del umbral de scheduling (Schedulable=False) → salvage sin
+  # candidatos → volúmenes FAULTED. Con `replica-data` Longhorn borra el dato huérfano
+  # tras el periodo de gracia, vía su propio finalizer (solo con nodo arriba y disco
+  # válido; en nodos failed/unknown NO borra nada). 3600 s de gracia (el default son
+  # 300) para no tocar datos de una reconstrucción en vuelo. El aviso por métrica está
+  # en k8s-infra storage/longhorn/ (orphan-watch).
+  orphanResourceAutoDeletion: replica-data
+  orphanResourceAutoDeletionGracePeriod: 3600
+  replicaAutoBalance: best-effort
+  replicaSoftAntiAffinity: true
+  replicaZoneSoftAntiAffinity: true
+  # INFRA-787 (goteo de disco en ubuntu, 07-10): el techo de snapshots por volumen
+  # estaba en el default (100). Con trabajos de escritura pesada (postgres-shared-3)
+  # cada snapshot retenido engorda por CoW con cada escritura: 100 retenidos es un
+  # goteo garantizado. 14 = dos semanas de diario, alineado con el retain del job
+  # daily-backup. Los jobs que piden su propio `retain` siguen mandando hasta este tope.
+  recurringJobMaxRetention: 14
+  storageMinimalAvailablePercentage: 15
+  storageOverProvisioningPercentage: 112
+  systemManagedComponentsNodeSelector: storage-longhorn:true
+  # INFRA-1546: los ks5-cp llevan el taint control-plane:NoSchedule (aparecio en
+  # los ultimos 13 d: los pods viejos de cp tenian 13-45 d y k8s no desaloja los
+  # ya creados) y siguen siendo nodos Longhorn (129 replicas, node CR enabled).
+  # Sin esta toleracion los instance-manager/engines nuevos no caben en cp y el
+  # attach se atasca (lo destapo el rollout del manager del 24-11).
+  taintToleration: dedicated=llm:NoSchedule;role=edge:NoSchedule;pocharlies.io/pool=bulk:NoSchedule;node-role.kubernetes.io/control-plane:NoSchedule
+ingress:
+  enabled: false
+longhornDriver:
+  nodeSelector:
+    storage-longhorn: "true"
+  tolerations:
+  - effect: NoSchedule
+    key: dedicated
+    operator: Equal
+    value: llm
+  - effect: NoSchedule
+    key: role
+    operator: Equal
+    value: edge
+  - effect: NoSchedule
+    key: pocharlies.io/pool
+    operator: Equal
+    value: bulk
+  # INFRA-1546: ver taintToleration (nodos cp con taint control-plane)
+  - effect: NoSchedule
+    key: node-role.kubernetes.io/control-plane
+    operator: Exists
+longhornManager:
+  # INFRA-1546 (LHB-20578, 24-11): sin requests el manager era BestEffort
+  # (oom_score_adj=1000) y el OOM global del nodo ubuntu (renders blender de host)
+  # lo mato el primero -> attach de volumenes parado >5 min. Solo requests, sin
+  # limits: un limite de memoria tumbaria el plano de control de storage.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  nodeSelector:
+    storage-longhorn: "true"
+  tolerations:
+  - effect: NoSchedule
+    key: dedicated
+    operator: Equal
+    value: llm
+  - effect: NoSchedule
+    key: role
+    operator: Equal
+    value: edge
+  - effect: NoSchedule
+    key: pocharlies.io/pool
+    operator: Equal
+    value: bulk
+  # INFRA-1546: ver taintToleration (nodos cp con taint control-plane)
+  - effect: NoSchedule
+    key: node-role.kubernetes.io/control-plane
+    operator: Exists
+longhornUI:
+  nodeSelector:
+    storage-longhorn: "true"
+  replicas: 1
+persistence:
+  defaultClass: true
+  # INFRA-969: 3 copias de 676 GiB no caben en los discos de los masters (2,03 TB
+  # frente a 1,85 TB útiles con el 30 % reservado); cp-3 llegó al 99 % y cp-1 se
+  # quedó sin sitio para arrancar k3s. Una copia: el dato se restaura desde backup
+  # y hasta que vuelva el nodo el volumen queda parado.
+  defaultClassReplicaCount: 1
+  reclaimPolicy: Retain
+provisionerReplicaCount: 2
+resizerReplicaCount: 2
+snapshotterReplicaCount: 2

@@ -1,47 +1,50 @@
 # ARCHITECTURE.md — k8s-gitops-pocharlies
 
 > El orquestador **app-of-apps** de ArgoCD del cluster y la casa de los workflows reutilizables de CI/CD de la
-> compañía. Es la raíz del despliegue: un error aquí afecta a todo el cluster. Base: `architect` (SC-1426,
-> 01-10-2026); marco de CI compartida y realidad de las dos ramas añadidos por `devops` (DGX-625, 06-10-2026)
-> como **superconjunto** de la versión de `deploy/prod` — nada de esa versión se ha quitado.
+> compañía. Es la raíz del despliegue: un error aquí afecta a todo el cluster. Escrito por `architect` (SC-1426).
 
 ## 1. Clientes y versiones
 
 | cliente | repositorio / ruta | versión desplegada | cómo se despliega |
 |---|---|---|---|
-| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = f2a8ce0 (medido 2026-10-01) | ArgoCD app `root` (path `.`, `targetRevision: deploy/prod`; verificado 06-10-2026 con `kubectl get application root`) |
-| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard,tests-en-ci}.yml` | se sirven desde **`main`** y se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
+| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = f2a8ce0 | ArgoCD app `root` (path `.`, `deploy/prod`) |
+| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,deploy-stg,pr-review}.yml` | se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
 
-Un solo «cliente» para el despliegue: ArgoCD. Los consumidores del marco de CI son ~115 repos de la org (vía
-GitHub Actions, no vía ArgoCD).
-
-**Dos ramas vivas con papeles distintos** (medido 06-10-2026): `deploy/prod` es el tronco que lee ArgoCD
-(manifiestos, `ci-queue/`, este documento); `main` es la rama que sirve los reutilizables (todo lo de §4). No es
-un ciclo merge→trunk limpio entre ellas: quien cambie una pieza que vive en ambas debe llevar el cambio a las dos.
-El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es el de `deploy/prod`.
+Un solo «cliente»: ArgoCD.
 
 ## 2. Dependencias, en ambos sentidos
 
 - **Depende de** — cada repo `k8s-*` y `dgx-infra` (cada `Application` apunta a su repo/rama), charts externos
   (Helm), Vault/external-secrets, runners ARC `arc-k8s` y, para las pruebas de este repo, los runners de GitHub
-  (INFRA-2089, §4 bis).
+  (INFRA-2089, §7).
 - **Medición de cola** — `ci-queue/ci_queue.py` es la librería canónica de medición de cola y clasificación de
-  labels de CI. Ningún otro sitio mide la cola por su cuenta. (En INFRA-550 se añadirán encima el exportador
-  `ci-queue/exporter.py` y su Application `infra/ci-queue-exporter.yaml`, que reutilizan esta librería; hoy no
-  existen todavía.) **`ci-queue/` solo existe en `deploy/prod`**: en `main` no está el directorio.
+  labels de CI. Ningún otro sitio mide la cola por su cuenta. Encima viven ya (INFRA-550) el exportador
+  `ci-queue/exporter.py` (Deployment en ns `monitoring`, métricas `ci_queue_*`) y su Application
+  `infra/ci-queue-exporter.yaml`, ambos reutilizando esta librería. El scrape y las alertas están en
+  `k8s-observability-pocharlies` (`manifests/arc-scrape.yaml`, `manifests/arc-rules.yaml`).
 - **Dependen de él** — **todos los repos de la compañía**: su CI usa `reusable-ci.yml`; el chequeo de contratos es
-  `scripts/check-contracts.py` (hook global y respaldo de CI); `docs/ci-cd-gitops-standard.md` es el estándar;
-  los guards `duplicados`, `alibaba-key-guard` y `tests-en-ci` se cablean desde `templates/ci/`.
-- **Applications que posee este repo (15, medidas por el CTO)**: `root`, `argocd`, `cert-manager`, `descheduler`,
-  `external-dns`, `external-secrets`, `gpu-operator`, `harbor`, `kyverno`, `longhorn`, `metallb`, `nfs-cold`,
-  `nfs-warm`, `reflector`, `velero`. Todas **multi-source**: chart Helm externo + `values` de este repo, con
-  `targetRevision: deploy/prod`. Charts medidos 2026-10-01: argo-cd 9.5.14, cert-manager v1.20.2, descheduler
-  0.36.0, external-dns 1.21.1, external-secrets 2.5.0, gpu-operator v26.3.1, harbor 1.19.0, kyverno 3.8.1,
-  longhorn 1.13.0, metallb 0.15.3, reflector 10.0.65, velero 12.0.1.
-- **Tronco de despliegue**: **`deploy/prod`**. Además **registra** (sin ser dueño de su código) las Applications de
-  ~40 apps de otros repos en `apps/*.yaml` y ~30 en `infra/*.yaml` (observability, traefik, arc, keda,
-  kyverno…). `apps-disabled/` guarda las desactivadas (`shopify-back-in-stock`, `shopify-sync`,
-  `skirmshop-competitor-crawler`).
+  `scripts/check-contracts.py` (hook global y respaldo de CI); `docs/ci-cd-gitops-standard.md` es el estándar.
+- **Applications que posee este repo (15: las 14 medidas por el CTO + `ci-queue-exporter`)**: `root`, `argocd`, `cert-manager`, `descheduler`,
+  `external-dns`, `external-secrets`, `gpu-operator`, `harbor`, `kyverno`, `longhorn`, `metallb`,
+  `nfs-warm`, `reflector`, `velero`. Las 14 son **multi-source**: chart Helm externo + `values` de este repo; la
+  15.ª, `ci-queue-exporter` (INFRA-550), es **single-source** `path: ci-queue` de este repo, sin chart (Kustomize
+  con `configMapGenerator`). Todas con
+  `targetRevision: deploy/prod`. Charts medidos: argo-cd 9.5.14, cert-manager v1.20.2, descheduler 0.36.0,
+  external-dns 1.21.1, external-secrets 2.5.0, gpu-operator v26.3.1, harbor 1.19.0, kyverno 3.8.1, longhorn 1.13.0,
+  metallb 0.15.3, reflector 10.0.65, velero 12.0.1.
+- **Tronco**: **`deploy/prod`**. Además **registra** (sin ser dueño de su código) las Applications de ~40 apps de
+  otros repos en `apps/*.yaml` y ~30 en `infra/*.yaml` (observability, traefik, arc, keda, kyverno…). `apps-disabled/`
+  guarda las desactivadas (`shopify-back-in-stock`, `shopify-sync`, `skirmshop-competitor-crawler`).
+  Desde INFRA-987 registra también `jev-cdm` (`apps/jev-cdm.yaml`): `k8s-jev-cdm/` de `k8s-ai-pocharlies`
+  en `main`, ns `llm`, `prune: false` (el PVC `ollaya-models` guarda los pesos descargados).
+  Desde DGX-2548 registra `dsv41-exl3-weights` (`apps/dsv41-exl3-weights.yaml`): `k8s-dsv41-exl3-weights/` de
+  `k8s-ai-pocharlies` en `main`, ns `llm`, sync solo a mano (pesos EXL3 del modo `creative`, en sauvage).
+  También `dsv41-exl3-build` (`k8s-dsv41-exl3-build/`, ns `buildkit`, sync solo a mano): compila la imagen de ese motor.
+  También `spark-ds41f-sched45-build` (`images/spark-ds41f-sched45/` de k8s-ai, ns `buildkit`, sync solo a mano): compila la imagen de `llm-ds` fuera de `buildkitd-amd64` (INFRA-2147).
+  Desde SC-2956 registra `analisis` (`apps/analisis.yaml`): `k8s/` de `k8s-analisis-pocharlies` en `deploy/prod`
+  (el pin de imagen lo escribe `reusable-manifest-release`), ns `analisis`, `prune: false`.
+  Desde SC-3508 registra `skills-catalog` (`apps/skills-catalog.yaml`): `deploy/` de `k8s-skills-catalog-pocharlies`
+  en `deploy/prod` (pin por `reusable-manifest-release`), ns `skills-catalog`, `prune: false`: el MCP `/skills`.
 
 ## 3. Stack
 
@@ -50,180 +53,157 @@ El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es 
 | ArgoCD | chart argo-cd 9.5.14 | GitOps (se autogestiona) | Flux |
 | Kustomize raíz + `Application` YAML | — | listar apps | ApplicationSet (decisión previa; **pendiente confirmar**) |
 | GitHub Actions reutilizables | — | CI/release | pipelines copiados por repo |
-| Python 3.12 + PyYAML | CI | `tests/test_*.py` (contrato SRE foundation), `scripts/check-*.py` | — |
-| jscpd (vía `npx`, versión fijada en `scripts/duplicados.py`) | job duplicados | detector de copia | grep inline por repo |
+| Python 3.12 + PyYAML | CI | `tests/test_*.py` (contrato SRE foundation) | — |
 
 ## 4. Componentes compartidos
 
 | concepto | pieza canónica | ruta | quién la usa |
 |---|---|---|---|
-| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…) | `.github/workflows/` | todos los repos k8s |
+| CI estándar | `reusable-ci.yml` (inputs `runner`, `run_node`, `run_docker_build`, `images`, `kustomize_paths`…; `docker` y `notify` se quedan en ARC) | `.github/workflows/` | todos los repos k8s |
 | Release de imágenes | `reusable-release.yml` | ídem | repos con imagen propia |
-| Release de manifiestos | `reusable-manifest-release.yml` (+ `reusable-manifest-pr-release.yml`) | ídem | repos solo-manifiesto |
+| Release de manifiestos | `reusable-manifest-release.yml` | ídem | repos solo-manifiesto |
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
-| Guard de código duplicado | `reusable-duplicados.yml` (lógica en `scripts/duplicados.py`, jscpd) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/duplicados.yml` |
-| Guard contra keys directas de Alibaba | `reusable-alibaba-key-guard.yml` (lógica en `scripts/alibaba-key-guard.py`, DGX-619/625) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/alibaba-key-guard.yml` |
-| Guard de tests fuera de la CI | `reusable-tests-en-ci.yml` (lógica en `scripts/tests_en_ci.py`, INFRA-1654): un test que toca la PR y no ejecuta ningún `run:`, o una lista de tests a mano en un workflow tocado, falla | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/tests-en-ci.yml` |
-| Guard de tamaño de imágenes | `reusable-image-guard.yml` (lógica en `scripts/image-guard.py` + `tests/test_image_guard.py`, INFRA-536 C4/INFRA-1298; hadolint y crane como imágenes fijadas por digest, `--platform` siempre; línea base `docs/images/sizes-baseline.json` de `k8s-infra-pocharlies@main` — una entrada con marcador `sin_dato` en `comprimido` se trata como sin línea base: se propone, no falla; secretos opcionales `HARBOR_USER`/`HARBOR_PASSWORD` — el consumidor los pasa y el guard hace login en el registry de la imagen antes de medir con crane, INFRA-1363) | `.github/workflows/`, `scripts/`, `tests/` | repos con imagen propia, llamado fijado por SHA (`pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-image-guard.yml@{sha}`) |
-| Regla de pins | `scripts/check-workflow-pins.py` | `scripts/` | CI de este repo y consumidores |
-| Guarda de runner en repos privados | `scripts/private_runners.py` (INFRA-2089): falla en un privado de `pocharlies-org` que pida un runner de GitHub | `scripts/` | `reusable-ci.yml` (job `manifests`, o `contracts` si `run_kustomize` es `false`; INFRA-2317) y `reusable-duplicados.yml`; `check-workflow-pins.py` exige las dos llamadas |
-| Chequeo de contratos | `scripts/check-contracts.py` | `scripts/` | hook global y CI de todos los repos |
-| Marco de `pr-review` | `reusable-pr-review.yml` + `scripts/{review-{context,distribute,health},pr-agent-auth-check}.py` y `review_http.py`, esquema `schemas/pr_review.v1.json`, `.github/actions/llm-review/review.py` (emisor del marcador v3) y la acción `.github/actions/notify-telegram` | `.github/`, `scripts/`, `schemas/` | revisión de PRs de la org (cable vía `templates/ci/pr-review.yml`; docs en `docs/ci-pr-review.md`); dos motores por `inputs.engine`, uno solo por evento: `pr-agent` y `juez` (F4a de INFRA-334 retiró el modo propio, con 0 repos usándolo, medido; SC-2182; el de por defecto, contrasta el PR con los criterios de su ticket y publica el marcador v3 `ci.llm-review-bot.marcador.v3` (`veredicto` PASA, NO_PASA, EN_ESPERA o SIN_VEREDICTO; `juez` primario, respaldo o codigo), que lee `company-aprobar` del x86; el v2 queda deprecado y el lector lo sigue leyendo; el fixture `tests/fixtures/juez/marcador-v3.json` es idéntico en los dos repos. SC-2285: puertas previas sin LLM (borrador, ticket sin criterios, criterio de otro repo), etiquetas del spec, `➖ evidencia no disponible` y verificación con el fichero completo del head antes de vetar (anota la discrepancia, nunca desbloquea); SC-2331: el juez es consultivo — el veredicto lo deciden solo los criterios (los hallazgos del modelo van a «Observaciones» y no deciden; un ❌ por ausencia cuyo criterio no nombra un fichero, test ni el CI del repo es ➖ «no demostrable en el diff»), el comentario abre con «consultivo: no bloquea el merge» y el job nunca sale rojo por un veredicto (solo si el marcador no se pudo publicar; EN_ESPERA, SIN_VEREDICTO y el NO_PASA del respaldo abren con «PENDIENTE — no es una aprobación»). [DECISION: k8s-gitops-pocharlies: el emisor del marcador v3 es .github/actions/llm-review/review.py]); `pr-agent-auth-check.py` es el ÚNICO sitio que decide credencial rota (401/403) de PR-Agent, solo sobre líneas ERROR/WARNING/CRITICAL o traceback (INFRA-620) |
-| Cable por repo | `templates/ci/*.yml` (`duplicados`, `pr-review`, `alibaba-key-guard`, `tests-en-ci`) | `templates/ci/` | cada repo lo copia a `.github/workflows/<job>.yml` |
-| Auto-instalación de ArgoCD | `argocd/values.yaml` (valores Helm que consume la Application `argocd` de `deploy/prod`), `argocd/ingressroute.yaml`, `argocd/repositories.yaml` (**generado por `argocd/gen_repositories.py`: editar el generador, no el fichero**) | `argocd/` | el `kustomization.yaml` raíz lista los dos últimos |
 | Estándar CI/CD | `docs/ci-cd-gitops-standard.md` | `docs/` | todos |
-| Verificación de runners ARC | `scripts/verify_arc_runner_render.sh` **(solo en `deploy/prod`)** | `scripts/` | CI |
-| Medición de cola CI | `ci-queue/ci_queue.py` (cliente, clasificador, percentiles, pools) + CLI `scripts/ci_queue_report.py` **(ambos solo en `deploy/prod`)** | `ci-queue/`, `scripts/` | informe de diagnóstico y medición 48 h (INFRA-547/551); el exporter de INFRA-550 la reutilizará |
+| Verificación de runners ARC | `scripts/verify_arc_runner_render.sh` | `scripts/` | CI |
+| Medición de cola CI | `ci-queue/ci_queue.py` (cliente, clasificador, percentiles, pools) + CLI `scripts/ci_queue_report.py` | `ci-queue/`, `scripts/` | informe de diagnóstico y medición 48 h (INFRA-547/551) |
+| Exporter de cola CI | `ci-queue/exporter.py` + `ci-queue/kustomization.yaml` (Deployment, Service, token por generator `GithubAccessToken` de external-secrets — sin PAT) | `ci-queue/`, Application `infra/ci-queue-exporter.yaml` | scrape `ci_queue_*` en ns monitoring → reglas ARC en observability (INFRA-550) |
 | Runbooks | evacuar nodo, restore etcd/Velero, unseal de Vault | `docs/runbook-*.md` | operación |
-| Docs y memoria del repo | postmortems, `docs/audit-2026-05-22*` (fotos históricas, no estado), `docs/archivo/`, `docs/ci-pr-review.md` | `docs/` | humanos |
+| Comprobación de pines de hostname | `scripts/check_hostname_pin_tolerations.py` | `scripts/` | CI (job de manifiestos) |
 
-### 4 bis. Marco de CI compartida (las tres capas, la razón de ser de `main`)
-
-Tres capas, siempre en este orden — la lógica **nunca** se copia al repo consumidor:
-
-| capa | dónde | qué es |
-|---|---|---|
-| orquestación | `.github/workflows/reusable-*.yml` | `workflow_call`: runner, secrets, checkout del framework |
-| lógica | `scripts/*.py` | `check-contracts.py` (contratos `CONTRACTS.yaml`/`# CONTRACT:`), `check-workflow-pins.py` (pins), `duplicados.py` (código copiado), `tests_en_ci.py` (tests que ninguna CI ejecuta, INFRA-1654), `alibaba-key-guard.py` (keys directas de Alibaba, DGX-619) |
-| cable por repo | `templates/ci/<job>.yml` | ~10 líneas que cada repo copia a `.github/workflows/<job>.yml` |
-
-Cada reutilizable se trae el framework con `actions/checkout` a un subdirectorio (`job.workflow_* ||` con
-fallback al framework) y ejecuta el script a mano — `uses: ./` dentro de un reutilizable se resuelve contra el
-workspace de quien llama, y `check-workflow-pins.py` lo rechazaría. Los inputs entran **por entorno**, nunca
-interpolados en un `run` (lo rechaza el mismo pins). Los jobs corren en `arc-k8s` salvo lo que dice la regla de abajo;
-`arc-k8s-light` no garantiza Docker (INFRA-2080 lo quita de sauvage): un job que lo use pide `arc-k8s`. Los jobs ligeros
-de los reusables piden `arc-k8s-sauvage`, que solo sirve sauvage (INFRA-2296): `arc-k8s-light` también cae en ubuntu, que
-no tiene margen. Si sauvage cae, esos jobs esperan en cola; no desbordan. El reusable los manda allí
-aunque el llamante pida `runner: arc-k8s-light`; un llamante que fije el reusable a un SHA anterior no lo recibe. Node solo donde hace
-falta (duplicados), verificado por sha256.
-
-**Qué va a los runners de GitHub y qué se queda en ARC** (INFRA-2089, sustituye en parte a la regla de 29-11-2026):
-
-- A GitHub (`ubuntu-latest`): las pruebas de PR y de tronco de un repo **público** que no usan secretos ni la red de
-  casa. El llamante lo pide con `runner: ubuntu-latest`.
-- En ARC: imágenes, publicación, despliegue, todo job con secretos o con red de casa (LAN, tailnet), `pr-review` y
-  **todo repo privado** de la organización.
-- En `reusable-ci.yml`, `docker` y `notify` se quedan en ARC aunque `runner` sea de GitHub, y `notify` no corre en
-  un PR de fork.
-- `private_runners.py` hace fallar al privado que pida un runner de GitHub. **No lo ve** si el privado no usa
-  `reusable-ci` ni `duplicados`, o si pide el runner por `matrix`.
-
-**Capacidad de `arc-k8s` en ubuntu** (28-12-2026): el pool está fijo en 3 (INFRA-2325; era 6) y no admite más.
-La CPU real del nodo pasa del 90 % con `orca-x86` y los runners como mayores consumidores, así que liberar
-*peticiones* evita `FailedScheduling` en los relevos, pero no acorta la cola de CI. Cada runner pide 1536Mi/150m
-contando su sidecar y usa hasta ~2,9 cores (p95).
-
-**Regla de pins** (lo que vigila `check-workflow-pins.py`, CI de este repo lo ejecuta): todo `uses:` es `./`, un
-SHA de 40 hex, o `pocharlies-org/k8s-gitops-pocharlies/...@main` — el único `@main` admitido, porque es este
-mismo repo (mismo límite de confianza que `./`; un SHA propio sería imposible de escribir en el commit que cambia
-la acción). Cualquier otra rama o tag de tercero es violación.
-
-**Cómo cablea un repo una plantilla**: copiar `templates/ci/<job>.yml` tal cual a `.github/workflows/<job>.yml`;
-los secretos de organización entran con `secrets: inherit`; los ajustes por repo van en `with:` (p. ej.
-`permitidos` en alibaba-key-guard). El nombre del check (`<job> / <job>`) es lo que exige el guardia de merge:
-no cambiar `name:` ni la clave del job. Validar sin abrir PR: `workflow_dispatch` (escanea el último commit del
-tronco).
-
-**Superficie estable**: la ruta del reusable, los nombres de sus inputs (`runner`, `permitidos`…) y el nombre del
-check `<job> / <job>` no se renombran ni se quitan; un cambio breaking es un `reusable-<job>-v2.yml` al lado con
-el viejo marcado deprecado. (No hay `CONTRACTS.yaml` en este repo: `duplicados` y `pr-review` tampoco lo tienen;
-`check-contracts.py` guarda los de los repos consumidores.)
-
-**Este repo se cablea `duplicados` y `pr-review`, y NO se cablea `alibaba-key-guard`**: su propio
-`scripts/alibaba-key-guard.py` contiene literalmente los patrones que busca (docstring + tupla `PATRONES`) y el
-job saldría rojo contra el detector — medido en DGX-625: 6 hits, todos dentro del propio script.
+**Regla de los values (INFRA-1729): un componente compartido clavado a un hostname con afinidad obligatoria tolera
+todo taint que ese nodo pueda adquirir (disk-pressure, y memory-pressure); si no, no se clava.** La escribió el
+incidente INFRA-1728 (11-12-2026): ks5-cp-3 entró en DiskPressure con su taint `node.kubernetes.io/disk-pressure:NoSchedule`
+y `argocd-repo-server` y `agentgateway-mcp`, clavados a ese hostname con `requiredDuringSchedulingIgnoredDuringExecution`
+y sin tolerarlo, se quedaron `Pending` sin alternativa — sin repo-server todas las Applications pasan a `ComparisonError`
+y las rutas MCP dan 503. La cumple `scripts/check_hostname_pin_tolerations.py` en el job de manifiestos de la CI: recorre
+manifiestos, values de chart y los `helm.values` en línea de las Applications, y falla la PR si encuentra un pin sin la
+toleración. Con afinidad PREFERIDA o sin pin no dice nada: ahí el scheduler tiene adónde moverse.
 
 ## 5. Cómo se construye aquí
 
 Una app nueva = `apps/<x>.yaml` (o `infra/<x>.yaml`) con su `Application` **y** una línea en `kustomization.yaml`
-raíz; `prune: false` en las apps normales. **Nunca** `kubectl delete` de una Application (el finalizer arrastra
+raíz. Poda (SC-7216): toda Application `automated` cuyo render genere ConfigMap o Secret con sufijo de hash va con
+`automated.prune: true` y `syncOptions: PruneLast=true`, y lo que nunca debe morir (PVC, Namespace, datos) lleva en git
+la anotación `argocd.argoproj.io/sync-options: Prune=false,Delete=false` (precedente: `frigate`); lo aplica quien añade
+el primer generator con hash, en esa misma PR. Sin generators con hash (las apps normales), `prune: false`. La deriva
+deliberada en una app `automated` se marca en git con `argocd.argoproj.io/sync-options: Prune=false` y el ticket en un
+comentario al lado; sin esa marca no es deriva deliberada.
+
+Retirar un recurso en una app con `prune: false`: se quita de git por PR y se poda con una operación de sync acotada a ese recurso (`operation.sync.prune: true` + `resources`), nunca con `prune` global ni `kubectl delete`; precedente: `hermes-despliegue poda` (SC-1574). El Secret de un ExternalSecret `Owner` se borra con su ES, aunque sea `deletionPolicy: Retain`. Lo creado a mano fuera de ArgoCD no lo poda nadie: borrado nombrado y firmado por el CTO (precedente: `galan-chat-alibaba`, DGX-634). Detalle y pasos: `nota-architect-patron-retiro-sin-mano.md` en DGX-619.
+
+**Nunca** `kubectl delete` de una Application (el finalizer arrastra
 workloads y PVC). Cambiar el `targetRevision` o `path` de una app existente (p. ej. `ai.yaml`, pinneada a un SHA con
 rollbacks comentados) es un cambio de producción: PR + revisión, y no solo merge. `docs/audit-2026-05-22*` son
-fotos históricas, no estado. Un cambio al marco de CI (§4) afecta a ~115 repos: los que llaman por `@main` lo
-sufren al instante; los que pinean por SHA no.
+fotos históricas, no estado.
 
 ## 6. Tests y validaciones
 
-En `deploy/prod` (medido 2026-10-05):
-
 ```sh
 python3 -m unittest discover -s tests -p 'test_*.py'     # contrato synapse-sre-foundation + librería ci-queue
-kustomize build .                                         # reusable-ci con kustomize_paths "."
+kustomize build .                                         # reusable-ci con kustomize_paths ". ci-queue"
+kustomize build ci-queue                                  # el exporter no cuelga del raíz: la CI lo construye aparte
 bash scripts/verify_arc_runner_render.sh
+python3 scripts/check_hostname_pin_tolerations.py          # pines de hostname vs. taints (INFRA-1729)
 python3 scripts/ci_queue_report.py --org pocharlies-org --days 7   # informe de cola (requiere gh auth)
 ```
-
-Nº de tests: 38 (medido con `unittest discover` el 2026-10-05; 23 de ellos en `tests/test_ci_queue.py`,
-herméticos, fixtures en `tests/fixtures/ci-queue/`).
-
-En `main` (medido 2026-10-06):
-
-```sh
-python3 -m unittest discover -s tests -p 'test_*.py'     # 153 tests: contratos de release, pr-review, duplicados, synapse-sre-foundation…
-python3 scripts/test-alibaba-key-guard.py                # self-check del guard (DGX-625), fixture en tmp
-python3 scripts/test-pr-agent-auth-check.py            # self-check del detector de credencial rota de PR-Agent (INFRA-620)
-python3 -m unittest tests.test_llm_review_juez tests.test_reusable_pr_review   # motor juez y un solo motor por evento (SC-2182)
-python3 scripts/test-check-contracts.py                  # reglas de contratos
-python3 scripts/check-workflow-pins.py                   # regla de pins de §4
-kustomize build .
-```
+Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/test_ci_queue.py`, 12 en
+`tests/test_ci_queue_exporter.py` y 1 en `tests/test_ci_queue_pools.py`, herméticos, fixtures en
+`tests/fixtures/ci-queue/`).
 
 ## 7. CI/CD y despliegue
 
-- `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: "."`; con
-  `synapse-sre-foundation-contract` dentro de las suites) + el job `release-contract`, que lista cada suite (`check-*.py`, los `tests/test_*.py` y desde DGX-625/INFRA-620 también
-  `scripts/test-alibaba-key-guard.py` y `scripts/test-pr-agent-auth-check.py`).
-- **Las pruebas no se repiten al fusionar** (INFRA-2316). Un repo prueba en la PR y, entero, en un solo workflow
-  nocturno (`schedule` + `workflow_dispatch`). El `push` al tronco solo construye, publica o despliega; si el despliegue
-  cuelga de la CI (`x86-host-runtime`), se prueba solo cuando el árbol fusionado no es el ya probado. Un nocturno en rojo
-  llega a Keep como `NightlyCIFailed` (`incident_notify.NIGHTLY_WORKFLOWS`, dgx-infra) y uno que deja de correr, como
-  `TrunkCIStale` (`CRITICAL_SCHEDULES`, x86 `ops-watch`): un repo nuevo con nocturno se da de alta en las dos listas.
-  `reusable-ci` acepta `ref` para que un nocturno de la rama por defecto pruebe otra rama. El `notify` de `reusable-ci`
-  no corre en un run cancelado (INFRA-2097).
+- `ci.yml` (`ubuntu-latest`, INFRA-2089): `standard` (reusable local, `kustomize_paths: ". ci-queue"`) + `synapse-sre-foundation-contract`.
 - `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
   (en `arc-k8s`).
+- **Qué va a GitHub** (INFRA-2089): las pruebas de PR y de tronco de un repo **público** sin secretos ni red de casa.
+  En ARC quedan imágenes, publicación, despliegue, secretos, LAN, `pr-review` y todo repo privado de la org (la guarda
+  `scripts/private_runners.py` vive en `main` con los reusables; ver su §4 bis).
 - **Cambiar un reusable afecta a ~40 repos a la vez**: los repos que lo llaman por `@main` lo sufren al instante; los
   que lo pinnean por SHA no (p. ej. `ai`, `dgx-synapse-mcp` → `@ac96743b…`).
 - Despliegue: merge a `deploy/prod` → app `root` sincroniza (auto) → crea/actualiza Applications. **Validación en
   producción**: `kubectl get applications -n argocd` (todas Synced/Healthy y ninguna `Unknown`); Synced ≠ funcionando
-  (`/spec/replicas` en `ignoreDifferences`).
+  (`/spec/replicas` en `ignoreDifferences`). Pendiente de ejecutar (sin kubectl).
 
 ## 8. Decisiones y trampas
 
-- **Reparto entre `atlantic` y `sauvage`** (INFRA-2156, orden de Dani): `atlantic` para lo que pide disco rápido y poca
-  CPU; `sauvage` para lo que pide mucha CPU y tolera disco lento. Una carga se lleva a `sauvage` con tolerancia
-  `role=edge` y **preferencia**, sin atadura. Lo que habla mucho con Postgres o ClickHouse gana unos 10 ms por llamada
-  allí; `sauvage` no es nodo Longhorn.
-- **`nfs-warm` desde `ubuntu`** (INFRA-2125): `ubuntu` exporta ese NFS. Un pod de `ubuntu` no monta un PVC de
-  `nfs-warm` por NFS: usa en local el directorio del PVC (bajo `/var/lib/rancher/k3s/nfs-k8s-warm`) y no hace ahí
-  escrituras grandes y sostenidas por NFS. El 26-12-2026 ese bucle colgó `nfsd` y reinició el nodo dos veces
-  (`hung_task_panic`). Los demás nodos siguen por NFS.
-- **Dos ramas, dos verdades** (§1): el documento existía solo en `deploy/prod` y el marco de CI solo en `main`
-  (medido 06-10-2026). Un PR a `main` no despliega nada; un merge a `deploy/prod` no publica ningún reusable. Tras
-  el merge de este documento, llevarlo también a `deploy/prod` (PR aparte, inocuo para ArgoCD).
 - Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
-- Herramientas del CI (INFRA-2315): la imagen `homelab/ci-runner` (`dgx-infra/ci/runner/Dockerfile`) trae
-  PostgreSQL 17, make, g++, kustomize, kubeconform y yamllint. Lo que se repita y pese con apt o curl va a la imagen;
-  en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` no instala make y g++ si ya
-  están, y baja kustomize, kubeconform y yamllint (los tres) si falta uno o cambia su versión.
 - README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
-- `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`, `opencode`… tienen su
+- `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
 - `2026-08-14` · postmortem «renombrado y guerras del controlador» (`docs/postmortem-20260814-…md`): dos controladores
   peleando por el mismo recurso; leer antes de renombrar Applications.
 - `bootstrap/app-of-apps.yaml` es el arranque manual del `root`; no se aplica en el día a día.
-- La lista de pools válidos de runners = los `runnerScaleSetName` de `infra/arc.yaml` + los extras declarados en
-  `ci-queue/ci_queue.py` (`EXTRA_POOLS`, p. ej. `x86-hermes`); fuente única, no se copia en ningún otro sitio.
+- Versión de actions-runner (INFRA-2055): la sube Dependabot a diario (`.github/dependabot.yml` en `main`, PR contra
+  `deploy/prod`). Por eso los values de `infra/arc.yaml` van en `valuesObject` (no lee `values: |`). Los tests no fijan
+  versión. La imagen `ci-runner` de Harbor no la sube Dependabot: se reconstruye desde `dgx-infra` y se pinea a mano.
+- La lista de pools ARC válidos = los `runnerScaleSetName` de `infra/arc.yaml`; fuente única, no se copia en ningún
+  otro sitio. Los runners autoalojados (x86, x86-hermes, nexus-mac…) no están en la lista: el exporter los reconoce
+  por `self-hosted` en el `runs-on` del job (`ci_queue.classify_job`, INFRA-1056).
+  Excepción mecánica: el exporter monta `ci-queue/pools.txt`, copia DERIVADA (kustomize no lee ficheros fuera de
+  su raíz); `tests/test_ci_queue_pools.py` falla si diverge de `infra/arc.yaml` y su mensaje trae el comando. Al
+  cambiar un pool, desde la raíz del repo:
+  `{ head -3 ci-queue/pools.txt; grep -E '^\s*runnerScaleSetName:' infra/arc.yaml; } > ci-queue/pools.txt.new &&
+  mv ci-queue/pools.txt.new ci-queue/pools.txt`.
+- `arc-k8s-atlantic` (2026-11-15): segundo scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s]`; atiende el
+  mismo `runs-on: arc-k8s` que `arc-k8s` pero fijado a atlantic con `maxRunners: 0` y `minRunners: 0` (8 y 0 al
+  crearlo, 4 y 4 hasta el 2026-12-22; los otros 24 van en `arc-k8s`, que excluye atlantic y, desde el 2026-11-16, también sauvage: solo x86;
+  desde el mismo día hay además `arc-k8s-sauvage`, ver más abajo). Ningún job pide el nombre `arc-k8s-atlantic`:
+  está en `ci-queue/pools.txt` solo porque la lista se deriva de todos los `runnerScaleSetName`. El template de los dos
+  debe ser idéntico (lo vigila `tests/test_arc_k8s_atlantic.py`).
+- sauvage NO es elegible para `arc-k8s` (2026-11-16, INFRA-1397): `arc-k8s` no tolera `role=edge` ni lo prefiere. La
+  re-admisión del 2026-11-15 saturó su md3 (HDD, RAID sda/sdb): 24 arranques en frío a la vez llevaron la utilización
+  de ~30 % a 100 % y el iowait de 1 % a 26-31 % en 10 min; la media de 7 días con la que se decidió midió el nodo sin
+  runners. Con `arc-k8s` solo en x86 y `arc-k8s-atlantic` solo en atlantic, los pods que no caben esperan en Pending
+  (aceptado). `scripts/verify_arc_runner_render.sh` y `tests/test_arc_k8s_atlantic.py` fijan esa política.
+- `arc-k8s-sauvage` (2026-11-16, INFRA-1397): tercer scale set de `infra/arc.yaml` con `scaleSetLabels: [arc-k8s-light]`,
+  fijado a sauvage con `maxRunners: 16` (12 hasta el 2026-12-28, INFRA-2296; 14 hasta el 2026-12-26, INFRA-2134) y `minRunners: 16` (INFRA-2314, 2026-12-28: todas siempre calientes, antes 0 y cada trabajo pagaba 12-53 s de arranque; `limits.cpu` 8, antes 2, con el request en 100m para ceder ante los servicios del nodo) (el tope lo pone la memoria; desde el 2026-12-26, INFRA-2107, el runner pide 2 GiB, límite 8, para que el pico con pods Terminating quede por debajo del 85 % pedido; antes 83,5 % pedida y 4,25 GiB de pico real por runner; 11 hasta el 2026-12-25, INFRA-2073; 10 hasta el 2026-12-24; 3 hasta el 2026-12-22: el md3 de sauvage es un HDD y 24
+  arranques en frío a la vez lo llevaron al 89-100 % de utilización; con los volúmenes en RAM el tope lo pone la memoria). Junto a `arc-k8s-sauvage-docker` y `arc-k8s-despliegue` es el único que tolera `role=edge`. Desde
+  el 2026-12-28 (INFRA-2296) son 24 plazas (20 desde el 2026-12-24 y 25, INFRA-1996 e INFRA-2073): 0 atlantic + 3 x86 (`minRunners: 3`, desde INFRA-2325; para los trabajos pesados y la red
+  de casa) + 16 sauvage (solo ligeras, sin daemon de Docker) + 5 sauvage con Docker; los ligeros piden `arc-k8s-light`. Diseño del
+  2026-11-16, 31 plazas del `runs-on: arc-k8s`: 4 `arc-k8s-atlantic` (`minRunners: 4`) + 24 `arc-k8s` (solo x86,
+  `minRunners: 2`) + 3 `arc-k8s-sauvage` (`minRunners: 0`). Medido 00:06-00:22 CET del 2026-11-16 con 8 / 24 / 8:
+  atlantic al 96-99 % de CPU (sus 8 runners ocupados usaban ~15,6 cores; el pod de sesiones quiere ~8 y solo tiene 500m de
+  request, así que con contención —CPU pressure 88 %— pierde; los requests de CPU de atlantic ya están al 99 %, así
+  que subir el suyo exige mover algo) y md3 de sauvage al 78 % con 6 runners y al 98-100 % con 8 (iowait hasta
+  el 15 %, base 26-29 %): de ahí 4 y 3. Como `arc-k8s-atlantic`, está en `ci-queue/pools.txt` solo porque la lista se
+  deriva de todos los `runnerScaleSetName`. Sauvage
+  registra solo `arc-k8s-light` y no tiene Docker (INFRA-2080): sin initContainers ni `DOCKER_HOST`; `work` y `/tmp` van
+  en RAM (INFRA-1906). `arc-k8s-light` lo sirven también `arc-k8s` y `arc-k8s-atlantic`, que sí tienen dind, así que un
+  job que use `docker`, `container:`, `services:`, una action de tipo Docker o `engine: pr-agent` pide `arc-k8s`; con la
+  etiqueta ligera fallaría solo al caer en sauvage. `arc-k8s` y `arc-k8s-atlantic` comparten template (lo vigila
+  `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker, con `limits.cpu` 8 y 2 GiB de request de memoria (`tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
+  antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
+- `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
+  `maxRunners: 5` (2 hasta el 2026-12-28, INFRA-2325), `minRunners: 0`, fijado a sauvage. `work`, `/tmp`, `/var/lib/docker` y los externals van en RAM: el
+  md3 no aguanta otro dind. `/tmp` es tmpfs de 4 GiB (INFRA-2194; con 1 GiB fallaban jobs de `arc-k8s` que piden 2, que en
+  ubuntu usan disco). Plazas: 3 x86 + 16 sauvage ligero + 5 sauvage Docker = 24. INFRA-2325 movió 3 de x86 porque ubuntu
+  pasaba del 90 % de CPU el 52 % de 6 h (indicador 1 de INFRA-2070); el `dind` pide 1 GiB (antes 4) para que las 5 plazas
+  dejen sauvage en torno al 85 % de memoria pedida. **Indicador a vigilar: el 2 de
+  INFRA-2070 (RAM disponible de sauvage, umbral 15 %)**; antes de subir el tope, medir ese mínimo con el pool lleno.
+  Su egreso al clúster lo da `arc-k8s-cluster-egress` (k8s-infra `networking/arc-runners`), por nombre de scale set.
+- `arc-k8s-despliegue` (2026-12-28, INFRA-2307): 2 plazas reservadas para publicar y desplegar, fuera de las 24 de las
+  pruebas; `minRunners: 2` y `maxRunners: 2` (siempre calientes), en sauvage, sin Docker y con `work` y `/tmp` en RAM. La
+  única etiqueta es su nombre. Lo piden `deploy.yml` de x86-host-runtime y `publicar-version.yml` y
+  `pin-harness-ref.yml` de charlies-harness; un job de pruebas no lo pide nunca, y uno que necesite Docker no cabe. Su
+  egreso (SSH al x86) lo da `arc-k8s-cluster-egress`, por nombre de scale set.
+- Prioridad atlantic > x86 > sauvage en `runs-on: arc-k8s` (2026-11-16): ARC y GitHub no tienen una prioridad explícita
+  entre scale sets que comparten etiqueta. Se aproxima con runners calientes y registrados (`min == max` en atlantic,
+  `min` 3 en x86; sauvage, que solo registra `arc-k8s-light`, tiene `min == max` 16 desde INFRA-2314; en atlantic min = max = 0 desde el 2026-12-22): GitHub da los jobs en cola a los runners libres ya
+  registrados, así que atlantic atiende
+  primero; con todos ocupados, el desbordamiento va al listener que adquiere el job, sin orden garantizado. Riesgo
+  conocido: la memoria en requests de x86 estaba al 97 % y el 2026-11-15 cabían ~14-16 runners de `arc-k8s`; los pods
+  por encima quedan Pending (los requests no se tocaron).
+- Forks de repos públicos (INFRA-1994): los scale sets de organización (`arc-k8s`, `-atlantic`, `-sauvage`, `-despliegue`, `arc-manifestguard`) montan el hook `ACTIONS_RUNNER_HOOK_JOB_STARTED` del ConfigMap `arc-hook-fork` (k8s-infra `platform/arc/hook-fork.yaml`), que mata el job de un PR de fork; `tests/test_arc_fork_hook.py` impide un scale set de organización sin él. Si el ConfigMap falta, el pod del runner no arranca.
+- Límite del exporter de cola (`ci-queue/exporter.py`): `status=queued` solo lista runs SIN ningún job arrancado;
+  un job con label sin pool dentro de un run cuyos otros jobs ya corren es invisible. «En cola» se decide por el
+  `status` del job, no por `started_at` (la API lo rellena en jobs que nunca tuvieron runner).
 - La API de runs de la org (`GET /orgs/{org}/actions/runs`) responde 404 con token de usuario sin permisos de
   admin de Actions: la medición recorre repos (`ci-queue/ci_queue.py`). Con ~6000 runs/semana y 5000 llamadas/h
   de cuota, el diagnóstico de 7 días mide los runs rápidos con `run_started_at` — **aproximación a la baja**
   (un job `needs` o de otro pool dentro de un run rápido no se ve). Los asserts C1/C5 y las ventanas
   `--since/--hours` activan `exact=True`, que pide la API de jobs para todos los runs (~1700 llamadas para 48 h).
-- El guard de Alibaba es **CI**: no toca el cluster. La pieza Kyverno (`ClusterPolicy`, DGX-626) vive en
-  `k8s-infra-pocharlies/platform/kyverno/policies.yaml` y es la que cubre lo creado a mano.
+- `apps/ai-lab.yaml` (DGX-689): laboratorio de dgx3, FUERA del árbitro de cómputo. Application aparte de `ai` (que lleva los hooks del árbitro): renderiza solo `lab/` de `k8s-ai-pocharlies`, pinneada a un SHA de fusión, sin hooks y con `ignoreDifferences` de `/spec/replicas` solo en `qwen4-lab` (parche de `kustomization.yaml`, DGX-2132: esas réplicas las pone el eje `dgx3_mode`; lo demás del lab solo entra por PR; el panel rechaza el `power` sobre `ai-lab`). `prune: true` en su namespace, que lleva el PV `hf-cache-dgx1-lab-ro` y su PVC (NFS de solo lectura desde dgx1, `Retain`; un prune los retira sin perder datos). Desde DGX-690 `lab/` lleva dos fases: un Job sin GPU de preparación y el Deployment `qwen38-lab` (fase B). Desde DGX-759 (SHA `aa29a9f4`, k8s-ai#135, sobre #134 y #132) arranca con el brazo `hybrid` (el checkpoint FP8 de producción, que la imagen `fc120ece` carga con la edición `FP8_PB_WO` de k8s-ai#129; `replicas: 1`) con KV de 13 GiB, el vigilante de memoria de `serve.sh` cortando con `MemAvailable < 3 GiB` durante 5 lecturas y el MTP de MiaAI (calendario `[[1,4,3],[5,8,1]]`, borrador `greedy`, reducción argmax, vocabulario de 47.172 ids): los pesos del `hybrid` de su copia local en el NVMe de dgx3 (`/srv/ai-lab/models/qwen38fn-mtp-nvidia-fp8-hybrid-7b719225`; ya no por NFS-RDMA desde dgx1, el worker del residente) y la tabla PLE del híbrido ya construida allí por el Job `qwen38-lab-prepare-hybrid`, que sigue leyendo el NFS `hf-cache-dgx1-lab-ro` (INFRA-785), declarado como respaldo; sin guard del SAI (`UPS_GUARD=0`: dgx3 fuera del SAI); la GMU del lab es 0,05 (`--gpu-memory-utilization`), solo la puerta de arranque, que cumple con la cache de la PLE llena (con 0,769 el motor rebotaba al arrancar), sin cambiar el KV ni la memoria real. El primer arranque del `hybrid` con la edición `FP8_PB_WO` no está medido en GPU. Marcha atrás (la única): un PR que devuelve `targetRevision` a `08d44ce8` (el mismo `hybrid` con GMU 0,769) o a `19a0591f` (apagado, `replicas: 0`; no borra nada más). La `source` solo admite `repoURL`, `targetRevision` y `path` (sin `kustomize`). Retirar la carga (Job y Deployment) = PR que vacía `lab/`. Retirar la Application misma = PR que quita `apps/ai-lab.yaml` y su línea en `kustomization.yaml` + poda acotada de `root` sobre `Application/ai-lab` (`operation.sync.prune: true` + `resources`, patrón de §5, precedente `hermes-despliegue poda`): `root` tiene `prune: false` y sin esa poda la Application se queda para siempre. El finalizer arrastra el Pod y el Namespace, no el hostPath `/srv/ai-lab`. Nunca `kubectl delete application`.
 
-Última verificación contra el código: 2026-10-01 · f2a8ce0 (`deploy/prod`, SC-1426) y 2026-10-06 · superconjunto
-DGX-625 sobre `origin/main` (mediciones de ramas por `devops` con `kubectl` + índices de checkout; re-verificar
-tras el merge).
+Última verificación contra el código: 2026-10-06 · a5698db (origin/deploy/prod)

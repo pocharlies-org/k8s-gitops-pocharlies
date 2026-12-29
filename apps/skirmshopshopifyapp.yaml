@@ -18,10 +18,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: skirmshop
+  # SC-7216 (ARCHITECTURE.md §5): el render lleva ConfigMaps con sufijo de hash; ArgoCD poda el viejo al final de la sync.
   syncPolicy:
     automated:
       selfHeal: true
-      prune: false
+      prune: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - PruneLast=true

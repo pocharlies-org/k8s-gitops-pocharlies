@@ -1,10 +1,20 @@
 # ArgoCD — single-replica homelab install
 global:
-  domain: argocd.lan.e-dani.com
-  # On the ks5 (OVH) HA control-plane pool, not ubuntu — ArgoCD is the GitOps
-  # brain and must survive a ubuntu (home node) failure. Was hostname:ubuntu.
+  domain: argocd.e-dani.com
+  # Pin the control plane to the ks5-nvme pool (ks5-cp-1/2/3): NVMe-backed.
+  # A single-hostname pin is unsafe here — the chart merges global.nodeSelector with the
+  # live objects' existing keys, so hostname + node-pool intersect to zero nodes.
   nodeSelector:
     node-pool: ks5-nvme
+  # SC-7678 (11-12-2026): los tres ks5-cp llevan node-role.kubernetes.io/control-plane:NoSchedule
+  # desde INFRA-1546. El taint no desaloja lo que ya corre, así que los pods vivos de ArgoCD
+  # arrancaron antes; sin esta toleration el siguiente reinicio de cualquiera de ellos queda
+  # Pending. El ClusterPolicy Kyverno `control-plane-toleration-allowlist` la inyecta hoy en
+  # todo pod con node-pool=ks5-nvme; se declara aqui para no depender de esa mutacion.
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
 
 dex:
   enabled: false   # SSO via Authelia ForwardAuth
@@ -12,8 +22,70 @@ dex:
 configs:
   params:
     server.insecure: "true"   # TLS termination at Traefik
+    # SC-5383: en Argo CD v3 la salud por recurso vive en Redis (appTree) y el CR no la
+    # guarda; el panel de Kubernetes del dashboard (GET /api/cluster/argocd/<app>/tree)
+    # la lee del CR, así que la pedimos persistida. ~127 apps pequeñas: coste etcd ínfimo.
+    controller.resource.health.persist: "true"
   cm:
     application.instanceLabelKey: argocd.argoproj.io/instance
+    # SC-2822: los kustomize del repo pueden traer helmCharts (platform/keycloak-sso).
+    # Sin esto ArgoCD falla con "must specify --enable-helm".
+    kustomize.buildOptions: --enable-helm
+    # DGX-626: ArgoCD v3 trae health built-in para batch/CronJob (Degraded si
+    # lastSuccessfulTime < lastScheduleTime) y ese estado hace fallar la operacion de
+    # sync de la app en cualquier ola (INFRA-477 company-dreaming; DGX-626
+    # keycloak-role-drift, detector que falla a proposito). La visibilidad de un
+    # CronJob que falla es la regla K8sCronJobFailed (topic Crons), no el health de ArgoCD.
+    # La clave va como group_Kind (batch_CronJob): la `/` no es valida en una clave de ConfigMap.
+    # SC-2082: el script TIENE que acabar en `return health`. Sin el, devuelve nil, ArgoCD lo
+    # lee como un health vacio (ni Healthy ni Degraded) y toda operacion de sync multi-paso
+    # (la que lleva un hook PostSync) se queda en Running para siempre en
+    # "waiting for healthy state of batch/CronJob/..." (litellm y k8s-infra, 12 h).
+    resource.customizations.health.batch_CronJob: |
+      health = {
+        status = 'Healthy',
+        message = 'CronJob: no gatea el sync; visibilidad via K8sCronJobFailed (topic Crons)'
+      }
+      return health
+    # SC-4482: misma clase de defecto que SC-2082 pero con Job. Una Job con
+    # spec.suspend=true reporta health Suspended y la operacion de sync se queda
+    # en Running para siempre "waiting for healthy state of batch/Job/..."
+    # (company-crm: el pin de imagen recrea la Job de import suspendida con
+    # Replace=true y el sync de 2026-11-03 18:53 llevo 30 min colgado; la
+    # anotacion argocd.argoproj.io/ignore-healthcheck que puso SC-1771 no es
+    # una funcion de ArgoCD, no hacia nada). Con esta lua la anotacion pasa a
+    # ser real: solo las Jobs suspendidas CON la anotacion reportan Healthy y no
+    # gatean el sync; las demas Jobs conservan el comportamiento de siempre
+    # (Progressing mientras corren, Healthy al Complete, Degraded al Failed).
+    # Como en SC-2082, el script devuelve SIEMPRE un health con status.
+    # INFRA-1765 (13-12): la anotacion cubre tambien la Job EN CURSO. Un importador
+    # largo (hindsight-importador-gmail-alpha, ~24 h) dejaba la operacion de sync
+    # de su app en Running toda la carga ("waiting for healthy state of
+    # batch/Job/..."), bloqueando cualquier otro cambio de la app. Con la anotacion,
+    # suspendida o corriendo = Healthy; Failed sigue siendo Degraded y Complete,
+    # Healthy. Sin la anotacion, nada cambia.
+    resource.customizations.health.batch_Job: |
+      health = { status = 'Progressing', message = 'Job: esperando finalizacion' }
+      if obj.status ~= nil and obj.status.conditions ~= nil then
+        for i, condition in ipairs(obj.status.conditions) do
+          if condition.type == 'Failed' and condition.status == 'True' then
+            health = { status = 'Degraded', message = condition.message }
+            return health
+          end
+          if condition.type == 'Complete' and condition.status == 'True' then
+            health = { status = 'Healthy', message = condition.message }
+            return health
+          end
+        end
+      end
+      if obj.metadata.annotations ~= nil
+          and obj.metadata.annotations['argocd.argoproj.io/ignore-healthcheck'] == 'true' then
+        health = {
+          status = 'Healthy',
+          message = 'Job suspendida o en curso a proposito (ignore-healthcheck): no gatea el sync'
+        }
+      end
+      return health
     timeout.reconciliation: 60s
     statusbadge.enabled: "true"
 
@@ -26,12 +98,55 @@ server:
 
 repoServer:
   replicas: 1
+  # INFRA-927 (23-10-2026): la liveness `healthz?full=true` con timeout 1s y
+  # failureThreshold 3 mataba el pod en ráfagas de GenerateManifest sobre un
+  # cp saturado (ks5-cp-2 al 122% de CPU): 78 reinicios en 7 días, exit 0
+  # «clean shutdown» tras el kill del kubelet, y con él caían las manifest
+  # generations de TODAS las Applications (ComparisonError). El proceso estaba
+  # sano (logs normales, cache hits). Uso real medido 7 d en VictoriaMetrics:
+  # p95 ~0.09 cores, máximo ~200 Mi — no es capacidad, es tolerancia de la
+  # probe y falta de requests. Por eso: timeout 8s / failureThreshold 6 en
+  # liveness (~60 s de tolerancia) y 5s / 6 en readiness; requests para que
+  # el scheduler vea su peso (misma lección que el controller, 2026-08-15) y
+  # límite de memoria, que además pide Kyverno (require-memory-limit).
+  # Sin réplicas extra ni --parallelismlimit: la capacidad no es la causa.
+  livenessProbe:
+    timeoutSeconds: 8
+    failureThreshold: 6
+  readinessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 6
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # SC-7678 (11-12-2026): fuera el pin declarativo a ks5-cp-3 que puso INFRA-171 para
+  # repartir CPU. Con cp-3 en DiskPressure (taint node.kubernetes.io/disk-pressure:NoSchedule,
+  # 09:56Z) el nodeAffinity dura dejó el repo-server Pending 38 min y con él todo GitOps:
+  # sin repo-server no hay render y ninguna Application sincroniza ni se auto-repara.
+  # Se borra el bloque affinity entero, no solo el nodeAffinity: la podAntiAffinity que
+  # INFRA-171 declaró a mano es idéntica a la que produce el preset
+  # global.affinity.podAntiAffinity=soft del chart (helper argo-cd.affinity), así que el
+  # render no cambia más que en el pin. El reparto de CPU entre cp-1/2/3 es del scheduler.
 
 applicationSet:
   replicas: 1
 
 redis:
   enabled: true
+  # Pinned to Harbor mirror (Kyverno restrict-image-registries):
+  # mirrored from ecr-public.aws.com/docker/library/redis:8.2.3-alpine
+  image:
+    repository: harbor.lan.e-dani.com/homelab/redis
+    tag: 8.2.3-alpine
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 controller:
   replicas: 1
@@ -39,7 +154,237 @@ controller:
     enabled: true
   resources:
     requests:
-      cpu: 100m
+      # 2026-08-15: 100m -> 400m. Pedia 100m con un p95 de 825m y picos de
+      # 287m en reposo: el scheduler no veia su peso en nodos al 92-98% de
+      # requests. Sin cpu limit, como estaba.
+      # 2026-09-13 (INFRA-42): 400m -> 800m. p95 14d 843m (medicion sre,
+      # comentario 12299 en INFRA-42): seguia infra-dotado. Subida EN SITIO
+      # en ks5-cp-3: moverlo desplazaría 843m de uso real a un cp-1 que ya
+      # pinó 5934m reales.
+      cpu: 800m
       memory: 256Mi
     limits:
       memory: 2Gi
+
+# 29-09-2026 (Dani): ArgoCD entra a Keep, como Alertmanager — no directo al agente. La cadena es
+# ArgoCD/Alertmanager -> Keep -> Aurora (RCA) -> perfil sre-devops de Hermes. Keep las correla
+# (regla argocd-app-degraded, k8s-observability-pocharlies) y el RCA llega al agente desde Keep.
+# Evento genérico nativo de Keep (POST /alerts/event, cabecera X-API-KEY). La key es la de ingesta
+# (rol webhook) de Alertmanager y la trae el ExternalSecret argocd/notifications-externalsecret.yaml
+# (por eso el chart no crea el Secret). `fingerprint` en hex: el despacho a Aurora quita todo lo que no
+# sea hex. Solo dos triggers, suscritos por defecto para todas las apps.
+notifications:
+  secret:
+    create: false
+  notifiers:
+    service.webhook.keep: |
+      url: http://keep-backend.monitoring.svc.cluster.local:8080
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: X-API-KEY
+          value: $keep-api-key
+    # SC-2958·D7: sincronizaciones correctas hacia el gateway de Synapse (Service interno, no la URL pública).
+    # La cabecera es la que lee el proveedor `argocd` del gateway (X-Synapse-ArgoCD-Token).
+    service.webhook.synapse: |
+      url: http://synapse-gateway.synapse.svc.cluster.local:18790/webhooks/argocd
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: X-Synapse-ArgoCD-Token
+          value: $synapse-argocd-token
+  templates:
+    # SC-2958·D7: el adaptador lee `repo`/`repos` (fuente única o multi-source) y `revisions`; `revision` sale vacía en multi-source.
+    template.synapse-deployed: |
+      webhook:
+        synapse:
+          method: POST
+          body: |
+            {"app": {{ .app.metadata.name | toJson }},
+             "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}""{{ end }},
+             "repos": [{{ range $i, $s := .app.spec.sources }}{{ if $i }}, {{ end }}{{ $s.repoURL | toJson }}{{ end }}],
+             "revision": {{ .app.status.sync.revision | toJson }},
+             "revisions": {{ .app.status.sync.revisions | toJson }},
+             "finishedAt": {{ .app.status.operationState.finishedAt | toJson }}}
+    template.keep-sync-failed: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDSyncFailed",
+             "fingerprint": {{ printf "argocd/%s/sync-failed" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "firing", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "Sync fallido de %s: %s" .app.metadata.name .app.status.operationState.message | toJson }}}
+    template.keep-health-degraded: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDAppDegraded",
+             "fingerprint": {{ printf "argocd/%s/degraded" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "firing", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "%s Degraded: %s" .app.metadata.name .app.status.health.message | toJson }}}
+    # (SC-5223) Las dos alertas anteriores no tenían camino de vuelta: ArgoCD solo avisaba del fallo y
+    # NADA las resolvía en Keep. La alerta se quedaba `firing` para siempre (medido: ArgoCDSyncFailed de
+    # k8s-infra llevaba firing desde el 24/10 con el sync ya verde), la regla `argocd-app-degraded`
+    # (create_on: any) solo crea un incidente en el TRANSICIONAMIENTO a firing, y ops-watch solo reacciona
+    # a incidentes FIRING → 36 h de sync fallando (08/11 20:13 → 10/11 08:14) sin incidente, sin Request y
+    # sin acción (SC-5217). Estas dos plantillas, con la MISMA fingerprint, cierran la alerta en el sync
+    # correcto: el sensor se rearma y el siguiente fallo vuelve a ser una transición con incidente.
+    template.keep-sync-failed-resolved: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDSyncFailed",
+             "fingerprint": {{ printf "argocd/%s/sync-failed" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "resolved", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "Sync de %s completado (resuelto por ArgoCD)" .app.metadata.name | toJson }}}
+    template.keep-health-degraded-resolved: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDAppDegraded",
+             "fingerprint": {{ printf "argocd/%s/degraded" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "resolved", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "%s Healthy (resuelto por ArgoCD)" .app.metadata.name | toJson }}}
+    # (SC-5453) App OutOfSync sin sync automático: git cambió y nada lo va a aplicar
+    # (no se auto-cura). Es la deriva que SC-5448 dejó pasar 3 días: una app pausada a
+    # mano con pods sanos era invisible para ops-watch, que solo trataba "sync fallido
+    # o Degraded" (SC-5451). La correla la regla argocd-app-sync-paused (prefijo PAUSA,
+    # k8s-observability-pocharlies). Mismo patrón de fingerprint que las de arriba.
+    template.keep-sync-paused: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDAppSyncPaused",
+             "fingerprint": {{ printf "argocd/%s/sync-paused" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "firing", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "%s OutOfSync sin sync automatico (automated apagado): no se auto-cura" .app.metadata.name | toJson }}}
+    # Resuelve la anterior (misma fingerprint) cuando la app vuelve a Synced o se le
+    # re-ponen el automated: la condicion de pausado deja de darse.
+    template.keep-sync-paused-resolved: |
+      webhook:
+        keep:
+          method: POST
+          path: /alerts/event
+          body: |
+            {"name": "ArgoCDAppSyncPaused",
+             "fingerprint": {{ printf "argocd/%s/sync-paused" .app.metadata.name | sha256sum | trunc 16 | toJson }},
+             "status": "resolved", "severity": "warning", "source": ["argocd"],
+             "app": {{ .app.metadata.name | toJson }},
+             "labels": {"app": {{ .app.metadata.name | toJson }}, "sync": {{ .app.status.sync.status | toJson }}, "health": {{ .app.status.health.status | toJson }},
+                        "repo": {{ with .app.spec.source }}{{ .repoURL | toJson }}{{ else }}"multi-source"{{ end }}, "revision": {{ .app.status.sync.revision | toJson }}},
+             "url": {{ printf "%s/applications/%s" .context.argocdUrl .app.metadata.name | toJson }},
+             "description": {{ printf "%s sync automatico restaurado o Synced (resuelto por ArgoCD)" .app.metadata.name | toJson }}}
+  triggers:
+    trigger.on-sync-failed: |
+      - description: El sync de la app ha fallado
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+        send: [keep-sync-failed]
+    # SC-7272: `e-dani.com/compute-paused` la escribe compute_mode.py (dgx-infra) mientras el árbitro de
+    # compute no está ready: anotación presente = Degraded de ventana de pausa, no se avisa. El env del
+    # motor es el Application SIN tipar (`"app": obj`, un map[string]any: argo-cd
+    # util/notification/settings/settings.go), donde una clave ausente vale nil y una app sin ninguna
+    # anotación panica al indexar — de ahí las dos clausulas nil. Lo guarda
+    # tests/test_argocd_notifications_resolved.py.
+    trigger.on-health-degraded: |
+      - description: La app está Degraded
+        when: app.status.health.status == 'Degraded' and (app.metadata.annotations == nil or app.metadata.annotations["e-dani.com/compute-paused"] == nil or app.metadata.annotations["e-dani.com/compute-paused"] == "")
+        send: [keep-health-degraded]
+    # SC-2958·D7: sync correcto con salud Healthy. `oncePer` cubre `revision` y `revisions`: en multi-source `revision` sale vacía
+    # y el dedup de notifications-engine (state.go:27) usaría una clave vacía. `?? ""` evita el "<nil>" de fmt (service.go:99).
+    # INFRA-1701: pide además `sync.status == 'Synced'`. Sin esa clausula el trigger se cumple también en el
+    # OutOfSync (la última operación sigue en Succeeded y la salud en Healthy), así que en una app de sync manual
+    # (synapse, synapse2) el merge consume la clave `oncePer=revision` con un aviso OutOfSync y el sync de IT a esa
+    # misma revisión queda deduplicado: el item de Orca que espera el sync nunca se despierta (medido 07-12, 4e58097b).
+    # Añadir la clausula solo estrecha el `when`, nunca lo ensancha: el número de avisos por revisión no sube (SC-5223/SC-7476).
+    trigger.on-deployed: |
+      - description: Sincronización correcta y app Healthy
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy' and app.status.sync.status == 'Synced'
+        oncePer: (app.status.sync.revision ?? "") + join(app.status.sync.revisions ?? [], ",")
+        send: [synapse-deployed]
+    # (SC-5223) Resuelve en Keep las dos alertas de fallo (mismas fingerprints) en cada sync correcto con
+    # salud Healthy. `oncePer` es `finishedAt`, no la revision: un fallo y su reintento verde sobre la MISMA
+    # revision deben volver a enviar el `resolved` (con la revision como clave, notifications-engine (state.go:27)
+    # se la tragaría y la alerta quedaría firing para siempre — justo el bug medido).
+    trigger.on-sync-resolved: |
+      # El description va ENTRECOMILLADO: con el `: ` de dentro sin comillas, el YAML del trigger no
+      # parsea y el notifications-controller deja de cargar TODOS los triggers (medido 10-11: se quedó
+      # sin alertado ni de firing). Lo guarda tests/test_argocd_notifications_resolved.py.
+      - description: "Sync correcto y app Healthy: resuelve las alertas de ArgoCD de la app en Keep"
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy'
+        oncePer: app.status.operationState.finishedAt ?? ""
+        send: [keep-sync-failed-resolved, keep-health-degraded-resolved]
+    # (SC-5453) App OutOfSync con el sync automatico APAGADO (spec.syncPolicy.automated
+    # ausente): git cambio y nada lo aplicara. Es la firma de la deriva de SC-5448
+    # (agentjake-chrome pausada a mano por una sesion de depuracion, 3 dias sin aviso).
+    # LIMITACION medida: las notificaciones de ArgoCD no leen git, asi que no pueden
+    # distinguir "pausada a mano" de "declara sync manual a proposito". Se excluyen por
+    # nombre las apps que DEclaran sync manual y estan OutOfSync por diseno: `root`
+    # (app-of-apps, se sincroniza a mano), `shopify-back-in-stock` (en apps-disabled,
+    # git no declara automated) y `synapse` (cutover operator-gated: apps/synapse.yaml
+    # declara sync manual a proposito, asi que cada cutover lo deja OutOfSync esperando
+    # al operador y abria un PAUSA falso). synapse2 entra por INFRA-1679: es la sucesora de
+    # synapse y sigue operator-gated (SC-5755), asi que cada merge a deploy/prod le abria un
+    # PAUSA falso que se auto-resolvia (SC-6589, SC-6958). `ai` (el residente) es sync manual de una
+    # persona desde DGX-2403: cada pin la deja OutOfSync hasta ese sync. Si se anade otra app de sync manual
+    # y OutOfSync, hay que anadirla aqui o darle automated; lo guarda
+    # tests/test_argocd_notifications_resolved.py.
+    trigger.on-sync-paused: |
+      - description: "App OutOfSync sin sync automatico: no se auto-cura (deriva)"
+        when: app.status.sync.status == 'OutOfSync' and app.spec.syncPolicy.automated == nil and app.metadata.name != 'root' and app.metadata.name != 'shopify-back-in-stock' and app.metadata.name != 'synapse' and app.metadata.name != 'synapse2' and app.metadata.name != 'ai'
+        oncePer: app.status.sync.revision ?? ""
+        send: [keep-sync-paused]
+    trigger.on-sync-paused-resolved: |
+      # Resuelve el pausado (misma fingerprint) cuando la app vuelve a Synced o se le
+      # re-pone el automated. No excluye root/shopify: un resolved sobre una fingerprint
+      # que nunca disparo es un no-op en Keep.
+      - description: "Sync automatico restaurado o app Synced: resuelve el pausado en Keep"
+        when: app.status.sync.status == 'Synced' or app.spec.syncPolicy.automated != nil
+        oncePer: app.status.sync.revision ?? ""
+        send: [keep-sync-paused-resolved]
+    trigger.on-deleted: |
+      # (SC-7124) Al borrar una app no hay quien emita el resolved: los otros dos triggers piden
+      # app Synced, automated restaurado o un Succeeded, y una app borrada no cumple ninguno. La
+      # alerta queda firing en Keep para siempre (medido con sc7120-rid-test, Request SC-7124).
+      # Un resolved sobre una fingerprint que nunca disparó es un no-op en Keep, así que se envían
+      # los tres sin mirar qué llegó a arder.
+      # LIMITACION: solo dispara si la app lleva resources-finalizer.argocd.argoproj.io; sin él
+      # desaparece del informer antes de que el controller la vea (notifications-engine controller.go:298).
+      - description: "App borrada del cluster: resuelve en Keep sus alertas de ArgoCD"
+        when: app.metadata.deletionTimestamp != nil
+        oncePer: app.metadata.name
+        send: [keep-sync-failed-resolved, keep-health-degraded-resolved, keep-sync-paused-resolved]
+  subscriptions:
+    - recipients: [keep]
+      triggers: [on-sync-failed, on-health-degraded, on-sync-resolved, on-sync-paused, on-sync-paused-resolved, on-deleted]
+    - recipients: [synapse]
+      triggers: [on-deployed]

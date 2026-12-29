@@ -1,0 +1,216 @@
+# Harbor -- valores para GitOps. NO es la salida literal de `helm get values`.
+#
+# POR QUE DIVERGE: el chart de Harbor GENERA secretos aleatorios en cada render
+# (`randAlphaNum`, `genCA`, `htpasswd`). Con `helm upgrade` eso no se nota porque
+# el chart hace un `lookup` del secret vivo y reusa su valor
+# (`harbor.secretKeyHelper`). ArgoCD renderiza con `helm template` SIN acceso al
+# cluster: el lookup sale vacio y cae al random. Sin las opciones de abajo, CADA
+# sync generaria secretos nuevos, romperia la autenticacion entre core, registry
+# y jobservice, y rodaria los tres Deployments por el cambio de `checksum/secret`.
+#
+# Las 8 opciones `existingSecret*` apagan las 8 fuentes de aleatoriedad. Los
+# valores salen de Vault via ExternalSecret y son los MISMOS que ya corren: se
+# copiaron del cluster, no se generaron nuevos. Comprobado que con esto el render
+# es determinista (dos `helm template` seguidos dan un fichero identico).
+#
+# `harborAdminPassword` ya no esta aqui a proposito: viaja por Vault. Ojo, el
+# valor viejo sigue en el historial de `k8s-infra-pocharlies` desde el commit
+# inicial 98d7c01 -- rotarlo es deuda pendiente aparte.
+#
+# LO QUE NO SE PUEDE EXTERNALIZAR: `POSTGRESQL_PASSWORD` (harbor-core) y
+# `POSTGRES_PASSWORD` (harbor-database). El chart solo ofrece
+# `database.external.existingSecret` y esta BD es INTERNA.
+#
+# OJO, DEUDA REAL: esa password es hoy el default del chart, `changeit`. Medido
+# el 15-08-2026 -- 8 bytes, sha256 00810cf8b94d, igual en el render y en el
+# cluster. No la protege este fichero ni Vault; la protege que la BD solo se
+# expone por ClusterIP. Rotarla es trabajo aparte, y cuando se haga hay que
+# hacerlo en Postgres Y en los dos secrets a la vez.
+#
+# Los tres `genCA` restantes del chart (internalTLS, ingress, nginx) no se
+# renderizan: internalTLS.enabled=false, expose.type=clusterIP, tls.enabled=false.
+chartmuseum:
+  enabled: false
+core:
+  existingSecret: harbor-core-keys
+  existingXsrfSecret: harbor-core-keys
+  existingXsrfSecretKey: CSRF_KEY
+  nodeSelector:
+    node-pool: ks5-nvme
+  replicas: 1
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      # 2026-09-13 (INFRA-42): 100m -> 50m. p95 14d 37m (comentario 12299).
+      cpu: 50m
+      memory: 256Mi
+  secretName: harbor-token-cert
+database:
+  internal:
+    nodeSelector:
+      node-pool: ks5-nvme
+    resources:
+      limits:
+        memory: 2Gi
+      requests:
+        cpu: 100m
+        memory: 384Mi
+existingSecretAdminPassword: harbor-core-keys
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+existingSecretSecretKey: harbor-core-keys
+expose:
+  clusterIP:
+    name: harbor
+  tls:
+    enabled: false
+  type: clusterIP
+externalURL: https://harbor.lan.e-dani.com
+internalTLS:
+  enabled: false
+jobservice:
+  existingSecret: harbor-jobservice-keys
+  existingSecretKey: JOBSERVICE_SECRET
+  nodeSelector:
+    node-pool: ks5-nvme
+  replicas: 1
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      # 2026-09-13 (INFRA-42): 100m -> 50m. p95 14d 3m (comentario 12299).
+      cpu: 50m
+      memory: 128Mi
+nginx:
+  nodeSelector:
+    node-pool: ks5-nvme
+  resources:
+    limits:
+      memory: 256Mi
+    requests:
+      cpu: 25m
+      memory: 32Mi
+nodeSelector:
+  node-pool: ks5-nvme
+notary:
+  enabled: false
+# INFRA-972: con type=s3 el chart monta /storage como emptyDir (las capas NO
+# se guardan en el nodo, sino en el bucket harbor-blobs de Object Storage de OVH).
+# Los bloques persistentVolumeClaim de mas abajo siguen ahi pero con s3 solo
+# se materializan los de database/redis/trivy/jobservice: registry no. Cuando
+# "el disco de Harbor" se llena, el que escribe es el runner de CI de al lado
+# (infra/arc.yaml), no el registry.
+persistence:
+  enabled: true
+  imageChartStorage:
+    disableredirect: true
+    s3:
+      bucket: harbor-blobs
+      existingSecret: harbor-s3-ovh-credentials
+      multipartcopychunksize: '33554432'
+      # Cerrar una subida hace una copia multiparte dentro del almacén; con 1 era
+      # trozo a trozo (p99 190 s en la MinIO de sauvage, INFRA-931). 8 en paralelo;
+      # el defecto de distribution es 16.
+      multipartcopymaxconcurrency: '8'
+      # Object Storage de OVH, región Estrasburgo (INFRA-482). El almacén estaba en
+      # la MinIO de sauvage —HDD RAID1 al 100 % de io_time— y la CI cortaba al cerrar
+      # una capa. La registry corre en ks5 (OVH Roubaix), así que la escritura ya no
+      # sale de la red de OVH. Dos trampas medidas con la credencial real:
+      # `region` va en minúsculas (`SBG` rechaza la firma v4), y el bucket tiene que
+      # estar en el endpoint `.io` —el clásico `s3.sbg.cloud.ovh.net` es la fachada
+      # Swift, donde el ciclo de vida (purgado de subidas multiparte truncadas) NO
+      # existe: toda `PutBucketLifecycleConfiguration` rebota con `MalformedXML`.
+      # Los buckets de OVH compiten por nombre con todo el proveedor: `harbor-blobs`
+      # está libre, otros (`velero-backups`, `loki-chunks`) ya los tiene otra cuenta.
+      # Capacidad (INFRA-482): sin tope. Object Storage Standard de OVH cobra por GiB
+      # (0,0071 EUR/GiB·mes sin IVA; 391 GiB el 03-11, unos 2,8 EUR/mes). Lo acotan la
+      # retención por proyecto y la GC de Harbor. Vigilancia de coste: INFRA-947 (pendiente).
+      region: sbg
+      regionendpoint: https://s3.sbg.io.cloud.ovh.net
+      secure: true
+      v4auth: true
+    type: s3
+  persistentVolumeClaim:
+    database:
+      size: 5Gi
+      storageClass: longhorn
+    jobservice:
+      jobLog:
+        size: 1Gi
+        storageClass: longhorn
+    redis:
+      size: 1Gi
+      storageClass: longhorn
+    registry:
+      size: 5Gi
+      storageClass: longhorn
+    trivy:
+      # SC-5317 (WORK-19039, 11-11): con 5Gi el caché de Trivy (db 1.6G + java-db
+      # 1.4G + fanal 1.1G, las tres bases de vulnerabilidades, no basura) dejó un
+      # 12 % libre y KubePersistentVolumeFillingUp predijo llenado en 4 días.
+      # 10Gi da margen para el crecimiento de las db; la expansión es online
+      # (longhorn admite allowVolumeExpansion).
+      size: 10Gi
+      storageClass: longhorn
+  resourcePolicy: keep
+portal:
+  nodeSelector:
+    node-pool: ks5-nvme
+  replicas: 1
+  resources:
+    limits:
+      memory: 256Mi
+    requests:
+      cpu: 25m
+      memory: 32Mi
+redis:
+  internal:
+    nodeSelector:
+      node-pool: ks5-nvme
+    resources:
+      limits:
+        memory: 512Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+registry:
+  controller:
+    resources:
+      limits:
+        memory: 512Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
+  credentials:
+    existingSecret: harbor-registry-creds
+  existingSecret: harbor-registry-keys
+  existingSecretKey: REGISTRY_HTTP_SECRET
+  nodeSelector:
+    node-pool: ks5-nvme
+  registry:
+    resources:
+      limits:
+        memory: 1Gi
+      requests:
+        # 2026-09-13 (INFRA-42): 100m -> 50m. El pod harbor-registry suma
+        # registry + registryctl (controller): 150m -> 100m, p95 14d 65m del
+        # pod (comentario 12299). El recorte de -50m cae aqui porque
+        # registryctl ya estaba en 50m; sin cpu limit, margen 1.5x sobre el
+        # p95 del pod.
+        cpu: 50m
+        memory: 128Mi
+  replicas: 1
+trivy:
+  enabled: true
+  nodeSelector:
+    node-pool: ks5-nvme
+  replicas: 1
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      # 2026-09-13 (INFRA-42): 100m -> 50m. p95 14d 2m (comentario 12299).
+      cpu: 50m
+      memory: 256Mi
+updateStrategy:
+  type: Recreate

@@ -1,0 +1,1611 @@
+# Actions Runner Controller (GitHub Actions self-hosted runners) — GitOps.
+# Adopta los releases helm imperativos previos (arc / arc-k8s, chart 0.14.1).
+# Sync MANUAL a propósito en la primera adopción: hay runners CI corriendo y
+# la sincronización automática se habilita SOLO tras verificar diff de adopción
+# benigno. El secret arc-github-app lo materializa ESO desde Vault (no aquí).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-6"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set-controller
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc
+      valuesObject:
+        metrics:
+          controllerManagerAddr: ":8080"
+          listenerAddr: ":8080"
+          listenerEndpoint: /metrics
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-systems
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-09-22 dani · pool a 6 sobre los amd64 SANOS: ks5-cp-1/2/3 y x86.
+        # sauvage queda fuera otra vez, y no por afinidad sino por no tolerar su
+        # taint (role=edge) — es el unico nodo que lo lleva, asi que no hay que
+        # fijar hostnames.
+        #
+        # Deroga el "scheduling libre" del 16-09, que asumia a proposito la
+        # contencion de I/O de md3. Medido el 22-09 con la cola atascada (12 runs
+        # encolados, 6/6 slots ocupados):
+        #   - sauvage: iowait 31 % (media 24 h 7 %), md3 al 100 % de utilizacion;
+        #     arrancar un pod y escribir 200 MB NO termino en 120 s.
+        #   - ks5-cp-1: lo mismo en 0,34 s. Resto del cluster: iowait 0,1-3,4 %.
+        # Un runner que cae ahi no falla, se arrastra: un job llevaba 2 h (1 h
+        # solo en apt-get, 17 min en setup-go) secuestrando uno de los 6 slots.
+        # Por eso el pool entero se atasca aunque el controlador este sano.
+        #
+        # Matiz sobre el motivo original: Harbor ya NO vive en sauvage (esta en
+        # ks5-cp-2/3). Hoy a md3 lo castigan minio-0 + backup-minio-0 y los ~132
+        # pods de skirmshop. Si algun dia md3 deja de estar saturado, esto se
+        # revierte devolviendo la toleration de role=edge.
+        #
+        # 2026-09-24 dani · 6 -> 16 sobre los 4 amd64 SANOS (ks5-cp-1/2/3 + x86).
+        # Con 6 la cola de la org llego a ~79 runs encolados (el mas viejo 1 h
+        # 45 min) con los nodos holgados (ks5 al 27-41 % de CPU real, x86 28 %).
+        # sauvage se probo como desborde el mismo dia y NO vale: los 4 runners
+        # que cayeron ahi se quedaron en CreateContainerError ("context deadline
+        # exceeded") — containerd no llega a crear ni el initContainer con md3
+        # saturado. Ocupaban 4 plazas sin correr nada. Sigue fuera por taint.
+        # Riesgo aceptado: hasta 4 runners por ks5 (control-plane + etcd, 8
+        # cores). Si el apiserver o etcd se resienten, bajar maxRunners aqui.
+        #
+        # 2026-10-05 devops · INFRA-549 (P3 de INFRA-400). Medidas de la cola
+        # en INFRA-547 (docs/ci-queue-diagnosis-2026-10.md, 7 dias, 8128
+        # jobs): pool ARC p95 97 s, pico de concurrencia en ejecucion 28 con
+        # estos 16 (el pico suma arc-k8s + arc-openclaw + x86-hermes). Los
+        # 86401 s de hermes-agent son un label sin runner (INFRA-548), no
+        # falta de capacidad: no cuentan para dimensionar. El informe sugiere
+        # >=42 plazas; NO se sube con esa cifra: es aproximacion a nivel de
+        # run (el atajo run_started_at sesga el p95 a la baja) y esta en
+        # recuento exacto. El techo de aquella epoca (rafaga de prueba sobre
+        # ks5 con INFRA-123 abierto) quedo sin efecto el 28-10 con INFRA-960:
+        # el nodeSelector ya no deja caer runners en ks5. Se dejo el tope en
+        # 16 hasta la remedicion exacta (bloque 02-11, INFRA-1093).
+        #
+        # 2026-10-28 it · INFRA-960. atlantic entro el 2026-10-24 (OVH, 16 CPU /
+        # 128 GiB, workload=cpu, sin taint): el pool CPU dedicado que faltaba en
+        # septiembre. El pool sale de los control planes: nodeSelector
+        # workload=cpu deja ks5-cp-1/2/3 fuera (atlantic + x86 como unicos
+        # amd64 sin taint con esa etiqueta; sauvage sigue fuera por no tolerar
+        # role=edge). Los jobs de skirmshop-labels se pasaban del timeout de
+        # 15 min con los cp al 115-120 % de CPU (PR #161, tres veces el 20-10).
+        # Desde aqui ks5 ya no dimensiona el pool: la rafaga de INFRA-549 no
+        # puede estresarlo y la condicion de techo quedo obsoleta.
+        #
+        # 2026-11-02 it · INFRA-1093 (remedicion exacta, criterio C3 de
+        # INFRA-549). Ventana 25-10 23:26 -> 01-11 23:26 UTC medida con la API
+        # de jobs por run (sin el atajo run_started_at, que sesga el p95 a la
+        # baja): 13253 jobs; pool ARC p95 212 s, espera maxima 3887 s, pico de
+        # concurrencia en ejecucion 31 (suma arc-k8s + arc-openclaw +
+        # arc-skills-eval + x86-hermes; los otros tres topados a 2+2+1, luego
+        # arc-k8s solo >=26). Con 16 el pool quedo clavado desired==max durante
+        # >3 h el 01-11 (SC-4032) con atlantic al 35 % y x86 al 43 % de CPU
+        # real: habia holgura. Techo vigente: la capacidad de atlantic + x86
+        # (workload=cpu, 32 cores), no ks5. 16 -> 32: cubre el pico medido con
+        # margen y cabe en los nodos (a pool lleno, ~0,8 cores reales por
+        # runner => ~80 % de 32 cores). El >=47 que sugiere el informe
+        # (1,5 x pico) no se usa: excede la capacidad de los dos nodos CPU.
+        # Si la espera vuelve con los nodos por encima del 85 %, la respuesta
+        # es otro nodo, no mas runners.
+        #
+        # 2026-11-15 dani · 32 -> 24, y atlantic pasa a un scale set propio de 8
+        # (arc-k8s-atlantic, Application de mas abajo): 24 + 8 = 32, la misma
+        # capacidad total. Con el pool lleno (32/32) atlantic llego a ~23
+        # runners de arc-k8s: 16 CPU al 99 % y el pod de sesiones, que comparte
+        # nodo, sin CPU. Aqui atlantic queda excluido (required por
+        # hostname) y los runners van a sauvage (preferred, weight 100) o x86.
+        # Re-admite sauvage con la toleration de role=edge. Lo sacaron el 22 y
+        # el 24-09 por md3 al 100 % de utilizacion (los runners se quedaban en
+        # CreateContainerError); ya no se da. Medido hoy en VictoriaMetrics
+        # sobre 7 dias: md3 de sauvage 21-29 % de utilizacion, iowait 1 %. Es
+        # el nodo con mas holgura del pool (48 cores, requests 21 % CPU / 29 %
+        # mem), y x86 tiene el 97 % de la memoria en requests, por eso sauvage
+        # va como preferred y no como unico destino: x86 sigue de desborde.
+        # Vuelta atras: quitar la toleration de role=edge y el required por
+        # hostname, y volver a maxRunners 32 sin el scale set de atlantic.
+        #
+        # 2026-11-16 dani · INFRA-1397 · sauvage vuelve a quedar fuera de
+        # arc-k8s. La re-admision del 11-15 (22:54 UTC) fallo igual que en
+        # septiembre: 24 arranques en frio a la vez llevaron md3 de sauvage
+        # (HDD, RAID sda/sdb) de ~30 % a 100 % de utilizacion y el iowait de
+        # 1 % a 26-31 % en 10 min; init-dind-externals (un `cp`) tardo mas de
+        # 7 min, y skirmshop y minio, que comparten ese disco, lo sufrieron.
+        # CORRIGE el bloque anterior: la media de 7 dias (21-29 % de
+        # utilizacion, iowait 1 %) midio el nodo SIN runners, no era una
+        # senal valida para decidir; md3 no estaba "sano", estaba ocioso.
+        # Se quitan la toleration de role=edge y la nodeAffinity preferida a
+        # sauvage. Sigue el required NotIn atlantic, asi que el unico nodo
+        # elegible de arc-k8s es x86 (ubuntu). El tope sigue en 24: los pods
+        # que no caben en x86 quedan Pending, y eso se acepta. atlantic solo
+        # entra por arc-k8s-atlantic (8).
+        #
+        # 2026-11-16 dani · INFRA-1397 · diseno final: tres scale sets con la
+        # etiqueta arc-k8s y 40 plazas: arc-k8s-atlantic 8 (min 8), arc-k8s
+        # (este, el x86) 24 (min 2) y arc-k8s-sauvage 8 (min 0). Este scale set
+        # sigue SIN tolerar role=edge y sin preferir sauvage: su unico nodo
+        # elegible es ubuntu (x86); el tope se queda en 24.
+        # PRIORIDAD atlantic > x86 > sauvage, dicho sin adornos: ARC y GitHub
+        # NO tienen una prioridad explicita entre scale sets que comparten
+        # etiqueta. Se aproxima con runners calientes y registrados: min == max
+        # en atlantic (8 siempre libres), min 2 aqui, 0 en sauvage. GitHub da
+        # los jobs en cola a los runners libres que ya estan registrados, asi
+        # que atlantic atiende primero. Cuando todos estan ocupados, el
+        # desbordamiento va al listener que adquiere el job, sin orden
+        # garantizado entre x86 y sauvage.
+        # Riesgo conocido, NO cambiado aqui: la memoria en REQUESTS de x86 estaba
+        # al 97 % y el 2026-11-15 cabian ~14-16 runners de este scale set; los
+        # pods por encima de eso se quedan Pending hasta que haya hueco. Los
+        # requests de los pods no se tocan.
+        # 2026-11-16 dani · INFRA-1397 (ACTUALIZA el bloque anterior): el tope
+        # de este scale set no cambia (24). Las plazas totales pasan de 40 a 31
+        # porque atlantic baja a 4 (min 4) y sauvage a 3 (min 0); la medida que
+        # lo justifica esta en los bloques 2026-11-16 de arc-k8s-atlantic y
+        # arc-k8s-sauvage.
+        # 2026-11-16 dani · INFRA-1424 (ACTUALIZA el minimo): 2 -> 4. La primera
+        # oleada del CI de dgx-infra son 8 jobs a la vez (4 legs de pytest +
+        # dashboard-e2e + los 3 dashboard-js-*) y con 6 calientes (2 aqui + 4 en
+        # atlantic) dos esperaban pod: en el run 43843759871 el grupo-0 entro
+        # 3,5 min tarde (09:53:54 encolado, 09:57:25 arrancado) y acabo el run
+        # el solo. Con los jobs ya cortos (INFRA-1424 deja el setup en casi
+        # nada) esa cola pesa mas que la propia pata. Coste: 2 pods mas de
+        # 100m CPU / 1 Gi de request, que x86 tiene de sobra (62 % de requests).
+        # 2026-11-17 dani · INFRA-1424 (ACTUALIZA el minimo): 4 -> 6. La oleada
+        # ya no son 8 jobs sino 13 (los JS del panel partidos en 2 shards y los
+        # unit tests en su job); con 8 calientes el run 44014688585 dejo al
+        # grupo-0 arrancando 64 s despues de `elegir`, 4 s por encima del
+        # criterio. 2 pods mas (100m / 1 Gi cada uno) lo cubren.
+        # 2026-12-22 it · INFRA-1900: 24 -> 14. El 22-12 el rollout de litellm
+        # (#528) se quedo 19 min Pending (18:02:39Z, Insufficient memory en
+        # ubuntu) y ArgoCD marco la sincronizacion Failed: los runners
+        # llenaban los requests de memoria de ubuntu (64115/64244Mi con 17
+        # runners; 1568Mi por pod). El techo fisico eran ~16-17 runners (ya
+        # anotado en el bloque 2026-11-16), asi que los 24 nunca cabian. Tope
+        # 14: 14 x 1568Mi = 21952Mi + 37459Mi del resto deja 4833Mi libres
+        # para el surge de litellm (+2080Mi) y el de plan-gateway (+160Mi),
+        # sin prioridad que desaloje ni corte jobs en marcha.
+        # 2026-12-22 it · INFRA-1900 (2): 14 -> 12. Medido con el rollout de
+        # NOVA-4 (fd0832d, k8s-litellm #526) a las 19:31-19:44Z: con 14
+        # runners el pod nuevo litellm-66ffcc98c-bcs7n quedo Pending 12 min
+        # (Insufficient memory, ubuntu 64211/64244Mi en requests). El rollout
+        # solapa dos pods extra de 2080Mi (maxSurge 1 mas el viejo terminando,
+        # gracia de 720 s) = +4160Mi, mas CronJobs transitorios (+1152Mi ev de
+        # hindsight, +128Mi skirmshop). Tope 12: 12 x 1568Mi = 18816Mi;
+        # 37459Mi del resto + 4160 + 1152 = 42771Mi deja 2657Mi libres para el
+        # surge y un runner terminando (1568Mi). Sin prioridad que desaloje ni
+        # corte jobs en marcha. 12 + 4 + 3 = 19 plazas.
+        # 2026-12-22 dani · INFRA-1900 (3): 12 -> 15. LiteLLM salio de x86 a las
+        # 20:13Z (INFRA-1746, k8s-litellm #520: litellm y plan-gateway a 0 aqui),
+        # y con el el motivo del tope de 12. Medido 20:45Z: el resto de ubuntu
+        # pide 33075Mi (eran 37459Mi). 15 x 1568Mi = 23520Mi; quedan 7649Mi para
+        # el surge de litellm-canary (2080Mi), los ev de hindsight (1152Mi) y dos
+        # runners terminando (3136Mi). CPU real de x86: 69 % con 12. Compensa 3
+        # de los 4 que pierde atlantic: 15 + 0 + 3 = 18 plazas (25 desde INFRA-1906,
+        # con 10 en sauvage). Si litellm vuelve
+        # a x86, vuelve a 12.
+        # 2026-12-24 dani · INFRA-1996: 15 -> 8. El x86 queda para los trabajos
+        # pesados (Docker, mas de 2,5 GB o mas de 600 s de CPU) y la red de casa;
+        # los ligeros piden arc-k8s-light y sauvage sube a 16. Libera memoria de
+        # ubuntu para las sesiones de Orca en pods (INFRA-1886): 7 x 1568Mi =
+        # 10976Mi. 24 plazas = atlantic 0 + x86 8 + sauvage 16.
+        # 2026-12-24 dani · INFRA-1996 (ACTUALIZA el bloque anterior): 8 -> 6,
+        # con el Plugin y los dashboard-js ya en sauvage. INFRA-1997 (Orca en
+        # x86) pide 3 nucleos y 16Gi y con 8 quedaban 13 GiB sin reservar.
+        # 17 plazas = atlantic 0 + x86 6 + sauvage 11.
+        # 2026-12-28 devops · INFRA-2325: 6 -> 3. ubuntu pasaba del 90 % de CPU
+        # el 52 % de 6 h y el 45 % de 24 h (indicador 1 de INFRA-2070: <= 5 %).
+        # Los runners usaban 6,7 nucleos de media; restando 3 plazas quedaba en
+        # 0 % (6 h) y 2 % (24 h), y con 4 plazas en 3 % y 8 %. Las 3 pasan a
+        # arc-k8s-sauvage-docker: el total con Docker sigue en 8.
+        maxRunners: 3
+        # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
+        # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
+        # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
+        # skirmshop-labels (n=42 jobs "Review del PR (PR-Agent)", 31-10 -> 02-11,
+        # re-ejecuciones excluidas): espera hasta iniciar el job mediana 33,5 s /
+        # p95 139 s (runner frio: cada job pagaba pod + registro, minRunners era
+        # 0) y pull de la imagen del motor dentro del dind efimero mediana 23,5 s
+        # / p95 122 s, con dos runs clavados en el timeout de 240 s del paso
+        # "Wait for the image pull". El motor cumple (p95 98 s). minRunners 0 -> 2:
+        # dos runners calientes y registrados de forma permanente; el job entra al
+        # instante. Coste: 2 x (100m+50m CPU, 1,5 Gi) de requests sobre atlantic +
+        # x86, despreciable frente al tope de 32. 2 -> 4 -> 6: INFRA-1424,
+        # ver el bloque de arriba.
+        minRunners: 3
+        runnerScaleSetName: arc-k8s
+        # 2026-11-17 dani · INFRA-1437: `scaleSetLabels` se IMPONE a la
+        # etiqueta por defecto (el nombre), asi que aqui va `arc-k8s` explicito
+        # MAS `arc-k8s-light`. Reparto: `arc-k8s` = solo nodos rapidos (x86,
+        # atlantic) y es lo que piden todos los jobs; `arc-k8s-light` = tambien
+        # sauvage y solo la piden los jobs de menos de 2 min. En sauvage (HDD
+        # md3) un job pesado "no falla, se arrastra": 10m01 en el run
+        # 44010330389 y el run se fue a 12m06.
+        scaleSetLabels:
+          - arc-k8s
+          - arc-k8s-light
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Doble candado con el nodeSelector: los ks5-cp-* no llevan
+                    # taint, el selector es la unica barrera (INFRA-960).
+                    # 2026-11-15: atlantic sale de este scale set; sus 8 plazas
+                    # son las de arc-k8s-atlantic.
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+                        - key: kubernetes.io/hostname
+                          operator: NotIn
+                          values: [atlantic]
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              workload: cpu
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+            # gha-runner-scale-set 0.14.1 implements DinD as a restartable init
+            # container. containerMode must stay unset when that sidecar is
+            # customized, otherwise Helm silently discards its resources.
+            initContainers:
+              - name: init-dind-externals
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                # Keep command and args explicit.  The pre-GitOps Helm manager
+                # still owns the args field in the live ARS; a full command
+                # plus those retained args executes cp twice and recursively
+                # copies tmpDir into itself.
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                resources:
+                  requests:
+                    # Scheduling reservation only; the 100m limit preserves
+                    # burst capacity while avoiding false KS5 CPU exhaustion.
+                    cpu: "5m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "100m"
+                    memory: "128Mi"
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
+                imagePullPolicy: IfNotPresent
+                args:
+                  - dockerd
+                  - --host=unix:///var/run/docker.sock
+                  - --group=$(DOCKER_GROUP_GID)
+                  # dockerd defaults its bridge to 1500, but the pod network
+                  # runs at 1230 (tailnet/WireGuard overhead). Build containers
+                  # then emit frames the pod route cannot carry: the connection
+                  # opens and the headers arrive, so small requests look fine,
+                  # while any large transfer stalls until the step times out.
+                  # It only shows on nodes whose egress does not rescue it with
+                  # PMTU discovery, so it reads as a flaky runner rather than a
+                  # config bug -- a 30 min hang on `apt-get update` on ks5 and a
+                  # clean build on sauvage, same commit. Keep in step with the
+                  # CNI: `kubectl exec -n arc-runners <runner> -c runner --
+                  # cat /sys/class/net/eth0/mtu`.
+                  - --mtu=1230
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                restartPolicy: Always
+                resources:
+                  requests:
+                    # DinD is idle while a runner waits for a job. Reserve its
+                    # steady-state footprint and retain the 2-core burst limit.
+                    cpu: "50m"
+                    memory: "512Mi"
+                    # INFRA-972: the build cache and the image layers of DinD
+                    # land in its writable layer, on the node's root disk --
+                    # the same md3 (878 G) Harbor shares on ks5-cp-1/2/3.
+                    # Unbounded, one release build took ks5-cp-3 from 77 % to
+                    # 98.6 % in 7 h (22-10) and Harbor pushes timed out. With
+                    # a limit kubelet evicts the runner that overflows (the
+                    # job fails and retries) instead of leaving the node full.
+                    ephemeral-storage: "10Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "4Gi"
+                    ephemeral-storage: "40Gi"
+                securityContext:
+                  privileged: true
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  initialDelaySeconds: 0
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+            containers:
+              - name: runner
+                # 2026-11-16 · INFRA-1419: imagen de runner con el entorno del CI
+                # dentro (paquetes de la linea apt-get del Dockerfile del
+                # dashboard + playwright + chromium). Los pasos `Install system
+                # deps` e `install-deps` de ci.yml preguntan con dpkg y ya no
+                # instalan nada: el apt de cada job (41-625 s medidos, el 47 %
+                # de la pata mas lenta) desaparece. La construye y publica
+                # build-ci-runner.yml de dgx-infra y deriva las deps de las
+                # mismas fuentes que lee el CI. El init sigue en la imagen oficial:
+                # solo copia externals.
+                # 2026-11-17 · INFRA-1424: y con el resto del setup dentro —
+                # node 22 + cache npm, las deps pip del dashboard con los pins de
+                # pytest, el binario de MinIO y el python del sistema. El paso
+                # `¿Entorno ya en la imagen?` de ci.yml compara la huella y se
+                # salta setup-go/setup-python/setup-node, las deps pip, la cache
+                # de Playwright y la de MinIO (~256 s por pata). Una imagen sin
+                # la huella funciona igual: los pasos corren como antes.
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                resources:
+                  requests:
+                    # ARC runners are ephemeral and burst-bound. A small CPU
+                    # request lets two anti-affine runners schedule on KS5;
+                    # the unchanged 2-core limit protects build throughput.
+                    cpu: "100m"
+                    memory: "1Gi"
+                    # INFRA-972: checkout and build context live in the `work`
+                    # emptyDir, on the node's root disk. Bounded so one job
+                    # cannot wedge md3.
+                    ephemeral-storage: "2Gi"
+                    # SC-6551 (25-11): el job Own Release de un monorepo react-native
+                    # (npm ci + build) muerde el limite: run 45533952510 alcanzo
+                    # 4093.7/4096 MiB y el runner perdiendo comunicacion; run 45464137020,
+                    # mismo perfil en el otro pool. Memoria 4Gi->8Gi y ephemeral
+                    # 10Gi->20Gi (node_modules + cache npm del monorepo); requests sin
+                    # tocar, el scheduling no cambia.
+                  limits:
+                    cpu: "2"
+                    memory: "8Gi"
+                    ephemeral-storage: "20Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir: {}
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir: {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-atlantic
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-atlantic
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-11-15 dani · tope de 8 runners en atlantic. Es el mismo pool de
+        # `runs-on: arc-k8s` partido en dos scale sets: arc-k8s (maxRunners 24,
+        # atlantic excluido; llena sauvage y x86) y este (8, fijado a atlantic).
+        # 24 + 8 = 32, la misma capacidad total que antes de partirlo.
+        # Motivo: con el pool lleno (32/32) atlantic llego a ~23 runners de
+        # arc-k8s, 16 CPU al 99 %, y el pod de sesiones, que vive en el
+        # mismo nodo, se quedo sin CPU. Ver el bloque 2026-11-15 de arc-k8s para
+        # la medida de sauvage.
+        # scaleSetLabels (chart 0.14.1 -> spec.runnerScaleSetLabels) registra
+        # este scale set en GitHub con la etiqueta arc-k8s, asi que
+        # `runs-on: arc-k8s` lo casa igual que a arc-k8s y GitHub reparte los
+        # jobs entre los dos. nodeSelector por hostname: atlantic es un nodo
+        # solo (16 CPU). minRunners 0: los 2 runners calientes ya los pone
+        # arc-k8s. El template es el de arc-k8s tal cual (DinD, limites,
+        # MTU); tests/test_arc_k8s_atlantic.py falla si divergen, salvo la
+        # unica excepcion registrada (SC-6845): los requests de cpu del runner
+        # y de DinD son reales aqui (500m y 250m) porque estos runners comparten
+        # nodo con supervisor-0 y orca-atlantic-0.
+        # 2026-11-16 dani · INFRA-1397: arc-k8s ya no llena sauvage (md3
+        # saturado, ver su bloque 2026-11-16); los otros 24 van a x86 y lo que
+        # no cabe espera Pending. Este scale set no cambia.
+        # 2026-11-16 dani · INFRA-1397 (ACTUALIZA los bloques anteriores): el
+        # tope sigue en 8 pero minRunners pasa de 0 a 8 y las plazas dejan de
+        # ser 24 + 8 = 32: son 40 (atlantic 8, x86 24, sauvage 8). Atlantic es
+        # la primera prioridad: 8 runners calientes y registrados siempre
+        # libres, a los que GitHub da primero los jobs en cola. No es una
+        # prioridad explicita de ARC (no existe), solo la aproximacion con
+        # runners calientes; ver el bloque 2026-11-16 de arc-k8s.
+        # 2026-11-16 dani · INFRA-1397 (ACTUALIZA el bloque anterior): el tope
+        # baja de 8 a 4 y minRunners de 8 a 4 (min == max: siguen calientes y
+        # siguen siendo la primera prioridad). Las plazas pasan de 40 a 31:
+        # atlantic 4 + x86 24 + sauvage 3. Motivo, medido 00:06-00:22 CET con
+        # atlantic 8 / x86 24 / sauvage 8: atlantic se quedo al 96-99 % de CPU;
+        # sus 8 runners ocupados gastaron ~15,6 cores (uno, 3,5) y el pod
+        # de sesiones quiere ~8 pero solo tiene 500m de CPU request, asi que con
+        # contencion (CPU pressure 88 %) pierde. Los requests de CPU de
+        # atlantic ya estan al 99 % (bge-m3 4, bge-reranker 2, control-nexus
+        # ~3): subir el request del pod de sesiones no es posible sin mover algo. Con
+        # 4 runners la CPU de runner a medir es ~la mitad; el resultado
+        # medido tras el cambio va en INFRA-1397.
+        # 2026-11-18 dani · INFRA-1451 (B) medido y retirado el mismo dia: se
+        # probo 6 (min 6) y atlantic se quedo en el 75-84 % de CPU con 6
+        # runners calientes, sin bajar el total del run de master de dgx-infra
+        # (6m24, con sus jobs en atlantic a 4m56-5m57). Es el umbral de vuelta
+        # que dejo escrito el PR #784: vuelve a 4. NO subir a 8: el 2026-11-16
+        # dejo atlantic al 96-99 % y el pod de sesiones sin CPU.
+        # 2026-12-22 dani · INFRA-1397: 4 -> 0: atlantic sale del pool.
+        # Medido 20:39-20:45Z: atlantic al 99 % de CPU, carga 79 en 16 hilos y
+        # CPU pressure ~70 %; los 4 runners gastaban ~3,6 cores y pedian 3040m de
+        # request frente a los 500m del pod de sesiones, cuyo hilo principal
+        # esperaba CPU 7,7 s de cada 20. 3 de las 4 plazas pasan a x86 (12 ->
+        # 15); la CI queda en x86 y sauvage. El scale set se conserva a 0 (no
+        # adquiere jobs) para volver con un solo numero.
+        maxRunners: 0
+        minRunners: 0
+        runnerScaleSetName: arc-k8s-atlantic
+        # INFRA-1437: nodo rapido (16 CPU, SSD), asi que sirve `arc-k8s` (todos
+        # los jobs) y tambien `arc-k8s-light`.
+        scaleSetLabels:
+          - arc-k8s
+          - arc-k8s-light
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Doble candado con el nodeSelector: los ks5-cp-* no llevan
+                    # taint, el selector es la unica barrera (INFRA-960).
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: atlantic
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+            # gha-runner-scale-set 0.14.1 implements DinD as a restartable init
+            # container. containerMode must stay unset when that sidecar is
+            # customized, otherwise Helm silently discards its resources.
+            initContainers:
+              - name: init-dind-externals
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                # Keep command and args explicit.  The pre-GitOps Helm manager
+                # still owns the args field in the live ARS; a full command
+                # plus those retained args executes cp twice and recursively
+                # copies tmpDir into itself.
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                resources:
+                  requests:
+                    # Scheduling reservation only; the 100m limit preserves
+                    # burst capacity while avoiding false KS5 CPU exhaustion.
+                    cpu: "5m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "100m"
+                    memory: "128Mi"
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
+                imagePullPolicy: IfNotPresent
+                args:
+                  - dockerd
+                  - --host=unix:///var/run/docker.sock
+                  - --group=$(DOCKER_GROUP_GID)
+                  # dockerd defaults its bridge to 1500, but the pod network
+                  # runs at 1230 (tailnet/WireGuard overhead). Build containers
+                  # then emit frames the pod route cannot carry: the connection
+                  # opens and the headers arrive, so small requests look fine,
+                  # while any large transfer stalls until the step times out.
+                  # It only shows on nodes whose egress does not rescue it with
+                  # PMTU discovery, so it reads as a flaky runner rather than a
+                  # config bug -- a 30 min hang on `apt-get update` on ks5 and a
+                  # clean build on sauvage, same commit. Keep in step with the
+                  # CNI: `kubectl exec -n arc-runners <runner> -c runner --
+                  # cat /sys/class/net/eth0/mtu`.
+                  - --mtu=1230
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                restartPolicy: Always
+                resources:
+                  requests:
+                    # SC-6845 (27-11): 50m -> 250m SOLO en atlantic. Medido
+                    # tras el primer intento (runner 1 + dind 500m): los 4
+                    # calientes no cabian (2 Pending por Insufficient cpu:
+                    # atlantic deja ~3 CPU libres tras los ~12,5 que piden sus
+                    # ~30 pods). Con 4 x (0.5 + 0.25 + 0.015) = ~3.1 caben.
+                    cpu: "250m"
+                    memory: "512Mi"
+                    # INFRA-972: the build cache and the image layers of DinD
+                    # land in its writable layer, on the node's root disk --
+                    # the same md3 (878 G) Harbor shares on ks5-cp-1/2/3.
+                    # Unbounded, one release build took ks5-cp-3 from 77 % to
+                    # 98.6 % in 7 h (22-10) and Harbor pushes timed out. With
+                    # a limit kubelet evicts the runner that overflows (the
+                    # job fails and retries) instead of leaving the node full.
+                    ephemeral-storage: "10Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "4Gi"
+                    ephemeral-storage: "40Gi"
+                securityContext:
+                  privileged: true
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  initialDelaySeconds: 0
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+            containers:
+              - name: runner
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                resources:
+                  requests:
+                    # SC-6845 (27-11, SC-6795): 100m -> 500m SOLO en atlantic.
+                    # Los 4 runners calientes (min==max) comparten el nodo con
+                    # supervisor-0 y orca-atlantic-0; 500m es lo que cabe: atlantic deja
+                    # ~3 CPU libres (medido: requests 15.180m/16.160m con el
+                    # primer intento a 1 cpu, 2 de 4 runners en Pending por
+                    # Insufficient cpu). El request paga media contienda real
+                    # (un job npm ci mantiene ~1 nucleo) con 5x mas garantia que
+                    # los 100m que aplastaban al supervisor (SC-6795). En arc-k8s
+                    # (x86) y arc-k8s-sauvage el request sigue bajo: alli no vive
+                    # el supervisor y x86 esta al 79 % de requests.
+                    # tests/test_arc_k8s_atlantic.py registra esta divergencia.
+                    cpu: "500m"
+                    memory: "1Gi"
+                    # INFRA-972: checkout and build context live in the `work`
+                    # emptyDir, on the node's root disk. Bounded so one job
+                    # cannot wedge md3.
+                    ephemeral-storage: "2Gi"
+                    # SC-6551 (25-11): el job Own Release de un monorepo react-native
+                    # (npm ci + build) muerde el limite: run 45533952510 alcanzo
+                    # 4093.7/4096 MiB y el runner perdiendo comunicacion; run 45464137020,
+                    # mismo perfil en el otro pool. Memoria 4Gi->8Gi y ephemeral
+                    # 10Gi->20Gi (node_modules + cache npm del monorepo); requests sin
+                    # tocar, el scheduling no cambia.
+                  limits:
+                    cpu: "2"
+                    memory: "8Gi"
+                    ephemeral-storage: "20Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir: {}
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir: {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-sauvage
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-sauvage
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-11-16 dani · INFRA-1397 · tope de 8 runners en sauvage, el
+        # ultimo recurso del pool arc-k8s: 40 plazas = atlantic 8 + x86 24 +
+        # sauvage 8 (la prioridad atlantic > x86 > sauvage y sus limites, en el
+        # bloque 2026-11-16 de arc-k8s). Sin runners calientes (minRunners 0):
+        # solo arranca los que hagan falta (hasta INFRA-2314, abajo). Motivo del 8: el md3 de sauvage es
+        # un HDD (RAID sda/sdb) y 24 runners arrancando en frio desde las 00:02
+        # CET lo llevaron al 89-100 % de utilizacion (iowait 26-31 %), con
+        # skirmshop y minio en el mismo disco. Solo este scale set tolera
+        # role=edge (el taint de sauvage): arc-k8s NO lo tolera y por eso no
+        # puede caer aqui por su cuenta. Subir el 8 exige medir md3 antes y
+        # despues, no la media de 7 dias, que midio el nodo sin runners.
+        # scaleSetLabels (chart 0.14.1 -> spec.runnerScaleSetLabels) registra
+        # este scale set en GitHub con la etiqueta arc-k8s, asi que
+        # `runs-on: arc-k8s` lo casa igual que a arc-k8s y GitHub reparte los
+        # jobs entre los tres. nodeSelector por hostname: sauvage es un nodo
+        # solo. El template es el de arc-k8s sin
+        # Docker (INFRA-2080) y con los volumenes en RAM (INFRA-1906, en `volumes`);
+        # tests/test_arc_k8s_sauvage.py falla si divergen en algo mas.
+        # 2026-11-16 dani · INFRA-1397 (ACTUALIZA el bloque anterior): el tope
+        # baja de 8 a 3 (min 0 igual). Medido 00:06-00:22 CET: el md3 de
+        # sauvage (HDD RAID) llego al 78 % de utilizacion con 6 runners y al
+        # 98-100 % con 8 (iowait hasta el 15 %), desde una base del 26-29 %.
+        # 31 plazas = atlantic 4 + x86 24 + sauvage 3.
+        # 2026-12-22 dani · INFRA-1906 (ACTUALIZA el bloque anterior): 3 -> 10.
+        # El 3 lo ponia el md3; con los volumenes en RAM un job escribe ahi
+        # 0,3-22 MB (antes 1,3-2 GB), y el limite pasa a ser la memoria: 10 x
+        # 3616Mi = 36160Mi de los 67203Mi que el nodo tiene sin reservar.
+        # 25 plazas = atlantic 0 + x86 15 + sauvage 10.
+        # 2026-12-24 dani · INFRA-1996 (ACTUALIZA el bloque anterior): 10 -> 16.
+        # Medido 19:22Z: 104136 de unos 128700Mi reservados, caben 6 mas de
+        # 3616Mi; CPU al 26 % de 48 nucleos. 24 plazas = atlantic 0 + x86 8 +
+        # sauvage 16.
+        # 2026-12-24 dani · INFRA-1996 (ACTUALIZA el bloque anterior): 16 -> 11.
+        # Con los jobs pesados aqui (Plugin, dashboard-js) el tope lo pone la
+        # memoria real, no la reservada: pico medido por runner 4,25 GiB y
+        # minimo libre sin runners en 7 dias 48,9 GiB (el nodo sirve la entrada
+        # de internet). 11 x 4,25 = 46,8 GiB. 19 plazas = atlantic 0 + x86 8 +
+        # sauvage 11.
+        # 2026-12-25 dani · INFRA-2073 (ACTUALIZA el bloque anterior): 11 -> 14,
+        # la cola de CI era falta de plazas. Con 14 la memoria pedida queda en
+        # 107560Mi de 128763Mi (83,5 %) y la CPU en el 47 %; minimo real libre
+        # en 48 h con 11: 29,8 GiB, y 3 x 4,25 = 12,75 GiB. 20 plazas =
+        # atlantic 0 + x86 6 + sauvage 14.
+        # 2026-12-26 devops · INFRA-2134 (ACTUALIZA el bloque anterior): 14 -> 12,
+        # deja la RAM a los 2 runners de arc-k8s-sauvage-docker. Las plazas siguen
+        # siendo 20 = atlantic 0 + x86 6 + sauvage 12 + sauvage-docker 2.
+        # 2026-12-28 devops · INFRA-2296 (ACTUALIZA el bloque anterior): 12 -> 16.
+        # Los jobs ligeros de los reusables pasan a pedir `arc-k8s-sauvage` y dejan
+        # de caer en ubuntu (32 % de sus jobs en 48 h). Medido 14:43Z, 24 h: RAM
+        # disponible minima de sauvage 42,5 %, CPU p95 63 %; 4 x 4,25 GiB de pico
+        # la dejarian en ~29 %, sobre el umbral del 15 %. 24 plazas = atlantic 0 +
+        # x86 6 + sauvage 16 + sauvage-docker 2.
+        # 2026-12-28 devops · INFRA-2314: 16 siempre calientes (min == max; antes
+        # 0 y cada trabajo pagaba el arranque del pod, 12-53 s) y limits.cpu 2 -> 8
+        # (el tope frenaba hasta el 100 % de los periodos, con 20 de 48 CPU en uso).
+        # El request sigue en 100m: el runner cede ante los servicios del nodo.
+        # El tope de plazas no sube.
+        # 2026-12-28 devops · INFRA-2331: se probo el tope 19 (#1097) y se vuelve
+        # a 16. En la primera hora 4 pods de runner quedaron en FailedScheduling
+        # por memoria (22:17Z y 22:36Z) con el 91 % pedido; la RAM disponible no
+        # bajo del 35 %. Lo que no cabe es la memoria pedida, no la usada.
+        maxRunners: 16
+        minRunners: 16
+        runnerScaleSetName: arc-k8s-sauvage
+        # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
+        # mundo. Este nodo "no falla, se arrastra" (HDD md3) y un solo job
+        # pesado aqui devuelve el run de CI a ~10 min. Solo registra
+        # `arc-k8s-light`, que piden los jobs de menos de 2 min (elegir y
+        # guards).
+        scaleSetLabels:
+          - arc-k8s-light
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Doble candado con el nodeSelector: los ks5-cp-* no llevan
+                    # taint, el selector es la unica barrera (INFRA-960).
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: sauvage
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+              - effect: NoSchedule
+                key: role
+                operator: Equal
+                value: edge
+            containers:
+              - name: runner
+                # Misma imagen que arc-k8s (INFRA-1419). Si cambia, cambian las cinco.
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                  # INFRA-1906: por defecto va a ~/.cache/pip, en el HDD: el `pip
+                  # install` de guard-y-voz tardaba 194 s con el md3 ocupado.
+                  - name: PIP_CACHE_DIR
+                    value: /tmp/pip-cache
+                resources:
+                  requests:
+                    # INFRA-2314: request bajo y limite 8: usa la CPU libre
+                    # sin quitarsela a los servicios del nodo.
+                    cpu: "100m"
+                    # INFRA-2107: 2Gi (antes 3Gi). `work` y `/tmp` son RAM y
+                    # cuentan en este cgroup (limite, 8Gi). Pico por pod en 7
+                    # dias: p50 334Mi, p95 2595Mi, maximo 5121Mi. Se acepta que
+                    # el que pase de 2Gi sea de los primeros desalojables.
+                    memory: "2Gi"
+                    # INFRA-972: what a job writes outside `work` and `/tmp`
+                    # (the npm cache) lands on the node's root disk. Bounded
+                    # so one job cannot wedge md3.
+                    ephemeral-storage: "2Gi"
+                    # SC-6551 (25-11): mismo subid que arc-k8s y arc-k8s-atlantic:
+                    # el guard exige un unico template en los tres pools
+                    # (test_arc_k8s_sauvage). Limite, no request: si un job desborda
+                    # el md3, kubelet evicta el runner (INFRA-972).
+                  limits:
+                    cpu: "8"
+                    memory: "8Gi"
+                    ephemeral-storage: "20Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: tmp
+                    mountPath: /tmp
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              # 2026-12-22 dani · INFRA-1906: lo que escribe un job va a RAM, no
+              # al md3 (HDD). Medido: con 1 runner md3 al 86 % y con 2 al 99 %;
+              # `guard-y-voz` tardaba 253 s aqui y 57 s en x86. Un pod de prueba
+              # con estos volumenes escribio 0 bytes; con emptyDir en disco, 1144
+              # MB en 33494 operaciones. Los topes: el job que mas escribe en
+              # `work` de los medidos usa ~3,3 GB; al llenarse, el job falla con
+              # ENOSPC y el nodo no se entera.
+              - name: work
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 5Gi
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 1Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-sauvage-docker
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-sauvage-docker
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-12-26 devops · INFRA-2134 · segundo sitio CON Docker de `arc-k8s`,
+        # fuera de ubuntu (97 % de memoria pedida; atlantic 99 % de CPU; los ks5
+        # son control plane). Todo lo que escribe un job va a RAM, tambien
+        # /var/lib/docker: el md3 de sauvage va al 81 % de uso en mediana (p95
+        # 98 %) y 154 ms de escritura. Tope 2: la RAM libre minima en 24 h fue
+        # 27 GiB (21 %) y el indicador 2 de INFRA-2070 salta por debajo del 15 %;
+        # a cambio `arc-k8s-sauvage` baja de 14 a 12. Subirlo exige medir esa RAM.
+        # 2026-12-28 devops · INFRA-2325: 2 -> 5 (las 3 plazas que salen de x86).
+        maxRunners: 5
+        minRunners: 0
+        runnerScaleSetName: arc-k8s-sauvage-docker
+        scaleSetLabels:
+          - arc-k8s
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: sauvage
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+              - effect: NoSchedule
+                key: role
+                operator: Equal
+                value: edge
+            initContainers:
+              - name: init-dind-externals
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                resources:
+                  requests:
+                    cpu: "5m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "100m"
+                    # INFRA-2134: la copia va a un volumen en RAM y cuenta en este
+                    # cgroup; con 128Mi moria por OOM y el runner no arrancaba.
+                    memory: "2Gi"
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
+                imagePullPolicy: IfNotPresent
+                args:
+                  - dockerd
+                  - --host=unix:///var/run/docker.sock
+                  - --group=$(DOCKER_GROUP_GID)
+                  - --mtu=1230
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                restartPolicy: Always
+                resources:
+                  requests:
+                    cpu: "50m"
+                    # INFRA-2325: 1Gi (antes 4Gi). Pico por pod entero en 7
+                    # dias, 490 pods: p50 1,27 GiB, p95 2,71, maximo 8,06. Con
+                    # 4Gi las 5 plazas dejaban sauvage al 97 % de memoria pedida.
+                    memory: "1Gi"
+                    ephemeral-storage: "10Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "16Gi"
+                    ephemeral-storage: "40Gi"
+                securityContext:
+                  privileged: true
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  initialDelaySeconds: 0
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+                  - name: docker-data
+                    mountPath: /var/lib/docker
+            containers:
+              - name: runner
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                  - name: PIP_CACHE_DIR
+                    value: /tmp/pip-cache
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "2Gi"
+                    ephemeral-storage: "2Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "12Gi"
+                    ephemeral-storage: "20Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: tmp
+                    mountPath: /tmp
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 8Gi
+              # INFRA-2194 (2026-12-27): 4Gi, no 1Gi. Este pool registra `arc-k8s` y
+              # sus jobs esperan el /tmp de ubuntu (disco): con 1Gi fallaban los que
+              # piden 2 GiB. Sigue en RAM (md3) y cuenta en el limite del runner.
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 4Gi
+              - name: docker-data
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 10Gi
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 2Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# arc-k8s-despliegue (INFRA-2307): dos plazas reservadas para publicar y desplegar
+# (x86-host-runtime deploy.yml, charlies-harness publicar-version.yml y
+# pin-harness-ref.yml). Es otra etiqueta, no parte del pool `arc-k8s`: una prueba
+# no la pide nunca, porque ocuparia justo la plaza que esto reserva. Sin Docker.
+# Egreso (SSH al x86): `arc-k8s-cluster-egress`, k8s-infra networking/arc-runners.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-k8s-despliegue
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-k8s-despliegue
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        # 2026-12-28 dani · INFRA-2307. Publicar el harness espero 32 min para 15 s
+        # de trabajo y el despliegue del x86 5-7 min para 30 s: compartian plaza con
+        # las pruebas. min = max: siempre calientes, sin esperar al arranque. En
+        # sauvage porque ubuntu va al 99 % de CPU; su md3 (HDD, 86 % de uso en
+        # mediana) no lo nota: `work` y /tmp van en RAM. Medido en 12 h: RAM
+        # disponible minima 45 %; estos dos piden 1 GiB y no pasan de 4.
+        maxRunners: 2
+        minRunners: 2
+        runnerScaleSetName: arc-k8s-despliegue
+        template:
+          spec:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              kubernetes.io/hostname: sauvage
+            tolerations:
+              - effect: PreferNoSchedule
+                key: pool
+                operator: Equal
+                value: dev
+              - effect: NoSchedule
+                key: role
+                operator: Equal
+                value: edge
+            containers:
+              - name: runner
+                image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "512Mi"
+                    ephemeral-storage: "1Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "2Gi"
+                    ephemeral-storage: "4Gi"
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: tmp
+                    mountPath: /tmp
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+              - name: work
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 1Gi
+              - name: tmp
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# arc-skills-eval: scale set propio de la evaluacion de skills externas
+# (SC-3635, security 2026-10-29; decided por security, redactado sobre el
+# patron DinD de arc-k8s). Corre la evaluacion de SC-1823/SC-3602: codigo de
+# terceros dentro de DinD, con el sandbox `docker run --network none`.
+#
+# FIJADO A ATLANTIC (node-pool=ovh-heavy) a proposito: si atlantic cae, los
+# jobs hacen cola (Pending) en vez de desbordar a otro nodo — que el codigo no
+# confiable solo toque este nodo es parte del aislamiento. Su egress lo acota la
+# NetworkPolicy `arc-skills-eval-egress` (k8s-infra, networking/arc-skills-eval/):
+# DNS + LiteLLM:4000 + internet publico (GitHub); ks5-cp-*, LAN y el resto del
+# cluster, fuera. El namespace es propio (no arc-runners) porque las policies
+# de egreso se unen y en arc-runners toda pod hereda ya la baseline del pool
+# compartido; no se puede restar.
+#
+# El githubConfigSecret (arc-github-app) lo materializa aqui un ExternalSecret
+# del mismo item de 1Password (networking/arc-skills-eval/ en k8s-infra).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-skills-eval
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-skills-eval
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org/k8s-skills-catalog-pocharlies
+        # 2026-10-29 security · SC-3635. Dos plazas: evaluar-skill.yml corre dos
+        # jobs en serie (sandbox y juez) y pueden coincidir dos PRs del catalogo
+        # a la vez; con mas, hacen cola, no fallan. atlantic (16 CPU / 128 GiB)
+        # sobra: el sandbox de evaluacion es ligero.
+        maxRunners: 2
+        minRunners: 0
+        runnerScaleSetName: arc-skills-eval
+        template:
+          spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            # Fijado duro al pool de atlantic (SC-3635): unico amd64 con esta
+            # etiqueta hoy. Sin tolerations: atlantic no lleva taint.
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              node-pool: ovh-heavy
+            # gha-runner-scale-set 0.14.1 implements DinD as a restartable init
+            # container. containerMode must stay unset when that sidecar is
+            # customized, otherwise Helm silently discards its resources.
+            initContainers:
+              - name: init-dind-externals
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                resources:
+                  requests:
+                    cpu: "5m"
+                    memory: "32Mi"
+                  limits:
+                    cpu: "100m"
+                    memory: "128Mi"
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: docker.io/library/docker:29.7.1-dind@sha256:e8faad5a8dc5279dff929afc5449f2791736912fff9f99351d742db2fad01b4c
+                imagePullPolicy: IfNotPresent
+                args:
+                  - dockerd
+                  - --host=unix:///var/run/docker.sock
+                  - --group=$(DOCKER_GROUP_GID)
+                  # Mismo motivo que en arc-k8s: el bridge de dockerd queda en
+                  # 1500 y la red de pods va a 1230 (flannel vxlan sobre
+                  # tailscale0). Medido en atlantic el 2026-10-29: eth0=1230.
+                  - --mtu=1230
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                restartPolicy: Always
+                resources:
+                  requests:
+                    cpu: "50m"
+                    memory: "512Mi"
+                    ephemeral-storage: "10Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "4Gi"
+                    ephemeral-storage: "40Gi"
+                securityContext:
+                  privileged: true
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  initialDelaySeconds: 0
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                resources:
+                  requests:
+                    cpu: "100m"
+                    memory: "1Gi"
+                    ephemeral-storage: "2Gi"
+                  limits:
+                    cpu: "2"
+                    memory: "4Gi"
+                    ephemeral-storage: "10Gi"
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+            volumes:
+              - name: work
+                emptyDir: {}
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir: {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-skills-eval
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# INFRA-1407 (P1 de INFRA-1405, dictamina security en la PR): pool DEDICADO al guard de
+# manifiestos GitOps. El job (INFRA-1408) valida los manifiestos renderizados contra los CRDs REALES
+# del clúster con kubeconform --strict; para eso necesita leer `customresourcedefinitions`.
+#
+# POR QUE UN SCALE SET PROPIO Y NO `arc-k8s`. `arc-k8s` es el runner de TODA la org: darle CRD-read
+# a su SA (`arc-k8s-gha-rs-no-permission`) se lo daría a cualquier job de CI de pocharlies-org,
+# incluidos los que corren código de terceros. Aquí el privilegio lo recibe solo quien pide
+# `runs-on: arc-manifestguard`, y es de lectura sobre un único recurso.
+#
+# LA IDENTIDAD. `template.spec.serviceAccountName` apunta a `arc-manifestguard-cr-reader` (ns
+# arc-runners), cuyo ClusterRole/ClusterRoleBinding viven en
+# k8s-infra-pocharlies/platform/arc/rbac-manifestguard.yaml (ArgoCD). Con este valor fijado el chart
+# NO crea su SA `*-gha-rs-no-permission` (no_permission_serviceaccount.yaml se excluye cuando
+# template.spec.serviceAccountName está puesto): el SA lo posee ArgoCD junto a su RBAC, así que se
+# revisan juntos. El runner lee su propio clúster con el token proyectado (rota solo): sin kubeconfig
+# y sin secreto que repartir.
+#
+# ALCANCE DEL POOL: org (`githubConfigUrl: https://github.com/pocharlies-org`), como `arc-k8s`. Es
+# lo que necesita INFRA-1409: el guard se publica en `reusable-ci.yml` y cualquier repo de la org lo
+# activa con un input. Consecuencia que dictamina `security`: cualquier workflow de la org que pida
+# la etiqueta obtiene un runner capaz de LEER los CRDs del clúster (get/list/watch, sin escritura y
+# sin acceso a secretos). Los CRDs son esquemas: no contienen credenciales.
+#
+# SIN DinD (containerMode sin fijar, como arc-hermes): el guard no construye imágenes;
+# no hay contenedor privilegiado en este pool. Colocado en el pool CPU (workload=cpu: atlantic + x86)
+# con el doble candado de arc-k8s sobre los control planes. Su egreso lo acota
+# `arc-manifestguard-cluster-egress` (k8s-infra, networking/arc-runners/): solo la API.
+# min 0 / max 2: el job es corto (kustomize + kubeconform) y no hay motivo para runners calientes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-manifestguard
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-manifestguard
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org
+        maxRunners: 2
+        minRunners: 0
+        runnerScaleSetName: arc-manifestguard
+        template:
+          spec:
+            serviceAccountName: arc-manifestguard-cr-reader
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Los ks5-cp-* no llevan taint: el selector es la única barrera,
+                    # así que se repite el doble candado de arc-k8s (INFRA-960).
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              workload: cpu
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                    value: /opt/arc-hook-fork/job-started.sh
+                volumeMounts:
+                  - name: hook-fork
+                    mountPath: /opt/arc-hook-fork
+                    readOnly: true
+                resources:
+                  # El job renderiza (kustomize), baja kubectl/kubeconform a $RUNNER_TEMP y valida.
+                  # No compila: se reserva lo que usa y se acota el disco efímero (INFRA-972: el
+                  # writable layer sin tope llenó el md3 de un nodo).
+                  requests:
+                    cpu: 250m
+                    memory: 512Mi
+                    ephemeral-storage: 1Gi
+                  limits:
+                    cpu: "1"
+                    memory: 1Gi
+                    ephemeral-storage: 4Gi
+            volumes:
+              - name: hook-fork
+                configMap:
+                  name: arc-hook-fork
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+
+---
+# INFRA-1814 (security, 19-12-2026): pool DEDICADO a calentar en `nvidia-dgx` el digest recien subido de
+# `omnivoice` antes de que llegue el pin al Deployment. El job de build-omnivoice-backend crea en `llm`
+# un pod de un solo uso (nodeSelector nvidia-dgx, tolerancia dedicated=llm:NoSchedule, imagen por
+# digest, restartPolicy Never); kubelet la baja y la guarda en containerd. No toca ningun Deployment ni
+# manifiesto de `voice`.
+#
+# POR QUE UN SCALE SET PROPIO Y NO `arc-k8s`. Crear pods en un namespace permite montar cualquiera de
+# sus Secrets (aqui harbor-pull, hf-token, omnivoice-litellm, voicelab-s3...): el SA global
+# `arc-k8s-gha-rs-no-permission` es de TODA la org y no puede recibir ese verbo. Mismo patron que
+# arc-hermes (SC-5371) y arc-manifestguard (INFRA-1407): identidad y pool propios.
+#
+# LA IDENTIDAD. `template.spec.serviceAccountName` apunta a `arc-llm-cache-warm` (ns arc-runners), SA
+# que posee ArgoCD junto a su RBAC en k8s-infra-pocharlies platform/arc/rbac-llm-cache-warm.yaml: Role
+# en `llm` de solo create/get/delete pods, sin list/watch, sin secrets ni exec. Con ese valor el chart
+# no crea su `*-gha-rs-no-permission`. El runner usa el token proyectado por kubelet (rota solo), sin
+# kubeconfig ni secreto que repartir.
+#
+# ALCANCE DEL POOL: `githubConfigUrl` al repo `dgx-infra`, como arc-hermes a k8s-openclaw-qwen36: solo los
+# workflows de ese repo pueden pedir `runs-on: arc-llm-cache`. Sin DinD ni nada privilegiado en el pod
+# del runner. Egreso acotado por `arc-llm-cache-cluster-egress` (k8s-infra, networking/arc-runners/):
+# solo la API de Kubernetes; sin Harbor, BuildKit ni tailnet. min 0 / max 2: el trabajo del runner es
+# kubectl create/get/delete; el pull de 16,6 GB lo hace kubelet en nvidia-dgx, no el runner.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-llm-cache
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.14.1
+    helm:
+      releaseName: arc-llm-cache
+      valuesObject:
+        controllerServiceAccount:
+          name: arc-gha-rs-controller
+          namespace: arc-systems
+        githubConfigSecret: arc-github-app
+        githubConfigUrl: https://github.com/pocharlies-org/dgx-infra
+        maxRunners: 2
+        minRunners: 0
+        runnerScaleSetName: arc-llm-cache
+        template:
+          spec:
+            serviceAccountName: arc-llm-cache-warm
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    # Los ks5-cp-* no llevan taint: el selector es la unica barrera,
+                    # asi que se repite el doble candado de arc-k8s (INFRA-960).
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/control-plane
+                          operator: DoesNotExist
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/component: runner
+                          app.kubernetes.io/part-of: gha-runner-scale-set
+                      topologyKey: kubernetes.io/hostname
+            nodeSelector:
+              kubernetes.io/arch: amd64
+              workload: cpu
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+                imagePullPolicy: IfNotPresent
+                command: ["/home/runner/run.sh"]
+                resources:
+                  # El job baja kubectl a $RUNNER_TEMP y hace create/get/delete del pod. No
+                  # construye: se acota el disco efímero (INFRA-972: el writable layer sin tope
+                  # llenó el md3 de un nodo).
+                  requests:
+                    cpu: 100m
+                    memory: 256Mi
+                    ephemeral-storage: 512Mi
+                  limits:
+                    cpu: 500m
+                    memory: 512Mi
+                    ephemeral-storage: 2Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

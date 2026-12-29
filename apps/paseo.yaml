@@ -1,0 +1,31 @@
+# El namespace `paseo` en atlantic (k8s-paseo-pocharlies): el supervisor de la compañía (supervisor-0), hermes-shell,
+# Backlot, el gateway de egress y los relojes. El nombre es histórico: el daemon de Paseo y su pod se retiraron el
+# 14-12-2026 (SC-7943) y las sesiones corren en Orca (apps/orca-atlantic.yaml).
+# `prune: false` (apps normales, ARCHITECTURE.md §5): el PVC paseo-home es estado largo y vive fuera
+# del manifiesto a propósito; el namespace lo crea CreateNamespace=true.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: paseo
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-paseo-pocharlies
+  labels:
+    e-dani.com/tier: app
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-paseo-pocharlies
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: paseo
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

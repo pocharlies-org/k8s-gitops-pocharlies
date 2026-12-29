@@ -1,0 +1,29 @@
+# INFRA-1783 · canario de la puerta gate-imagen de LiteLLM. Sigue la rama `gate/canary`, que escribe
+# SOLO el job gate-imagen de la CI de k8s-litellm-pocharlies (render de la imagen y el litellm-config
+# del PR que se prueba). Sin etiqueta litellm-proxy: no recibe trafico real. ServerSideApply porque el
+# ConfigMap del config pasa de los 256 KB de last-applied.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm-canary
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-litellm-pocharlies/tree/gate/canary/k8s-canary
+  labels:
+    e-dani.com/tier: app
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-litellm-pocharlies
+    targetRevision: gate/canary
+    path: k8s-canary
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: litellm
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - ServerSideApply=true

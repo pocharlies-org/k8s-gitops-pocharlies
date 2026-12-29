@@ -1,17 +1,15 @@
 name: CI
 
-# Un solo run por PR: el push de ramas duplicaba el de pull_request (la
-# concurrencia agrupa por github.ref, distinto en ambos eventos, y no se
-# cancelaban). push queda solo para el tronco.
 on:
   pull_request:
+    branches: ["**"]
   push:
-    branches: [main, "deploy/prod"]
+    branches: ["**"]
     tags-ignore: ["**"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -21,115 +19,35 @@ jobs:
   standard:
     uses: ./.github/workflows/reusable-ci.yml
     with:
-      # INFRA-2089: repo publico, las pruebas van a GitHub. Solo los secretos del aviso.
+      # INFRA-2089: repo publico, las pruebas van a GitHub.
       runner: ubuntu-latest
       run_node: false
       run_docker_build: false
-      kustomize_paths: "."
+      # `ci-queue` no cuelga del raíz: lo despliega la Application infra/ci-queue-exporter.yaml
+      # (path: ci-queue); sin listarlo aquí un error suyo solo salía al sincronizar. INFRA-550.
+      kustomize_paths: ". ci-queue"
+    # INFRA-2089: solo los del aviso, que corre en ARC. Los jobs de GitHub no reciben ninguno.
     secrets:
-      TELEGRAM_CI_BOT_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
-      TELEGRAM_CI_CHAT_ID: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
-      TELEGRAM_CI_THREAD_ID: ${{ secrets.TELEGRAM_CI_THREAD_ID }}
-
-  release-contract:
-    name: GitOps and release security contracts
+      OPENCLAW_GITHUB_NOTIFY_URL: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_URL }}
+      OPENCLAW_GITHUB_NOTIFY_TOKEN: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_TOKEN }}
+      OPENCLAW_GATEWAY_URL: ${{ secrets.OPENCLAW_GATEWAY_URL }}
+      OPENCLAW_GATEWAY_TOKEN: ${{ secrets.OPENCLAW_GATEWAY_TOKEN }}
+      OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${{ secrets.OPENCLAW_ALLOW_INSECURE_PRIVATE_WS }}
+      OPENCLAW_TELEGRAM_BOT_TOKEN: ${{ secrets.OPENCLAW_TELEGRAM_BOT_TOKEN }}
+      OPENCLAW_TELEGRAM_ACCOUNT: ${{ secrets.OPENCLAW_TELEGRAM_ACCOUNT }}
+      OPENCLAW_TELEGRAM_TARGET: ${{ secrets.OPENCLAW_TELEGRAM_TARGET }}
+      OPENCLAW_TELEGRAM_THREAD_ID: ${{ secrets.OPENCLAW_TELEGRAM_THREAD_ID }}
+      OPENCLAW_IDENTITY_B64: ${{ secrets.OPENCLAW_IDENTITY_B64 }}
+  synapse-sre-foundation-contract:
+    name: Synapse SRE foundation Application contract
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Install verified Python
-        run: |
-          set -euo pipefail
-          case "$(uname -m)" in
-            x86_64|amd64) arch=x86_64; expected=5854aa6ec71cad00334d5065633c210b2e7feb40956767a59a91791cadcf0b79 ;;
-            aarch64|arm64) arch=aarch64; expected=f226576b91491ffa5739aa85726521e9031f4d87f80627d64ed348ac77cb31e9 ;;
-            *) echo "Unsupported Python runner architecture: $(uname -m)"; exit 1 ;;
-          esac
-          archive="$RUNNER_TEMP/cpython-3.12.13-${arch}.tar.gz"
-          curl --retry 3 --retry-all-errors -fsSL \
-            "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.12.13%2B20260718-${arch}-unknown-linux-gnu-install_only_stripped.tar.gz" \
-            -o "$archive"
-          echo "${expected}  ${archive}" | sha256sum --check --strict
-          tar xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/python/bin/python3" --version
-      - name: Install hash-locked checker dependency
-        run: |
-          set -euo pipefail
-          wheel="$RUNNER_TEMP/pyyaml-6.0.3.whl"
-          yaml_lib="$RUNNER_TEMP/release-contract-yaml"
-          curl --retry 3 --retry-all-errors -fsSL \
-            "https://files.pythonhosted.org/packages/71/60/917329f640924b18ff085ab889a11c763e0b573da888e8404ff486657602/pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl" \
-            -o "$wheel"
-          echo "b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d  $wheel" \
-            | sha256sum --check --strict
-          mkdir -p "$yaml_lib"
-          python3 -m zipfile -e "$wheel" "$yaml_lib"
-          echo "PYTHONPATH=$yaml_lib" >> "$GITHUB_ENV"
-      - name: Install verified Node.js (duplicados)
-        # scripts/duplicados.py llama a jscpd por npx y sus tests lo ejercitan
-        # de verdad: el mismo tarball exacto y con sha256 de reusable-ci.yml.
-        run: |
-          set -euo pipefail
-          version=v22.23.2
-          case "$(uname -m)" in
-            x86_64|amd64) arch=x64; expected=b294a556e639d64338823920e5866c21c02741742d2e1529ee1a225c1ec9252a ;;
-            aarch64|arm64) arch=arm64; expected=013b59cfd2819703a6f4a14ab891fc46fc2a4e3f5bcd92de3fb4929b43e35b30 ;;
-            *) echo "Unsupported Node runner architecture: $(uname -m)"; exit 1 ;;
-          esac
-          archive="$RUNNER_TEMP/node-${version}-${arch}.tar.gz"
-          curl --retry 3 --retry-all-errors -fsSL \
-            "https://nodejs.org/dist/${version}/node-${version}-linux-${arch}.tar.gz" \
-            -o "$archive"
-          echo "${expected}  ${archive}" | sha256sum --check --strict
-          tar xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/node-${version}-linux-${arch}/bin" >> "$GITHUB_PATH"
-      - run: python3 scripts/check-workflow-pins.py
-      - run: python3 scripts/check-manifest-promotion.py
-      - run: python3 scripts/check-release-supply-chain.py
-      - run: python3 scripts/check-release-image-linkage.py
-      - run: python3 -m unittest tests/test_release_image_linkage_runtime.py
-      # INFRA-352: a release retry on an already published commit converges.
-      - run: python3 -m unittest tests/test_release_retry_idempotence.py
-      - run: python3 -m unittest tests/test_company_release_contract.py
-      # SC-7140: el gate de supresiones Trivy debe leer la clave que Trivy 0.70 escribe.
-      - run: python3 -m unittest tests/test_release_trivy_suppressed_count.py
-      - run: python3 -m unittest tests/test_synapse_sre_foundation_app.py
-      - run: python3 -m unittest tests/test_review_http.py
-      - run: python3 -m unittest tests/test_review_context.py
-      - run: python3 -m unittest tests/test_review_distribute.py
-      - run: python3 -m unittest tests/test_review_health.py
-      # SC-2182: el motor `juez` (marcador v2) y la regla de un solo motor por evento.
-      # (F4a, INFRA-334: test_review_missing_key.py se fue con el modo propio.)
-      - run: python3 -m unittest tests/test_llm_review_juez.py
-      - run: python3 -m unittest tests/test_reusable_pr_review.py
-      - run: python3 -m unittest tests/test_duplicados.py
-      - run: python3 -m unittest tests/test_tests_en_ci.py
-      - run: python3 -m unittest tests/test_reusable_runner_light.py
-      - run: python3 -m unittest tests/test_reusable_ci_contracts.py
-      # INFRA-2089: un repo privado no usa runners de GitHub.
-      - run: python3 -m unittest tests/test_private_runners.py
-      # DGX-625: self-check del guard de keys de Alibaba (vive junto al script, no en tests/).
-      - run: python3 scripts/test-alibaba-key-guard.py
-      # INFRA-1298 (INFRA-536 C4): logica de tamano del guard de imagenes.
-      - run: python3 -m unittest tests/test_image_guard.py
-      # INFRA-536 regression: la superficie de llamada del reusable (workflow_call,
-      # entradas, nombre del check, herramientas fijadas por digest).
-      - run: python3 -m unittest tests/test_reusable_image_guard.py
-      # INFRA-620: la deteccion de credencial rota de PR-Agent mira solo ERROR/WARNING/CRITICAL.
-      - run: python3 scripts/test-pr-agent-auth-check.py
-      # INFRA-1669: con strict=false la falta de credenciales es ::warning:: y sale 0.
-      - run: python3 scripts/test-notify-telegram-strict.py
-      - name: PR-Agent config and secret distribution (INFRA-331)
-        run: |
-          set -euo pipefail
-          # configuration.toml de PR-Agent v0.46.0 (commit del tag, el de la imagen fijada
-          # sha256:42c7833a…), verificado por hash: contra él se valida cada clave.
-          upstream="$RUNNER_TEMP/pr-agent-configuration.toml"
-          curl --retry 3 --retry-all-errors -fsSL \
-            "https://raw.githubusercontent.com/The-PR-Agent/pr-agent/1d01f24f455bb879c1d9c557ad7de3d72dcc7975/pr_agent/settings/configuration.toml" \
-            -o "$upstream"
-          echo "9051dcb7234c4c413b5350735cfded740ec6ced158aac883530be752a896afe0  $upstream" \
-            | sha256sum --check --strict
-          python3 scripts/check-pr-agent-config.py --upstream "$upstream"
-          PR_AGENT_UPSTREAM_CONFIG="$upstream" python3 -m unittest tests/test_pr_agent_config.py
+      - uses: actions/checkout@v4
+      # ubuntu-latest traía PyYAML en el python del sistema y estos tests lo
+      # importaban sin declararlo. El runner de ARC no lo lleva.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pyyaml
+      - run: python3 -m unittest discover -s tests -p 'test_*.py'

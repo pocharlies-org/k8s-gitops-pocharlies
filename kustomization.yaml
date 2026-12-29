@@ -1,23 +1,78 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  # DGX-825: el AppProject `default` abre el paso — sourceRepos cerrado, y las
+  # Applications de abajo se validan contra él.
+  - infra/appproject-default.yaml
+  # INFRA-1978: estas dos apps salen de `default`, atadas a su repo y su namespace.
+  - infra/appproject-dgx-messages.yaml
+  - infra/appproject-company-crm.yaml
   - legacy/cnpg-operator.yaml
   - legacy/postgres-shared.yaml
   - infra/infra.yaml
+  - infra/keycloak-sso.yaml
+  - infra/keycloak-next.yaml
+  - infra/buildkit.yaml
+  - infra/keda.yaml
   - infra/observability.yaml
   - infra/backup-hub.yaml
+  - infra/backup-logical-dumps.yaml
+  - infra/restore-drill.yaml
+  - infra/update-watch.yaml
+  - infra/renovate.yaml
+  - infra/voicelab.yaml
+  - infra/video-lipsync.yaml
+  - infra/ofimatica.yaml
+  - infra/trellis.yaml
+  - infra/galan-proposal.yaml
+  - infra/arcade-frontend.yaml
+  - infra/traefik-lan.yaml
+  - infra/traefik-edge.yaml
+  - infra/arc.yaml
+  - infra/ci-queue-exporter.yaml
+  - infra/velero.yaml
+  - infra/external-dns.yaml
+  - infra/nfs-warm.yaml
+  - infra/gpu-operator.yaml
+  - infra/cert-manager.yaml
+  - infra/external-secrets.yaml
+  - infra/metallb.yaml
+  - infra/kyverno.yaml
+  - infra/reflector.yaml
+  - infra/reloader.yaml
+  - infra/descheduler.yaml
+  - infra/longhorn.yaml
+  - infra/longhorn-recurring.yaml
+  # INFRA-168: el fixture longhorn-zombie-test se activaba aquí (PR #507) y se
+  # retira tras medir el criterio 3 (01-11). Los manifiestos siguen en
+  # infra/longhorn-zombie-test/: bajo demanda, ver runbook zombie en k8s-infra.
+  - infra/argocd.yaml
+  - infra/harbor.yaml
   - apps/adguard.yaml
   - apps/ai.yaml
+  - apps/ai-lab.yaml
+  - apps/bambulab.yaml
+  - apps/bge.yaml
+  - apps/jev-cdm.yaml
+  - apps/dsv41-exl3-build.yaml
+  - apps/dsv41-exl3-weights.yaml
+  - apps/spark-ds41f-sched45-build.yaml
+  - apps/analisis.yaml
+  - apps/skills-catalog.yaml
+  - apps/voice.yaml
   - apps/fichajes-alphalink.yaml
+  - apps/hindsight.yaml
+  - apps/horarios-alphalink.yaml
+  - apps/wordpress-alphalink.yaml
   - apps/firecrawl.yaml
+  # INFRA-557: Home Assistant por GitOps (manifiestos en k8s-homeassistant-pocharlies).
+  - apps/homeassistant.yaml
   - apps/jarvis.yaml
   - apps/libreplay.yaml
+  - apps/libreplay-staging.yaml
   - apps/litellm.yaml
-  - apps/n8n.yaml
-  - apps/n8n-stg.yaml
-  - apps/auto-reply-worker.yaml
-  - apps/company-crm.yaml
-  - apps/offers-mcp.yaml
+  - apps/litellm-canary.yaml
+  - apps/langfuse.yaml
   - apps/shopify-bundles.yaml
   - apps/shopify-chatbot.yaml
   - apps/shopify-collections-tree.yaml
@@ -26,21 +81,63 @@ resources:
   - apps/shopify-sii.yaml
   - apps/shopify-serial-numbers.yaml
   - apps/shopify-translations.yaml
+  - apps/shopify-translations-stage.yaml
   - apps/shopify-affiliate.yaml
+  - apps/gbp-festivos.yaml
+  - apps/skirmshop-control-panel.yaml
   - apps/skirmshopshopifyapp.yaml
+  - apps/render3d.yaml
   - apps-disabled/shopify-back-in-stock.yaml
   - apps-disabled/shopify-sync.yaml
   - apps/skirmbooks.yaml
-  - apps/skirmshop-wiki.yaml
+  - apps/synapse.yaml
   - apps/socialmedia.yaml
+  - apps/sugiere.yaml
   - apps/synapse-migrations.yaml
+  - apps/synapse-plugin-bajo-pedido.yaml
   - apps/synapse-sre-foundation.yaml
+  - apps/synapse2.yaml
   - apps/teslamate.yaml
+  - apps/tomorrowland.yaml
+  - apps/company-crm.yaml
+  - apps/canal.yaml
+  - apps/oficinas.yaml
+  - apps/cv.yaml
+  - apps/web.yaml
+  - apps/videovigilancia.yaml
+  - apps/inmobiliarias-proposal.yaml
+  - apps/frigate.yaml
+  - apps/agentjake-browser-mcp.yaml
+  - apps/agentjake-chrome.yaml
   - apps/stt-mcp.yaml
   - apps/teslamate-mcp.yaml
-  - apps/video-mcp.yaml
+  - apps/dgx-synapse-mcp.yaml
+  - apps/dgx-messages.yaml
+  - apps/serpientetool.yaml
+  - apps/agentgateway-mcp.yaml
+  - apps/picqer-mcp.yaml
+  - apps/shopify-admin-mcp.yaml
+  - apps/playwright-mcp.yaml
+  # DGX-2616: la misma base, sin red privada, para los usuarios del chat.
+  - apps/playwright-mcp-chat.yaml
+  - apps/paseo.yaml
+  - apps/nova.yaml
+  - apps/photos-mcp.yaml
+  - apps/objectstore-edge.yaml
+  - apps/artifacts.yaml
+  - apps/orca-atlantic.yaml
+  - apps/orca-atlantic-pods.yaml
+  - apps/orca-x86.yaml
+  - apps/linux-qa.yaml
+  - apps/orca-pods-test.yaml
   - argocd/ingressroute.yaml
   - argocd/repositories.yaml
+  - argocd/notifications-externalsecret.yaml
+  # SC-2958·D7: token del notificador synapse (forma Connect, Merge sobre el mismo Secret).
+  - argocd/notifications-synapse-externalsecret.yaml
+  - argocd/repo-creds-dashboard-ro-externalsecret.yaml
+  # SC-7272: get/patch de las Applications ai y voice, y bge, para el anotador de la pausa (compute_mode.py).
+  - argocd/dgx-dashboard-compute-paused-rbac.yaml
 patches:
   - target:
       group: argoproj.io
@@ -61,25 +158,151 @@ patches:
               - .spec.dataFrom[]?.extract.decodingStrategy
               - .spec.dataFrom[]?.extract.metadataPolicy
               - .spec.dataFrom[]?.extract.nullBytePolicy
+              # ESO rellena target.template con sus defaults (engineVersion=v2,
+              # mergePolicy=Replace) y Argo lo ve como drift -> OutOfSync
+              # perpetuo en apps que gestionan ES (synapse-sre-foundation).
+              - .spec.target.template.engineVersion
+              - .spec.target.template.mergePolicy
+          - group: external-secrets.io
+            kind: PushSecret
+            jqPathExpressions:
+              # 2026-09-29 (INFRA-314): el controller ESO rellena estos campos con
+              # su default "None" en cada PushSecret y ArgoCD lo ve como drift ->
+              # OutOfSync perpetuo (PushSecret hermes-api-key-cto, medido 29-09).
+              - .spec.data[]?.conversionStrategy
+              - .spec.data[]?.decodingStrategy
+              - .spec.data[]?.metadataPolicy
+              - .spec.data[]?.nullBytePolicy
+          - group: external-secrets.io
+            kind: ClusterExternalSecret
+            jqPathExpressions:
+              - .spec.externalSecretSpec.data[]?.remoteRef.conversionStrategy
+              - .spec.externalSecretSpec.data[]?.remoteRef.decodingStrategy
+              - .spec.externalSecretSpec.data[]?.remoteRef.metadataPolicy
+              - .spec.externalSecretSpec.data[]?.remoteRef.nullBytePolicy
+              - .spec.externalSecretSpec.dataFrom[]?.extract.conversionStrategy
+              - .spec.externalSecretSpec.dataFrom[]?.extract.decodingStrategy
+              - .spec.externalSecretSpec.dataFrom[]?.extract.metadataPolicy
+              - .spec.externalSecretSpec.dataFrom[]?.extract.nullBytePolicy
           - group: postgresql.cnpg.io
             kind: Cluster
             managedFieldsManagers:
               - manager
+  # SC-7120: con RespectIgnoreDifferences=true, cualquier jq de ignoreDifferences bajo .spec.data[] de un
+  # ExternalSecret hace que el sync sustituya la lista `data` de git por la viva: una entrada nueva no se aplica
+  # aunque el sync diga Succeeded (SC-7082, frigate el 12-11; medido el 03-12 con la app de prueba sc7120-rid-test).
+  # En estas apps salen las tres entradas ESO del patch general y entra ServerSideDiff: el dry-run del apiserver
+  # aplica los defaults de ESO y no salen como diferencia. Toda app con RespectIgnoreDifferences va en esta lista
+  # (tests/test_externalsecret_ignores.py).
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ^(ai|ai-lab|bge|buildkit|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+    patch: |-
+      - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
+      - {op: remove, path: /spec/ignoreDifferences/2}
+      - {op: test, path: /spec/ignoreDifferences/1/kind, value: PushSecret}
+      - {op: remove, path: /spec/ignoreDifferences/1}
+      - {op: test, path: /spec/ignoreDifferences/0/kind, value: ExternalSecret}
+      - {op: remove, path: /spec/ignoreDifferences/0}
+      - {op: add, path: /metadata/annotations/argocd.argoproj.io~1compare-options, value: ServerSideDiff=true}
+  # SC-7120 (antes, customización global de argocd/values.yaml, INFRA-511): apps sin RespectIgnoreDifferences que aún
+  # declaran ExternalSecrets del store SDK (secretStoreRef.name: onepassword, key: <ítem>/<campo>). Kyverno los admite
+  # en forma Connect (externalsecret-onepassword-to-connect, k8s-infra-pocharlies platform/kyverno/policies.yaml) y sin
+  # esto la app quedaría OutOfSync para siempre. Global borraba también las claves de las apps RID. Una app que migra
+  # sus ExternalSecrets a la forma Connect sale de la lista; una app RID nunca entra (mismo test).
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ^(agentgateway-mcp|agentjake-browser-mcp|backup-hub|cv|dgx-messages|dgx-synapse-mcp|fichajes-alphalink|gbp-festivos|horarios-alphalink|jarvis|k8s-infra|k8s-observability|keycloak-next|libreplay-staging|litellm|ofimatica|photos-mcp|postgres-shared|renovate|shopify-admin-mcp|shopify-back-in-stock|shopify-label|shopify-picker|shopify-sii|shopify-sync|skirmbooks|skirmshop-control-panel|skirmshopshopifyapp|socialmedia|synapse-sre-foundation|teslamate|tomorrowland|update-watch|voicelab|wordpress-alphalink)$
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            # ArgoCD aplica cada expresión como del(...) en orden: el nombre de la store va el último (las otras dos
+            # seleccionan por él).
+            - '.spec | select(.secretStoreRef.name == "onepassword" or .secretStoreRef.name == "onepassword-connect") | .data[]?.remoteRef.key'
+            - '.spec | select(.secretStoreRef.name == "onepassword" or .secretStoreRef.name == "onepassword-connect") | .data[]?.remoteRef.property'
+            - '.spec.secretStoreRef | select(.name == "onepassword" or .name == "onepassword-connect") | .name'
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: shopify-label
+    patch: |-
+      # 01-11-2026: el patch general de arriba hace `op: add /spec/ignoreDifferences`,
+      # que en JSON6902 sobre una ruta existente es REPLACE y se lleva por delante las
+      # entradas de ConfigMap que declara apps/shopify-label.yaml. Sin reaplicarlas
+      # aquí, selfHeal revierte los datos que escribe labels-vat-sync en runtime y el
+      # retune manual de labels-shipping-margin (margen de envíos).
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: ""
+          kind: ConfigMap
+          name: labels-vat-rates
+          jsonPointers:
+            - /data
+            - /metadata/annotations/skirmshop.labels~1synced-at
+            - /metadata/annotations/skirmshop.labels~1source
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: ""
+          kind: ConfigMap
+          name: labels-shipping-margin
+          jsonPointers:
+            - /data
+      # DGX-1653: la del panel de recargos (labels-cex-surcharges) también se perdía con el replace general.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: ""
+          kind: ConfigMap
+          name: labels-cex-surcharges
+          jsonPointers:
+            - /data
+            - /metadata/annotations/skirmshop.labels~1last-edit-at
+            - /metadata/annotations/skirmshop.labels~1fuel-history
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ^(k8s-infra|keycloak-next)$
+    patch: |-
+      # 2026-10-29 (INFRA-1026): el CRD ingressroutes.traefik.io declara
+      # `default: minimal` en spec.routes[].observability.traceVerbosity y el
+      # apiserver lo rellena en cada escritura; git no lo declara y ArgoCD lo ve
+      # como drift -> OutOfSync perpetuo (IngressRoute traefik-lan/lan-correo,
+      # medido 29-10). Mismo patrón que los defaults de ESO del patch general.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: traefik.io
+          kind: IngressRoute
+          jqPathExpressions:
+            - .spec.routes[].observability.traceVerbosity
   - target:
       group: argoproj.io
       version: v1alpha1
       kind: Application
       name: postgres-shared
     patch: |-
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value:
-          group: postgresql.cnpg.io
-          kind: Cluster
-          name: postgres-shared
-          namespace: databases
-          jsonPointers:
-            - /spec
+      # 2026-07-31: retirada la entrada que ignoraba el /spec ENTERO de
+      # Cluster/postgres-shared. Con ella ArgoCD reportaba Synced dijera lo que
+      # dijera el objeto vivo y selfHeal no restauraba nada: el `workload: core`
+      # que este repo declara desde b651d86 nunca llegó al cluster y el primario
+      # volvió solo al nodo de desarrollo `ubuntu`.
+      #
+      # 2026-08-11: CNPG deja parte de sus defaults sin un manager atribuible y
+      # `managedFieldsManagers: [manager]` ya no basta. Esta Application usa
+      # ServerSideDiff para que el API aplique los defaults durante el dry-run;
+      # así se eliminan falsos positivos sin volver a ocultar el spec completo.
       - op: add
         path: /spec/ignoreDifferences/-
         value:
@@ -94,21 +317,64 @@ patches:
             - /spec/template/metadata/creationTimestamp
           managedFieldsManagers:
             - kube-controller-manager
+      # SC-6486: los PVC de shared-valkey se ampliaron en vivo 2Gi->5Gi el 24-11-2026
+      # (KubePersistentVolumeFillingUp critico sobre valkey-0/-2, «only 0% free»).
+      # volumeClaimTemplates es inmutable en un StatefulSet existente: la plantilla
+      # de git (k8s-infra pocharlies-org/k8s-infra-pocharlies#633, 5Gi) no puede
+      # aplicarse en el sitio y, sin este ignore, selfHeal entraría en un patch
+      # rechazado permanente. Mismo patron que shared-rabbitmq arriba.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: StatefulSet
+          name: shared-valkey
+          namespace: databases
+          jsonPointers:
+            - /spec/volumeClaimTemplates
+          managedFieldsManagers:
+            - kube-controller-manager
   - target:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: auto-reply-worker
+      name: buildkit
     patch: |-
+      # INFRA-2308 (DGX-2548): las réplicas de los builders arm64 las mueve el árbitro, no git.
       - op: add
         path: /spec/ignoreDifferences/-
         value:
-          group: ""
-          kind: ConfigMap
-          name: auto-reply-config
-          namespace: whatsapp-mcp
-          jsonPointers:
-            - /data
+          group: apps
+          kind: Deployment
+          name: buildkitd-arm64
+          namespace: buildkit
+          jsonPointers: [/spec/replicas]
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: buildkitd-arm64-dgx3
+          namespace: buildkit
+          jsonPointers: [/spec/replicas]
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: ai-lab
+    patch: |-
+      # DGX-2131/DGX-2132 (08-12-2026, decision de la mesa): las replicas de qwen4-lab las pone el eje de dgx3 (dgx3_mode,
+      # estado de lab `llm_model=qwen4-lab`: ningun servidor de produccion en dgx3 y el lab arriba). En git sigue a 0; sin
+      # esta entrada selfHeal lo devolveria a 0 a los ~10 s de subirlo. Encender o apagar el lab ya no es un PR que mueve
+      # el pin de ai-lab: es el eje (POST /api/llm/dgx3/mode {mode: llm, model: qwen4-lab}).
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: qwen4-lab
+          namespace: ai-lab
+          jsonPointers: [/spec/replicas]
   - target:
       group: argoproj.io
       version: v1alpha1
@@ -120,7 +386,497 @@ patches:
         value:
           group: apps
           kind: Deployment
-          name: vllm-35b
+          name: qwen3-embedding-4b-nvfp4-dgx2
           namespace: llm
           jsonPointers:
             - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: qwen3-reranker-4b-nvfp4-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-35b-nvfp4-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-qwen36-27b-nvfp4-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      # GOTCHA (incidente 2026-07-12): TODO deploy resident nuevo/renombrado con
+      # replicas>0 en git DEBE entrar aquí, o el selfHeal re-aplica replicas en <10s
+      # tras la eviction del gpu_arbiter y ComfyUI/Trellis quedan Pending hasta el
+      # ready-timeout (vídeo/3D rotos en silencio). Los canaries v024 del 27b y el
+      # uncensored se añaden de una vez aunque hoy pinneen 0: pelearían igual al
+      # abrirse su gate.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-qwen36-27b-nvfp4-v024-f1-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-qwen36-27b-nvfp4-v024-f2-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-qwen36-27b-uncensored-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      # Global compute-mode controller owns ONLY replica counts for this closed
+      # profile set. Images, commands, resources and model identities stay GitOps-owned.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: &compute-replicas
+          group: apps
+          kind: Deployment
+          name: deepseek-v4-flash-0731-head
+          namespace: llm
+          jsonPointers: [/spec/replicas]
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: deepseek-v4-flash-0731-worker }
+      # 26-08: Qwen3.8-Flash-Next NVFP4/SGLang, candidato a residente llm-tp
+      # (k8s-ai PR #3, inerte hasta la fase 2). Se registran ya para que el
+      # primer flip de replicas del controlador no pelee con selfHeal.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen38-flash-next-head }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen38-flash-next-worker }
+      # 04-12 DGX-2066: el servidor de dgx3 es `llm/qwen4-35b-a3b` (un GPU, receta ganadora del lab). Sus
+      # replicas las pone dgx3_mode (0 con la ventana creative, 1 con llm); sin esta entrada selfHeal las
+      # devuelve a git a los ~10 s (el fallo de stt-turbo del 18-09). qwen38-flash-next-worker-dgx3 estuvo fuera
+      # (Deployment retirado en #830, dgx-infra#2600) y vuelve abajo, 08-12 DGX-2131.
+      # 08-12 DGX-2066: VUELVE con Infernix en qwen4-35b-a3b (k8s-ai#391). Entra antes de que dgx-infra#2643 devuelva
+      # `qwen4-dgx3` a compute_mode: dos duenos de /spec/replicas nunca a la vez.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen4-35b-a3b }
+      # 08-12 DGX-2131: VUELVE qwen38-flash-next-worker-dgx3 (k8s-ai#396), el otro servidor de dgx3: Dani elige en Fleet
+      # entre qwen38-flash-next, Qwen4 y creative, y sus replicas las pone dgx3_mode (nace a 0 en git). Entra en el mismo
+      # PR que el pin que lo crea: sin esto selfHeal lo devolveria a 0 a los ~10 s de subirlo.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: qwen38-flash-next-worker-dgx3 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: bge-m3-embedding }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: bge-reranker }
+      # 13-08 F1 (nombres por variante): las nuevas identidades de los mismos
+      # residentes. Las viejas se retiran del cluster en el contract de F1.4 y
+      # de esta lista en el cleanup posterior.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: omnivoice-tts-fp16 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: omnivoice-tts-nvfp4 }
+      # 18-09: stt-turbo entra en la lista. Era el UNICO consumidor de memoria
+      # unificada de los Sparks que seguia con /spec/replicas gobernado por git,
+      # asi que selfHeal lo devolvia a 1 a los ~10 s de cualquier intento de
+      # pararlo — con el residente llm-tp caido y resetando el nodo cada ~19 min,
+      # sus ~2.3 GiB en nvidia-dgx salen del pool de KV del rank worker (en TP el
+      # pool lo fija el rank mas pequeno). Con esta entrada, sus replicas las
+      # gobierna el arbitro como las de sus 25 vecinos, y la ola 2 de k8s-ai #74
+      # ordena ademas que no se aplique antes que el LLM.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: stt-turbo }
+      # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml):
+      # nace a 0 y lo sube su PostSync; sin esto el selfHeal lo baja y la sync entra en bucle con el PostSync.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: stt-turbo-dgx3 }
+      # 16-12 DGX-2240: los tres rangos de DeepSeek-V4.1-Flash del carril permanente (k8s-ai overlays/tres-modos-20261216,
+      # perfil llm-ds de DGX-2254) nacen a 0 en git y sus réplicas son del árbitro. Esta entrada va ANTES de que `ai` pase a
+      # ese path: con RespectIgnoreDifferences, la sync del traspaso no baja a 0 el DeepSeek que ya sirve la ventana.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank1 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-tp3-rank2 }
+      # DGX-2548: los dos rangos de DeepSeek EXL3 del modo creative (k8s-ai#489) nacen a 0 y sus réplicas son del árbitro.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank0 }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: ds41f-exl3-rank1 }
+      # 14-08 F2/F3: el 27B fusionado.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: vllm-qwen36-27b-uncensored }
+      # 15-08: el 27B se renombra a `vllm-qwen38-27b-uncensored` (el checkpoint es
+      # un Qwen3.8, no un 3.6). La entrada nueva va ANTES del rename y es inofensiva
+      # mientras el objeto no exista: ignoreDifferences sobre un Deployment ausente
+      # es un no-op. Si se renombra sin esto, el Deployment nuevo nace con las
+      # replicas de git —que son 0— Argo las gestiona porque el nombre nuevo no
+      # esta en la lista, y el residente se queda ABAJO; un `kubectl scale` a 1
+      # lo revierte selfHeal acto seguido. Las dos conviven hasta que el objeto
+      # viejo desaparezca.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: vllm-qwen38-27b-uncensored }
+      # CPU/Sauvage fallbacks are raised transactionally while ComfyUI borrows
+      # the RTX in LLM TP. The root kustomization replaces each Application's
+      # ignoreDifferences list, so these entries must live here as well as in
+      # apps/ai.yaml or ArgoCD self-heal immediately scales them back to zero.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: bge-m3-embedding-cpu }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: bge-reranker-cpu }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *compute-replicas, name: omnivoice-tts-cpu }
+      # Co-residente de DGX2 para agentes (qwen3-coder / coder en LiteLLM). Se
+      # declara a replicas 0 en git y se levanta A MANO cuando se va a usar, igual
+      # que el resto de residentes de DGX2. Sin este ignore, selfHeal lo devolveria
+      # a 0 a los pocos minutos de levantarlo.
+      # OJO: los deployments de DGX1 NO llevan este ignore a proposito -- alli las
+      # replicas SON el interruptor del residente de tooling y las manda git.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: vllm-qwen3coder-30b-a3b-nvfp4-dgx2
+          namespace: llm
+          jsonPointers:
+            - /spec/replicas
+      # gpu_arbiter pauses these BGE-dgx2 ScaledObjects (autoscaling.keda.sh/paused-replicas=0)
+      # to evict the preemptible embedder/reranker off the GB10 while ComfyUI/Trellis run,
+      # and removes the annotation on release. selfHeal must NOT revert it mid-job.
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: keda.sh
+          kind: ScaledObject
+          name: keda-bge-embedding-gpu-dgx2
+          namespace: llm
+          jsonPointers:
+            - /metadata/annotations/autoscaling.keda.sh~1paused-replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: keda.sh
+          kind: ScaledObject
+          name: keda-bge-reranker-gpu-dgx2
+          namespace: llm
+          jsonPointers:
+            - /metadata/annotations/autoscaling.keda.sh~1paused-replicas
+  # SC-315: la Application `bge` (ruta BGE extraida de `ai`) sufre el mismo
+  # blanket patch de arriba que REPLAZA /spec/ignoreDifferences, asi que sus 6
+  # entradas de replicas las re-aade este parche dirigido, igual que `ai`. Sin
+  # esto selfHeal revertiria cada `kubectl scale` de compute_mode.py (el selector
+  # del dashboard) en segundos. Los 6 nombres aunque `bge-reranker` (GPU) no
+  # exista hoy como Deployment: ignoreDifferences sobre un Deployment ausente es
+  # un no-op, y coincide con la lista de `ai`.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: bge
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: &bge-replicas
+          group: apps
+          kind: Deployment
+          name: bge-m3-embedding
+          namespace: llm
+          jsonPointers: [/spec/replicas]
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *bge-replicas, name: bge-m3-embedding-cpu }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *bge-replicas, name: bge-reranker }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *bge-replicas, name: bge-reranker-cpu }
+  # DGX-366 (24-09-2026): la app `voice` (servicio de voz fuera de `ai`). Igual que `bge`:
+  # el blanket patch REEMPLAZA /spec/ignoreDifferences, asi que se re-anaden las replicas
+  # que posee compute_mode.py (nvfp4, stt-parakeet; las de stt-turbo las pone git, INFRA-2313), la de omnivoice-tts-cpu
+  # (apagado) y la de omnivoice-tts-trained (SC-2651: en 0 fuera de la ventana creative de
+  # dgx3 — en modo llm no deja hueco y el worker del residente paginaba, incidente 19-10 —;
+  # se sube a mano dentro de la ventana hasta que el arbitro COMPONENTS la gobierne).
+  # INFRA-1650 (28-11): faltaba stt-parakeet, que DGX-1966 SI metio en COMPONENTS. Estaba
+  # solo en apps/voice.yaml, que este parche pisa: sin esta linea el arbitro lo baja y
+  # selfHeal lo devuelve a 1 en cada sync (medido: crash-loop de CUDA OOM en nvidia-dgx que
+  # dejo el arbiter del perfil en phase: error).
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: voice
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: &voice-replicas
+          group: apps
+          kind: Deployment
+          name: omnivoice-tts-nvfp4
+          namespace: llm
+          jsonPointers: [/spec/replicas]
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: omnivoice-tts-dgx3 }  # DGX-2548: el TTS de creative
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: omnivoice-tts-cpu }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: omnivoice-tts-trained }
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value: { <<: *voice-replicas, name: stt-parakeet }
+  # The blanket Application patch above REPLACES /spec/ignoreDifferences, so it drops the two
+  # target.template paths agentgateway-mcp declares in its own file. ESO defaults both on the
+  # backend-tokens ExternalSecret, so without them the app is perpetually OutOfSync. Append
+  # them back onto the ExternalSecret entry (index 0) the blanket patch just wrote.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: agentgateway-mcp
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/0/jqPathExpressions/-
+        value: .spec.target.template.engineVersion
+      - op: add
+        path: /spec/ignoreDifferences/0/jqPathExpressions/-
+        value: .spec.target.template.mergePolicy
+  # Misma trampa: el patch general de arriba REEMPLAZA la lista, asi que el
+  # ignoreDifferences que declara infra/velero.yaml nunca llega vivo. El
+  # controlador de Velero 1.18 borra `spec.default` del BSL en cuanto lo
+  # reconcilia (comprobado 15-08-2026: el objeto vivo esta `Available` y su spec
+  # solo tiene accessMode/config/credential/objectStorage/provider), pero el
+  # chart lo sigue renderizando. Sin esta entrada la Application se queda
+  # OutOfSync para siempre por un campo que no va a existir nunca.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: velero
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: velero.io
+          kind: BackupStorageLocation
+          name: default
+          namespace: velero
+          jsonPointers:
+            - /spec/default
+  # La password de Postgres de Harbor no se puede externalizar: el chart solo
+  # ofrece `database.external.existingSecret` y esta BD es INTERNA.
+  #
+  # MEDIDO EL 15-08-2026: hoy esa password es literalmente el default del chart,
+  # `changeit` (8 bytes, sha256 00810cf8b94d, identico en el render y en el
+  # cluster). O sea que ahora mismo el render coincide y este ignore no cambia
+  # nada. Se deja puesto como red: el dia que alguien rote la password de la BD
+  # --que deberia hacerse-- ArgoCD la revertiria a `changeit` en el siguiente
+  # sync. Con esto y `RespectIgnoreDifferences=true` el campo ni se envia.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: harbor
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          kind: Secret
+          name: harbor-core
+          namespace: harbor
+          jsonPointers:
+            - /data/POSTGRESQL_PASSWORD
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          kind: Secret
+          name: harbor-database
+          namespace: harbor
+          jsonPointers:
+            - /data/POSTGRES_PASSWORD
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: libreplay
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: libreplay-web
+          namespace: libreplay
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: libreplay-worker
+          namespace: libreplay
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/syncPolicy/syncOptions/-
+        value: RespectIgnoreDifferences=true
+  # Synapse: los dos adapters multimodales que quedan consumen SOLO en la
+  # ventana nocturna del lote creative (03:30-07:30 Europe/Madrid). Sus
+  # ScaledObjects de KEDA viven en k8s-synapse-pocharlies (k8s/keda/, commit
+  # d44dcd4) y pasan a poseer /spec/replicas; en git siguen declarados a 0,
+  # que es su estado FUERA de ventana. Sin estas entradas, un sync completo a
+  # mitad de madrugada los apaga en silencio y el trabajo de vision se queda
+  # otro dia en la cola. Mismo motivo que el bloque de `ai`, distinto dueño:
+  # alli el gpu_arbiter, aqui KEDA. `synapse-adapter-expenses` salio de la
+  # ventana el 06-11-2026 (SC-4709: el stale guard del adapter descarta los
+  # comandos de instancias ya timed_out, la ventana no drenaba sino que tiraba)
+  # y su /spec/replicas vuelve a ser de git: sin entrada aqui.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: synapse
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: synapse-adapter-messaging-media
+          namespace: synapse
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: synapse-adapter-messaging-contact-sync
+          namespace: synapse
+          jsonPointers:
+            - /spec/replicas
+  # SC-2571: el arbiter aparca frigate (scale 0) mientras la RTX entrena una LoRA y lo restaura al soltar
+  # el lease (acquire(park=)). Sin esta entrada selfHeal devuelve /spec/replicas a 1 a mitad del entreno y
+  # frigate disputa la VRAM al trainer. Va aqui y no en apps/frigate.yaml porque el patch general de
+  # arriba (op: add sin `/-`) reemplaza la lista entera: lo declarado en el fichero de la app nunca llega vivo.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: frigate
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: frigate
+          namespace: frigate
+          jsonPointers:
+            - /spec/replicas
+  # INFRA-1277: el árbitro escala nova-avatar (residente de la RTX) a 0 en un acquire exclusivo y lo restaura al
+  # soltar; sin esto selfHeal lo resucita en segundos (visto el 10-11 con wl_comfyui-rtx). Aquí y no en
+  # apps/nova.yaml por lo mismo que frigate.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: nova
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: nova-avatar
+          namespace: nova
+          jsonPointers:
+            - /spec/replicas
+  # DGX-1653: el árbitro escala trellis/trellis-multiview (0<->1 por lease); el replace general de arriba borraba el
+  # ignoreDifferences de infra/trellis.yaml y selfHeal devolvía los lanes a 0 en el mismo segundo (17-11). La caché
+  # trellis-image-cache ya no está aquí: desde DGX-2131 va siempre a 1 y sus réplicas son del manifiesto.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: trellis
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: trellis
+          namespace: trellis
+          jsonPointers:
+            - /spec/replicas
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: Deployment
+          name: trellis-multiview
+          namespace: trellis
+          jsonPointers:
+            - /spec/replicas
+  # INFRA-1793: company-crm pasa a automated; el Job company-crm-import nace
+  # suspendido a propósito y se dispara a mano (`patch job ... suspend:false`).
+  # Sin este ignore, el selfHeal vería /spec/suspend como deriva y lo re-suspendería.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: company-crm
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: batch
+          kind: Job
+          name: company-crm-import
+          namespace: company-crm
+          jsonPointers:
+            - /spec/suspend

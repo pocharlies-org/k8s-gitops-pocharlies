@@ -1,0 +1,295 @@
+# DGX-689 (H7 de DGX-680): laboratorio de dgx3, FUERA del arbitro de computo (autorizacion del CTO en DGX-689).
+# Es una Application aparte de `ai` a proposito: las de `ai` llevan los hooks que pausan el arbitro
+# (llm-deploy-pause/resume) y renderizan `k8s/`; esta no lleva hooks y renderiza solo `lab/`.
+#
+# DGX-2132 (08-12-2026): las replicas de `qwen4-lab` las pone el eje `dgx3_mode` de dgx-infra (estado lab), no git:
+# `ignoreDifferences` de /spec/replicas (patch en kustomization.yaml) + RespectIgnoreDifferences. Lo demas del lab
+# (imagen, Jobs, receta) sigue entrando solo por PR de gitops, y el panel rechaza POST /api/activity/{id}/power aqui.
+# El SHA es el de FUSION del PR de k8s-ai-pocharlies que cambia `lab/`: un cambio del laboratorio es un PR AQUI,
+# nunca solo un merge alli (no sigue `main`).
+#
+# DGX-2066 (2026-12-04): `lab/` es ahora el barrido de recetas de Qwen4-35B-A3B NVFP4 (k8s-ai-pocharlies#310, SHA de fusion
+# 57f3bcf4): Deployment `qwen4-lab` (una GPU de dgx3, `replicas: 1`) cuyos initContainers bajan los dos checkpoints NVFP4 al
+# NVMe (/srv/ai-lab/models) y cuyo motor mide cada receta con `vllm bench serve` a C1/C4/C8 y al acabar sirve la ganadora
+# en el Service `qwen4-lab:8000`. Resultados en /srv/ai-lab/results/<launch-revision>/.
+# 04-12: 3a8e2db7 (k8s-ai-pocharlies#311) = 57f3bcf4 + `HF_HUB_DISABLE_XET=1` en los fetch-* (sin token, Xet bajaba a ~1-2 MB/s). El prune retira lo del lab de qwen38
+# 04-12: 40cebb7a (k8s-ai-pocharlies#312) = + `ensure_bench_deps()` (la imagen de vLLM no trae pandas y `vllm bench serve` moria en el
+#   primer bench de cada punto: fase 1 sin ganadora) y el stdout/err del bench a su fichero; `launch-revision` a dgx2066-sweep-2.
+# 04-12: 5203665d (k8s-ai-pocharlies#314) = lab APAGADO (`replicas: 0`): el barrido termino (15 puntos en
+#   /srv/ai-lab/results/dgx2066-sweep-2/) y su ganadora sirve en `llm/qwen4-35b-a3b`; dgx3 tiene un GPU y los dos no caben.
+#   VOLVER A ENCENDERLO: un PR que devuelva `targetRevision` a 40cebb7a9dbd9dbc49ae17924fba74091274fcd5 (mismo path).
+# 06-12: 2fdd5d49 (k8s-ai-pocharlies#342, DGX-2090) = el lab mide Infernix frente al vLLM de llm/qwen4-35b-a3b. Primera fase SIN GPU:
+#   los contenedores fetch-fastq y fetch-dflash2 bajan los artefactos de Infernix de HF (44 GB) a /srv/ai-lab/models y `bench` es el
+#   cliente de tools/single_query_bench.py (kubectl exec). El motor Infernix (GPU) llega con otro pin en la franja en que el vLLM de
+#   dgx3 esta a 0. APAGAR el lab de DGX-2090: volver a 5203665d3f1ba67c1b0dd4123872d53d7d35fa1f (el lab de vLLM a replicas 0).
+# 06-12: 4c9352e9 (k8s-ai-pocharlies#344, DGX-2090) = + el motor: initContainer infernix-build compila infernix-serve en dgx3 (-j16,
+#   /srv/ai-lab/build/<commit>) y el contenedor infernix lo sirve con una GPU (FastQ-RHT16 + MTP o DFlash2). Pide 74 Gi: solo se
+#   programa con el vLLM de dgx3 a 0 (dgx-infra#2613 + k8s-gitops#873). Vuelta a la fase sin GPU: 2fdd5d490647d8f0f0729ff53687cfe0daa45ed2.
+# 06-12: 1617ec51 (k8s-ai-pocharlies#345, DGX-2090) = el motor es la imagen de CI homelab/infernix por digest (C1), sin build nativo;
+#   imagePullSecrets harbor-pull, que ESO crea en ai-lab desde k8s-infra#677 (sin el Secret el pod queda en ImagePullBackOff).
+#   Vuelta al build nativo: 4c9352e9f89be1e6503041dcfd9300997c09a530.
+# 06-12: 6e217ba7 (k8s-ai-pocharlies#346, DGX-2090) = + el fichero kv del lab elige --kv-dtype (int8 por defecto, nvfp4, k8v4).
+#   Vuelta: 1617ec51e5c599a2e1ca009b3ec4efe19bd43df2.
+# 06-12: d8ef96de (k8s-ai-pocharlies#347, DGX-2066) = Job qwen4-lab-convert-1 (CPU, sin GPU): borra la tanda 1, se para si no
+#   quedan 46 GiB libres y convierte el artefacto todo-NVFP4 de Infernix a /srv/ai-lab/models; el Deployment del lab a 0
+#   mientras tanto. Vuelta: 6e217ba70f0a72445fe43d54dbc4d36d63a9bfa4 (lo borrado no vuelve; el artefacto queda en el NVMe).
+# 06-12: 3884d79b (k8s-ai-pocharlies#348, DGX-2066) = Job qwen4-lab-convert-2: reanuda (n-gram y conversion hechos) y repite
+#   solo la comprobacion offline, que mide la diferencia CPU frente a CUDA; lab a 0. Vuelta: d8ef96de531f3f8343510ad1db737d9f0ed560fc.
+# 06-12: ae4a9f6a (k8s-ai-pocharlies#349, DGX-2066) = el lab vuelve a 1 y sirve el artefacto todo-NVFP4 (fichero artifact: allfp4
+#   por defecto, fastq el publicado); el Job ya corrido sale de lab/. Vuelta: 3884d79bdf265bd78d3f52293a149215e25aa424.
+# 07-12: a88cb31c (k8s-ai-pocharlies#351 + #353, DGX-2095) = lab a 0; Job qwen4-lab-limpieza-1 (dgx3 en DiskPressure: inventario
+#   del NVMe y de los PVs de local-path, borra el .infernix allfp4 de DGX-2066 y la tanda 2; unico pod con la toleration de
+#   disk-pressure y system-node-critical) y Job qwen4-lab-convert-3 (receta allfp4 ampliada: cabeza rg16, HC, final mixer y densas
+#   de MTP en NVFP4), que se programa cuando kubelet quite el taint. Vuelta: ae4a9f6a825e171e5ab4bbb9a2e839e7c8ee3b4c (lo borrado
+#   no vuelve).
+# 07-12: a9005815 (k8s-ai-pocharlies#354, DGX-2095) = lab a 0; Job qwen4-lab-limpieza-2 repite la limpieza idempotente del NVMe de
+#   dgx3 (ya esta en DiskPressure; kubelet borro el log de la -1 a los 7 s), deja 10 min de sleep para poder leer el inventario con
+#   kubectl logs y mantiene qwen4-lab-convert-3. Vuelta: a88cb31caf42945fc6ec69168a576120b6dd925e (lo borrado no vuelve).
+# 07-12: 284f1152 (k8s-ai-pocharlies#355 + #356, DGX-2095) = Job qwen4-lab-limpieza-3: busybox 1.36.1 (2 MB) en vez de la imagen
+#   de vLLM de la -2 (~27 GiB en disco que el GC de kubelet recoge en DiskPressure: bajarla se comia lo que se liberaba); vacia
+#   /srv/ai-lab/build y /srv/ursu-cache de dgx3 y fuera el Job -2. lab a 0 y qwen4-lab-convert-3 siguen. Vuelta:
+#   a90058158dc7a3421fcdcf84828695e175c47f2f (lo borrado no vuelve).
+# 07-12: a4b5e02f (k8s-ai-pocharlies#357, DGX-2095) = los Jobs `fetch-*` y `bench` del lab corren en
+#   docker.io/library/python:3.12-slim por digest en vez de la imagen de vLLM; el `fetch_checkpoint.py` del ConfigMap
+#   `qwen4-lab-recipe` pasa a stdlib por HTTP. La conversion sigue en la imagen de vLLM. Vuelta:
+#   284f1152ca2a29640763891507e1f24417892c4a.
+# 07-12: e07462ea (k8s-ai-pocharlies#350 + #358, DGX-2095) = lab a 1 sirviendo el todo-NVFP4 de qwen4-lab-convert-3
+#   (Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-dgx2095-allfp4-1: cabeza rg16, HC, final mixer y densas de MTP en NVFP4) con la imagen
+#   parcheada infernix:d3fe673e9f59-cu1331-121a-p562f5b055512@sha256:c492ca86... (run 47733490669); fuera de lab/ los Jobs
+#   qwen4-lab-convert-3 y qwen4-lab-limpieza-3 ya corridos (el prune los retira). Vuelta: a4b5e02f29083af85713618a4aa7d7be172e01af.
+# 07-12: 2d7591cf (k8s-ai-pocharlies#359, DGX-2100) = + ConfigMap qwen4-lab-abdir (receta de la direccion de rechazo
+#   rank-1 de Qwen4, por HTTP range del par BF16). El Job NO entra en lab/ (solo el fixture
+#   tools/fixtures/lab/qwen4-lab-abdir-job.yaml): corre cuando DGX-2095 libere el lab, bajando qwen4-lab a 0. lab sigue
+#   a 1 sirviendo el todo-NVFP4. Vuelta: e07462ea52e0e2dfe3d1df22f4040f78dcbf62a5.
+# 07-12: eecfb35c (k8s-ai-pocharlies#360, DGX-2101) = ConfigMap qwen4-lab-convert + proposal_ranking.py,
+#   ids-es-K131072.b64 y la rama `es` de convert.sh (PROPOSAL_VOCAB=es monta el ranking castellano en la cabeza de
+#   propuesta sin parche del motor), y prompts-es.jsonl en qwen4-lab-recipe (los 24 temas del bench en castellano).
+#   No cambia lo que sirve el lab: sigue a 1 con el todo-NVFP4. Vuelta: 2d7591cf637431ccb3096a1d45111e03d771afb2.
+# 07-12: b1796897 (k8s-ai-pocharlies#361, DGX-2101) = Job qwen4-lab-convert-4 (convierte la cabeza de propuesta al
+#   castellano) y el lab a `replicas: 0` mientras el Job exista; al terminar, el lab puede volver a 1 y servirla.
+#   Vuelta: eecfb35cbc456e6572c077c45a635c317fc89045.
+# 07-12: 4d90f30c (k8s-ai-pocharlies#363, DGX-2100 C2) = el parche de Infernix que aplica el corte rank-1 de rechazo con
+#   la lambda de cada peticion (`cache_salt: "refusal:<lambda>"`, mismo campo y default que qwen38); la imagen
+#   `d3fe673e9f59-cu1331-121a-p299636d6d5ae` digest
+#   sha256:694a95fade3520b83092117f9dbf73d58d41a4adef5fa77ea97dea1f7d84f7f9 ya fijada por digest dentro del commit en
+#   `lab/qwen4-lab.yaml`; la receta del Job `qwen4-lab-abdir` corregida (C1).
+#   Vuelta: b17968979d65b7dbfa84ea1a19f2bb11a5844282.
+# 07-12: 2dc555bc (k8s-ai-pocharlies#362, DGX-2101) = el lab vuelve a `replicas: 1` sirviendo la cabeza de
+#   propuesta en castellano (artefacto Qwen4-35B-A3B-NVFP4-AllFp4-Infernix-es-dgx2101-es-1, Job qwen4-lab-convert-4
+#   ya corrido: 1170 objetos, nota 65785) y el Job retirado a tools/fixtures/lab/. Lleva dentro el pin de DGX-2100
+#   (4d90f30c), asi que la imagen servida es d3fe673e9f59-cu1331-121a-p299636d6d5ae: por eso DGX-2101 re-mide su
+#   linea base antes de comparar brazos.
+#   Vuelta: 4d90f30cbc43e29a241aede923a4a5e4be4c782f.
+# 07-12: 7ba48be5 (k8s-ai-pocharlies#364, DGX-2101) = Job qwen4-lab-convert-5 (los 512 expertos del borrador MTP a
+#   q2_g64_fp16: 427,8 -> 214,0 MB, los ejecuta resident_moe sin parche) y el brazo `mtpq2es` del lab, con la puerta
+#   `check_artifact.py --expect-diff` que le faltaba a la comprobacion offline. El Deployment vuelve a `replicas: 0`
+#   mientras el Job exista (contrato de aislamiento), lo que para ademas el crash-loop de la imagen
+#   d3fe673e9f59-cu1331-121a-p299636d6d5ae, que no levanta el servidor (nota 65817 de DGX-2100).
+#   Vuelta: 2dc555bc0868a70201acaf7f36f8b393f3b255b7.
+# 07-12: bb59e77c (k8s-ai-pocharlies#369 + #366, DGX-2100 y DGX-2101) = el lab vuelve a `replicas: 1` con la imagen
+#   `d3fe673e9f59-cu1331-121a-p6cabe91977de@sha256:009cd6c740047ca1bd3648e10151f5b062dee3725cde16f8c53c47fce2b1b545`,
+#   la del arreglo de DGX-2100 al plan de dispositivo (#369: la lambda pasa a `DeviceLayout::lambda_columns` y sus
+#   bytes entran en `bytes.io`, que es lo que hacía abortar la carga con «the Program's device allocations differ from
+#   its device plan»). Con ella el lab sirve los tres brazos de la C2 de DGX-2101: `allfp4` (la base de DGX-2095),
+#   `allfp4es` (cabeza de propuesta ids-es-K131072) y `mtpq2es` (expertos del borrador en q2_g64_fp16), y
+#   #366 retira el Job `qwen4-lab-convert-5` ya corrido a `tools/fixtures/lab/`.
+#   Vuelta: 7ba48be548efcdab85e8cb170b53c0dc01a70162.
+# 07-12: 5e9f7da3 (k8s-ai-pocharlies#370, DGX-2101) = el envoltorio del contenedor `infernix` pasa a BUCLE: mantiene el
+#   PID 1 vivo y relanza el motor como hijo, con `trap` sobre USR1/HUP. Cambiar de brazo deja de ser `kill 1` — se
+#   escriben `{artifact,spec,kv}` y se manda `kill -USR1 1` dentro del contenedor. Motivo medido: cada `kill 1` contaba
+#   como terminacion 143 y subia restartCount, y sobre ~9 el kubelet entraba en `back-off 5m0s`, cinco minutos sin
+#   servir por brazo (la C2 de DGX-2101 acumulo 14 reinicios y cada cambio costaba ~11 min: 5 de backoff + carga).
+#   Un selector desconocido o un artefacto sin `MANIFEST.sha256` ya no hace `exit 1`: loguea y reintenta con backoff
+#   (5 s doblando hasta 300 s), el pod queda not-ready por `/health` y se recupera solo al arreglarlo. Misma imagen
+#   `d3fe673e9f59-cu1331-121a-p6cabe91977de`, mismo `replicas: 1`. ATENCION: aplicar este pin reinicia el pod del lab.
+#   Vuelta: bb59e77c0146d83a926aab106993b6d1cd3aee3b.
+# 07-12: 1c9a3bc5 (k8s-ai-pocharlies#371, DGX-2100) = turno de DGX-2100: el Job `qwen4-lab-abdir-1` entra vivo en `lab/` y
+#   saca la direccion de rechazo rank-1 de Qwen4 del par BF16 (por HTTP range de Hugging Face, sin GPU) a
+#   /srv/ai-lab/refusal/qwen4, con su sha256 y su log (prueba de C1). El contrato no admite dos cargas en dgx3, asi que
+#   el Deployment `qwen4-lab` queda a `replicas: 0` mientras el Job corre: **aplicar este pin apaga el lab** (aviso en DGX-2101, nota
+#   66049; ETA 1,5-3 h). El mismo commit monta el subPath `refusal` en solo lectura en el contenedor `infernix` y le pasa
+#   `--ablate`/`--refusal-lambda` SOLO si el sidecar esta en el NVMe, con la fuerza servida en `$out/refusal_lambda`
+#   (cambiarla es `kill -USR1 1`, sin rollout). Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
+#   Vuelta: 5e9f7da3eac24950be26335551596d90628615a7.
+# 07-12: 76297d52 (k8s-ai-pocharlies#378, DGX-2100) = C1 cerrada y el lab vuelve: el Job `qwen4-lab-abdir-1` corrio 5m41s
+#   (Complete, exit 0) y dejo la direccion en /srv/ai-lab/refusal/qwen4 (L19.self_attn.o_proj, R^2048, norma 1,0, sha256
+#   5f699a29e4d5d8b5e566c50a2287d1048954055f6897016b74ad003bb70c92dc, el mismo del pre-run en x86), sale de `lab/` a
+#   `tools/fixtures/lab/` y `qwen4-lab` vuelve a `replicas: 1` (una sola carga en dgx3: ya no hay Job). El motor arranca con
+#   `--ablate /lab/refusal/qwen4/sidecar.json` porque el sidecar esta, y la fuerza servida leida de
+#   `/lab/results/dgx2090-infernix-1/refusal_lambda` (ausente o vacio = 0): con 0 el corte NO esta activo, asi que la salida
+#   es bit a bit la de antes y los brazos NVFP4 de DGX-2101 no lo notan. El dial por peticion (`cache_salt "refusal:<λ>"`)
+#   queda disponible. Misma imagen `d3fe673e9f59-cu1331-121a-p6cabe91977de`.
+#   Vuelta: 1c9a3bc53710416075078ef7182ff152cc58625a.
+# 07-12: 81bc433 (k8s-ai-pocharlies#380, DGX-2100) = la imagen del dial: `d3fe673e9f59-cu1331-121a-p129452b70305`
+#   (digest sha256:83d61259993065727091e15f8f3674a3ea2e73777eac798f5126d3c11f4849f8), fijada en `lab/qwen4-lab.yaml` y en
+#   `tools/test_lab_isolation_contract.py`. Mismo `INFERNIX_COMMIT` (d3fe673e9f59) y mismos parches (0001+0002): lo unico
+#   que cambia dentro de la imagen es el binario del test de ops, porque 0002 regenerado barre alfas cocidos solo por
+#   (0, 4] y deja el sello negativo (-1) pinchado por buffer. Con `p6cabe91977de` ese caso daba, tal cual:
+#   `FAIL: direction_cut: alpha must be in (0, 4], or come from a per-token buffer`. El binario del MOTOR es identico al
+#   de la imagen pineada anterior, y las medidas ya sacadas con `p6cabe91977de` (C1, el dial por `cache_salt`, C3, C4)
+#   valen aqui. Los manifiestos no cambian: `replicas: 1`, `--ablate` si el sidecar esta, fuerza servida leida de
+#   `/lab/results/dgx2090-infernix-1/refusal_lambda`. ATENCION: aplicar este pin reinicia el pod del lab.
+#   Vuelta: 76297d52ba261a070e543a054ce3b85266442083.
+# 07-12: ed869232 (k8s-ai-pocharlies#379, DGX-2101 PR-B) = los cinco parches NVFP4 de los frentes paralelos integrados:
+#   0003 (embeddings), 0004 (control de GDN), 0006 (router y shared_score), 0007 (expertos del borrador MTP, rg16) y
+#   0008 (cabeza de propuesta NVFP4 con cribado q4), sobre los 0001+0002 que ya estaban. Imagen
+#   `d3fe673e9f59-cu1331-121a-p98e93e447631` (digest sha256:f08df7383d90277543caa565a8445c45dc9050106ce152f5676c8b219fa6e28c),
+#   fijada en `lab/qwen4-lab.yaml` y en `INFERNIX_IMAGE` del contrato; `-p98e93e447631` es el sha256 de la concatenacion
+#   de los siete `images/infernix/patches/*.patch` (282.048 B) y build 47896698620 en verde. Entra el Job
+#   `qwen4-lab-convert-6` (CPU, `backoffLimit: 0`, `activeDeadlineSeconds: 21600`) con el brazo completo
+#   (`PROPOSAL_VOCAB=es MTP_EXPERTS=nvfp4 EMBED=nvfp4 GDN_AB=nvfp4 ROUTER=nvfp4 PROPOSAL_HEAD=nvfp4 SCREEN=q4`), que se
+#   prepara solo la radix b5e5f10 en el NVMe: 28 enlaces a lo que ya hay en dgx3 + 2 shards de `huggingface.co` (~6,4 GiB)
+#   verificados con `sha256sum --check --strict` contra el oid, con PARADA si no cuadra y sin credenciales. Con el Job
+#   vivo en `lab/`, el Deployment va a `replicas: 0` (la conversion necesita el sitio y `strategy: Recreate` baja el pod)
+#   y su bucle gana el brazo `todonv`, el artefacto que escribe convert-6. El ConfigMap `qwen4-lab-convert` sube a
+#   0,339 MiB de `data` por el blob de parches: pasa los 262144 B de `last-applied-configuration` porque esta app
+#   sincroniza con `ServerSideApply=true`. ATENCION: aplicar este pin deja el lab caido mientras dura la conversion.
+#   Vuelta: 81bc433db85166403fca5ce20dd9f789883bb737.
+# 07-12: eae38a02 (k8s-ai-pocharlies#384, DGX-2101 PR-C) = convert-7: el Job de conversion aplica los parches del motor
+#   con `apply_patch.py` en vez de `git apply`, porque la imagen del conversor no trae git (convert-6 salio PARADA a los
+#   53 s). Misma imagen `d3fe673e9f59-cu1331-121a-p98e93e447631`, sin build nuevo: el cambio viaja en el ConfigMap del
+#   Job. `qwen4-lab` a `replicas: 0` (strategy Recreate) mientras corre `qwen4-lab-convert-7` en dgx3.
+#   Vuelta: ed8692326bffc8534b151cdacc5caab349cc40ad.
+# 08-12: 0b525b43 (k8s-ai-pocharlies#386, DGX-2101 PR-D) = convert-8: el `expect-diff` del convert declara los nueve
+#   norms bf16 del MTP que cambio la radix b5e5f10 (embedding_norm, final_mixer/norm, hidden_norm, las cuatro norms de
+#   attention de la capa 0, attn_hc/norm y mlp_hc/norm); el Job pasa a `qwen4-lab-convert-8` porque `spec.template` de un
+#   Job es inmutable y `backoffLimit: 0` no reintenta. Misma imagen, sin build nuevo: el cambio viaja en el ConfigMap
+#   `qwen4-lab-convert`. La conversion NO se repite (el artefacto y la n-gram ya estan en el NVMe). Aplicar este pin
+#   deja `qwen4-lab` a `replicas: 0` (strategy Recreate) mientras corre convert-8 en dgx3.
+#   Vuelta: eae38a02d5e56b11e5d7601555001cb677a7f797.
+# (`qwen38-lab` Deployment/Service, Job `qwen38-lab-prepare`, ConfigMap `qwen38-lab-recipe`); los ficheros del hostPath
+# (/srv/ai-lab) no se tocan. dgx3 esta libre para ello: el worker qwen38 de dgx3 se retiro en k8s-gitops#830 y el
+# Deployment de produccion `llm/qwen4-35b-a3b` llega despues, con la receta que gane aqui.
+#
+# APAGAR (y marcha atras): un PR que devuelve `targetRevision` a 19a0591fb48ded74d2f116ee2b93439140247404 (qwen38-lab con
+# `replicas: 0`, lo que habia hasta DGX-2066). Encender el lab y servir `llm/qwen4-35b-a3b` a la vez no cabe en dgx3.
+#
+# prune: true es seguro en este namespace: solo hay cargas del laboratorio y el PVC `hf-cache-dgx1-lab-ro` con su PV (NFS de solo
+# lectura desde dgx1, `Retain`), que viajan con la app: un prune los retira sin perder datos (el NFS es de dgx1, el PV es
+# Retain y los datos del hostPath, /srv/ai-lab en dgx3, no los toca Argo). El Namespace lleva Prune=false.
+#
+# RETIRADA, en dos pasos:
+#  1. PR que vacia `lab/`: esta app (prune: true) retira la carga (Job y Deployment). Deja el Namespace y el hostPath, y la Application.
+#  2. Retirar la Application misma: PR que borra este fichero y su linea en `kustomization.yaml`, MAS la poda
+#     acotada de `root` sobre `Application/ai-lab` (`operation.sync.prune: true` + `resources`, patron de
+#     ARCHITECTURE.md §5, precedente `hermes-despliegue poda`). `root` tiene prune: false: sin esa poda, borrar el
+#     fichero deja la Application para siempre. El finalizer arrastra el Pod y el Namespace, NO el hostPath
+#     (/srv/ai-lab). Nunca `kubectl delete application`, ni `prune` global.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-lab
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-ai-pocharlies
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
+# DGX-2101 PR-E (k8s-ai-pocharlies#387, convert-8 cerrado): el Job `qwen4-lab-convert-8` corrio (Complete en 90 s,
+#   reanuda: reusa el artefacto del convert-7, `check_artifact.py` con `failures: []`) y sale de `lab/` a
+#   `tools/fixtures/lab/qwen4-lab-convert-8-job.yaml`; `lab/qwen4-lab.yaml` vuelve a `replicas: 1` con el brazo `todonv`
+#   (el artefacto `…-es-nvfp4-q4-dgx2101-prb-1` que escribio convert-8). Misma imagen infernix
+#   `d3fe673e9f59-cu1331-121a-p98e93e447631`, sin build nuevo: el cambio es retirar el Job y subir las replicas.
+#   Aplicar este pin sube el pod del lab (`strategy: Recreate`, 64 Gi de RAM de host) con el llm de produccion a
+#   `replicas: 0`: una sola carga en dgx3, esperado por contrato (decidido por la mesa en DGX-2101).
+# VUELTA: un PR que devuelva targetRevision a 0b525b43fc295bfc49e67c1d25c596aa26fcefc2 (k8s-ai#386, convert-8).
+# DGX-2101 (marcha atras, 08-12): la imagen `d3fe673e9f59-cu1331-121a-p98e93e447631` del set de parches fusionado en
+#   k8s-ai#379/#384/#386/#387 NO arranca el motor, y no solo con el brazo nuevo. Medido en el log del contenedor
+#   `infernix` del pod `qwen4-lab-594fd58484-bpjf6` (selectores escritos en `/srv/ai-lab/results/dgx2090-infernix-1`,
+#   cambio de brazo con `kill -USR1 1`, sin rollout):
+#     - `todonv` + `spec mtp` + `kv int8` y `todonv` + `spec dflash2` + `kv int8`, los dos:
+#       `FATAL server failed during startup | qwen4_exp/layers/0: offloaded_sparse_moe: route requires contiguous
+#        FP32 logits and I32/FP32 outputs` (cuatro veces, backoff del envoltorio 40 s -> 320 s). No es el borrador MTP:
+#       falla igual con el drafter DFlash2 cargado.
+#     - `allfp4` + `spec dflash2` + `kv nvfp4`, el brazo que servia antes de PR-B:
+#       `FATAL server failed during startup | qwen4_exp/layers/0: projection_fp32: out must be FP32 [sum N, T]`.
+#   El `check_artifact.py` offline no lo ve: comprueba formas, formatos y registros del padre, no la carga del motor.
+#   Devolvemos el lab a la ultima imagen que servia (p129452b70305) para que DGX-2100 y su 385 tengan nodo, mientras el
+#   set de parches se biseca por frente (candidato: el 0006 del router NVFP4, que es el que cambia la projection del
+#   router a un padre [384, 2048]). La regla que sale de aqui, escrita en DGX-2101: si el verificador del
+#   `offloaded_sparse_moe` exige logits FP32 contiguos y el NVFP4 no los da limpio, ROUTER se queda vacio (router en
+#   BF16) y los demas frentes siguen NVFP4, igual que se decidio para el HC inject.
+#   Los selectores del host vuelven a `artifact=allfp4`, `spec=dflash2`, `kv=nvfp4` (los que dejo DGX-2100): el NVMe y
+#   sus artefactos no se tocan, el todonv convertido queda en /srv/ai-lab/models esperando una imagen que lo sirva.
+# VUELTA: un PR que devuelva targetRevision a ecd7f14886540405c8b41523a5fa76589bbdd200 (k8s-ai#387, PR-E: convert-8 a
+#   su fixture y el brazo todonv), que es lo que hay que volver a intentar cuando el set de parches este arreglado.
+# DGX-2101 PR-F (k8s-ai-pocharlies#388, parche 0006): el `offloaded_sparse_moe` recibe ya sus logits FP32 contiguos y
+#   el motor arranca con el brazo `todonv` (imagen `d3fe673e9f59-cu1331-121a-pc582dfa40f5b`, pineada por tag y digest
+#   dentro de `lab/qwen4-lab.yaml` de k8s-ai). Se retira la marcha atras de k8s-gitops#916: el 0006 arregla el
+#   `route requires contiguous FP32 logits and I32/FP32 outputs` que la provoco.
+# VUELTA: un PR que devuelva targetRevision a 81bc433db85166403fca5ce20dd9f789883bb737 (k8s-ai#380, la ultima imagen
+#   que arrancaba el motor antes del 0006).
+# 08-12: f766077f (k8s-ai-pocharlies#390, SC-7461) = el Deployment del lab lleva la label
+#   `dgx-infra/dgx3-window: "true"` en `metadata.labels`, que lo excluye de la regla vmalert
+#   `KubernetesDeploymentUnavailable` (el lab repliega a menudo y cada rollout disparaba su Request IT; causa SC-7357).
+#   Solo `metadata.labels`: el pod template no cambia, asi que aplicar este pin NO reinicia el pod del lab
+#   (cargar Infernix pasa de 15 min).
+# Vuelta: 67d68365bd13c559ed868d5f4a9f843cdfd9291e.
+# 08-12: 2b6ddb96 (k8s-ai-pocharlies#389, DGX-2101 F4) = el Job `qwen4-lab-convert-9` convierte en dgx3, sin GPU,
+#   la gema del todonv con ROUTER vacio (router y shared_score en su padre BF16; revision `dgx2101-prf-1`), la mitad
+#   bf16 de la pareja que traza el run_window frente al todonv. El Deployment del lab baja a `replicas: 0` (una carga en
+#   dgx3) y pierde la label `dgx-infra/dgx3-window` de SC-7461: es el selector con el que el eje dgx3_mode de
+#   dgx-infra sube a 1 los Deployments de la ventana creative. Aplicar este pin BAJA el pod del lab.
+# Vuelta: f766077f652ad863db1361b33698b087e03f0edc.
+# 08-12: e3776a63 (k8s-ai-pocharlies#393, DGX-2101 F4) = `qwen4-lab-convert-10` reanuda la gema de convert-9 con la misma
+#   revision `dgx2101-prf-1`: no reconvierte (el artefacto ya esta), repite la comprobacion offline con el router y el
+#   shared_score del MTP declarados (la radix b5e5f10 los cambia) y escribe check.json y MANIFEST.sha256. El lab sigue a 0.
+# Vuelta: 2b6ddb967c3eb32ac35b980400d7438a8f08481c.
+# 08-12: a21334ca (k8s-ai-pocharlies#392, DGX-2101 F4) = la ventana del router: el Job `qwen4-lab-window-1` (motor
+#   Infernix con una GPU + driver python, emptyDir compartido) traza la gema con el router bf16 (dgx2101-prf-1) y el
+#   todonv con el router NVFP4 (dgx2101-prb-1) con `--route-trace` y compara el top-k. Plazo 2 h; el lab sigue a 0.
+#   convert-10 sale por prune (ya corrió). Tras la ventana, otro pin retira el Job antes de su TTL de 24 h.
+# Vuelta: e3776a63c9a92402e94d458c14afff67f216ad33.
+# 08-12: 1d4a6aab (k8s-ai-pocharlies#394, DGX-2101 F4) = la ventana del router corrió (qwen4-lab-window-1, trazas en
+#   /srv/ai-lab/results/dgx2101-f4-1/) y se retira a tools/fixtures/lab/: ningún Job en lab/, el lab sigue a 0 y dgx3
+#   queda libre para el despliegue de producción (DGX-2066). El prune borra el Job antes de su TTL.
+# Vuelta: a21334caeaf6002c163a5a515c1b62f61de4cab5.
+# 08-12: 834d9706 (k8s-ai-pocharlies#397, DGX-2132) = el motor del lab pasa a Infernix upstream 89497340 con los parches
+#   0001-0009 (imagen `89497340add5-cu1331-121a-p9ba53c58ee24@sha256:1d0f49e5…1eb0`, run 48143231850, por tag y digest en
+#   `lab/qwen4-lab.yaml` de k8s-ai); el envoltorio gana los selectores env/flags/prefix/tag y deja sus resultados en
+#   /lab/results/dgx2132-1. Salen fetch-fastq y el FastQ-RHT16 publicado (40 GiB del NVMe) y los brazos allfp4, allfp4es,
+#   mtpq2es y gdnab, cuyos artefactos se borran: sin fichero `artifact` sirve todonv. El Deployment sigue a `replicas: 0`:
+#   aplicar este pin cambia el pod template pero no arranca nada en dgx3; lo sube el eje dgx3_mode en la ventana del lab.
+# Vuelta: 1d4a6aabca78265c4a365de545fe407c80fa4d0e.
+# 10-12: 93675d4c (k8s-ai-pocharlies#402, DGX-2132) = la imagen del lab gana el parche 0010 (rutas de decode de las
+#   hyper-connections tras INFERNIX_TMP_HC_DOWN_ROUTE / _HC_INJECT_ROUTE; sin ellas, el motor de 0001-0009) y
+#   infernix_linear_bench: `89497340add5-cu1331-121a-p91bfdffa2089@sha256:9c1e9520…7156f`, run 48437307153. El envoltorio
+#   mata el motor y el nsys huerfanos y espera al :8000 libre antes de cada arranque. Cambian el ConfigMap
+#   qwen4-lab-convert (los parches) y el pod template de qwen4-lab, que sigue a `replicas: 0`: no arranca nada en dgx3.
+# Vuelta: 834d97068e51e0b9cdef14c8ee19316d7003bcb5.
+# 10-12: 0fe162ad (k8s-ai-pocharlies#405, DGX-2132) = el 0010 deja la ruta 2 del down [256, 8192] solo hasta T=6 (en
+#   T=7-8 vuelve el sliced-K, 2 us mas rapido alli): imagen `89497340add5-cu1331-121a-p5dbbc5a6e0db@sha256:3a4f8ea6…22495`,
+#   run 48467536731. Cambian el ConfigMap qwen4-lab-convert (los parches) y la imagen del pod template de qwen4-lab,
+#   que sigue a `replicas: 0`: no arranca nada en dgx3.
+# Vuelta: 93675d4ce56cfca4f4fef121f5b156b3292b74b8.
+# 13-12: 83866c67 (k8s-ai-pocharlies#411, DGX-2210) = piloto LoRA de Qwen3.8-Flash-Next para el triaje de soporte: entra el Job
+#   qwen38-lab-lora-1 (GPU, app qwen38-lab, 100Gi) con su ConfigMap. Aplicar este pin ARRANCA el Job en dgx3: solo con la
+#   ventana `dgx3-ventana creative sin-llm` en ready (abierta por Dani el 13-12, item 1805). El Deployment qwen4-lab sigue a 0.
+#   El Job descarga UD-Q3_K_XL (83 GiB) a /srv/ai-lab/models, entrena y evalua; los datos viven en /srv/ai-lab/lora-triaje.
+# Vuelta: 0fe162ad8e2484c35c7da10747453cda7f80dc01 (el Job, si sigue vivo, lo poda ArgoCD con prune).
+# 13-12: 4f2a9d47 (k8s-ai-pocharlies#414, DGX-2210) = el Job qwen38-lab-lora-1 bajó el GGUF y paró en pip (datasets==5.2.0
+#   frente a unsloth, que pide <5): datasets 4.8.5 y el Job pasa a qwen38-lab-lora-2, que reanuda (ARRANCA en dgx3, misma
+#   ventana creative sin-llm). ArgoCD poda el -1 (Failed).
+# Vuelta: 83866c676fc34e2a23dac89865ed9b0600078dee.
+# 13-12: eb0ed13e (k8s-ai-pocharlies#415, DGX-2210) = el Job qwen38-lab-lora-2 paró en el humo de Unsloth (pide `offload_folder`)
+#   y sale de lab/ a tools/fixtures/lab/: ArgoCD lo poda y su TTL ya no lo recrea fuera de la ventana. Queda el ConfigMap
+#   qwen38-lab-lora y el Deployment qwen4-lab a 0: aplicar este pin no arranca nada en dgx3.
+# Vuelta: 4f2a9d47ab2a60b4de3a9d6918b98ee61181c3a8.
+    targetRevision: eb0ed13e18e6871b31863c7168e0ce388c940225
+    path: lab
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ai-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      # DGX-2131/DGX-2132 (08-12-2026): sin esto un sync aplicaria las replicas de git encima de las del eje.
+      - RespectIgnoreDifferences=true
