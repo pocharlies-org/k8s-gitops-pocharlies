@@ -87,10 +87,9 @@ class ArcAtlanticCapTest(unittest.TestCase):
         )
 
     def test_total_capacity_is_twenty_four(self) -> None:
-        """0 (x86) + 0 (atlantic) + 16 + 8 (sauvage) = 24 (INFRA-2355, 2026-12-29).
-        INFRA-2313: TEMPORAL, x86 vuelve a 3 para la prueba de la ráfaga de CI en ubuntu."""
+        """0 (x86) + 0 (atlantic) + 16 + 8 (sauvage) = 24 (INFRA-2355, 2026-12-29)."""
         sauvage = arc_values("arc-k8s-sauvage")
-        self.assertEqual(self.shared["maxRunners"], 3)
+        self.assertEqual(self.shared["maxRunners"], 0)
         self.assertEqual(self.atlantic["maxRunners"], 0)
         self.assertEqual(sauvage["maxRunners"], 16)
         self.assertEqual(
@@ -98,7 +97,7 @@ class ArcAtlanticCapTest(unittest.TestCase):
             + self.atlantic["maxRunners"]
             + sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            27,
+            24,
         )
 
     def test_atlantic_and_x86_have_no_runners_and_sauvage_keeps_the_warm_ones(self) -> None:

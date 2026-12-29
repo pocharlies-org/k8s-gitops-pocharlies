@@ -243,8 +243,7 @@ spec:
         # 24 plazas, todas fuera de ubuntu. Atlantic no vale (75,4 % de CPU
         # media y 25,1 % del tiempo sobre 90 %); los ks5 son control plane.
         # El scale set se conserva a 0 (no adquiere jobs), como atlantic.
-        # INFRA-2313: TEMPORAL (prueba de la ráfaga de CI en ubuntu; vuelve a 0 en la PR siguiente).
-        maxRunners: 3
+        maxRunners: 0
         # 2026-11-03 devops · INFRA-334 (p95 del job de review, criterio 6 de la
         # epica INFRA-298; el defecto medido por qa era cola + pull, no el motor).
         # Medido con la API de jobs por run sobre los pilotos k8s-litellm y
@@ -259,8 +258,7 @@ spec:
         # x86, despreciable frente al tope de 32. 2 -> 4 -> 6: INFRA-1424,
         # ver el bloque de arriba.
         # 2026-12-29 devops · INFRA-2355: 3 -> 0, con maxRunners.
-        # INFRA-2313: TEMPORAL (prueba de la ráfaga de CI en ubuntu; vuelve a 0 en la PR siguiente).
-        minRunners: 3
+        minRunners: 0
         runnerScaleSetName: arc-k8s
         # 2026-11-17 dani · INFRA-1437: `scaleSetLabels` se IMPONE a la
         # etiqueta por defecto (el nombre), asi que aqui va `arc-k8s` explicito
