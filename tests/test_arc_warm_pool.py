@@ -41,7 +41,9 @@ def arc_values(name: str) -> dict:
 
 class ArcWarmPoolTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.values = arc_values("arc-k8s")
+        # INFRA-2355: el pool `arc-k8s` con Docker fuera de ubuntu es
+        # arc-k8s-sauvage-docker; arc-k8s queda a 0 como atlantic.
+        self.values = arc_values("arc-k8s-sauvage-docker")
 
     def test_pool_keeps_warm_runners(self) -> None:
         """Cola medida 33,5 s de mediana con minRunners 0: el pool no vuelve a

@@ -100,8 +100,9 @@ class ArcSauvageCapTest(unittest.TestCase):
 
     def test_cap_is_sixteen_and_total_is_twenty_four(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
+        # INFRA-2355 (2026-12-29): 0 (x86) + 0 (atlantic) + 16 + 8 = 24.
         self.assertEqual(self.sauvage["maxRunners"], 16)
-        self.assertEqual(self.shared["maxRunners"], 3)
+        self.assertEqual(self.shared["maxRunners"], 0)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
@@ -111,11 +112,11 @@ class ArcSauvageCapTest(unittest.TestCase):
         )
 
     def test_sauvage_set_keeps_every_runner_warm(self) -> None:
-        """INFRA-2314: las 16 siempre calientes (min == max); arc-k8s mantiene
-        sus 3 en x86 (INFRA-2325)."""
+        """INFRA-2314: las 16 siempre calientes (min == max); arc-k8s a 0
+        desde INFRA-2355, como atlantic."""
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["minRunners"], 16)
-        self.assertEqual(self.shared["minRunners"], 3)
+        self.assertEqual(self.shared["minRunners"], 0)
         self.assertEqual(atlantic["minRunners"], 0)
 
     def test_sauvage_set_is_pinned_to_sauvage_and_tolerates_edge(self) -> None:
@@ -166,7 +167,6 @@ class ArcSauvageCapTest(unittest.TestCase):
             [c["name"] for c in expected["initContainers"]], ["init-dind-externals", "dind"]
         )
         runner = expected["containers"][0]
-        runner["resources"]["requests"]["memory"] = "2Gi"
         runner["resources"]["limits"]["cpu"] = "8"  # INFRA-2314
         docker_env = ("DOCKER_HOST", "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS")
         runner["env"] = [e for e in runner["env"] if e["name"] not in docker_env]
@@ -187,7 +187,8 @@ class ArcSauvageCapTest(unittest.TestCase):
     def test_docker_set_is_capped_and_keeps_docker_off_the_hdd(self) -> None:
         """INFRA-2134: segundo sitio de `arc-k8s` con Docker, todo en RAM."""
         docker = arc_values("arc-k8s-sauvage-docker")
-        self.assertEqual((docker["minRunners"], docker["maxRunners"]), (0, 5))
+        # INFRA-2355: 3 calientes y tope 8 (las 3 plazas que salen de ubuntu).
+        self.assertEqual((docker["minRunners"], docker["maxRunners"]), (3, 8))
         self.assertEqual(docker["scaleSetLabels"], ["arc-k8s"])
         spec = docker["template"]["spec"]
         self.assertEqual(spec["nodeSelector"], self.sauvage_spec["nodeSelector"])
