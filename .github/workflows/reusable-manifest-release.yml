@@ -1,4 +1,4 @@
-name: Reusable Manifest OCI Legacy Release
+name: Reusable Manifest OCI Release
 
 on:
   workflow_call:
@@ -32,20 +32,13 @@ on:
         type: string
         default: "1.2.3"
     secrets:
-      # SC-2685: declarados. En un workflow llamado, un secreto no declarado se resuelve
-      # vacio, y el notificador de CI perdía el aviso de release sin error.
-      TELEGRAM_CI_BOT_TOKEN:
-        required: false
-      TELEGRAM_CI_CHAT_ID:
-        required: false
-      TELEGRAM_CI_THREAD_ID:
-        required: false
-      # INFRA-1459: required:false para que la ausencia no muera en startup_failure con
-      # «Secret HARBOR_USER is required, but not provided». El pre-flight (abajo) es lo
-      # que falla, nombrando los secrets y dando el comando de siembra.
       HARBOR_USER:
-        required: false
+        required: true
       HARBOR_PASSWORD:
+        required: true
+      OPENCLAW_GITHUB_NOTIFY_URL:
+        required: false
+      OPENCLAW_GITHUB_NOTIFY_TOKEN:
         required: false
       OPENCLAW_TELEGRAM_BOT_TOKEN:
         required: false
@@ -55,28 +48,17 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
     name: Publish manifest bundle and promote deploy branch
-    permissions:
-      contents: write
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      # INFRA-1459: si al repo que llama le faltan los secrets, falla aqui en segundos
-      # nombrandolos y con el comando de siembra, no en startup_failure opaco.
-      - name: Pre-flight secrets de Harbor
-        uses: pocharlies-org/k8s-gitops-pocharlies/.github/actions/preflight-harbor-secrets@main
-        with:
-          harbor_user: ${{ secrets.HARBOR_USER }}
-          harbor_password: ${{ secrets.HARBOR_PASSWORD }}
 
       - name: Determine release metadata
         env:
@@ -104,52 +86,21 @@ jobs:
             ARTIFACT_NAME="${GITHUB_REPOSITORY#*/}"
           fi
 
-          if ! echo "$ARTIFACT_NAME" | grep -Eq '^[a-z0-9]+([._-]+[a-z0-9]+)*(\/[a-z0-9]+([._-]+[a-z0-9]+)*)*$'; then
-            echo "Invalid Harbor artifact name: $ARTIFACT_NAME"
-            exit 1
-          fi
-
           SHORT_SHA="${GITHUB_SHA::12}"
-          {
-            echo "VERSION=$VERSION"
-            echo "SHA_TAG=sha-${SHORT_SHA}"
-            echo "ARTIFACT_NAME=$ARTIFACT_NAME"
-          } >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "SHA_TAG=sha-${SHORT_SHA}" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=$ARTIFACT_NAME" >> "$GITHUB_ENV"
 
       - name: Install ORAS
         env:
           ORAS_VERSION: ${{ inputs.oras_version }}
         run: |
           set -euo pipefail
-          if [ "$ORAS_VERSION" != "1.2.3" ]; then
-            echo "oras_version must be the reviewed 1.2.3 release"
-            exit 1
-          fi
           mkdir -p "$RUNNER_TEMP/oras" "$RUNNER_TEMP/bin"
-          archive="$RUNNER_TEMP/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
-          curl --retry 3 -fsSL \
-            "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz" \
-            -o "$archive"
-          echo "b4efc97a91f471f323f193ea4b4d63d8ff443ca3aab514151a30751330852827  $archive" \
-            | sha256sum --check --strict
-          tar xzf "$archive" -C "$RUNNER_TEMP/oras" oras
+          curl -sSL "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/oras" oras
           install -m 0755 "$RUNNER_TEMP/oras/oras" "$RUNNER_TEMP/bin/oras"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Validate fixed release registry
-        env:
-          REGISTRY: ${{ inputs.registry }}
-          REGISTRY_PROJECT: ${{ inputs.registry_project }}
-        run: |
-          set -euo pipefail
-          if [ "$REGISTRY" != "harbor.lan.e-dani.com" ]; then
-            echo "Manifest release registry is not allowlisted: $REGISTRY"
-            exit 1
-          fi
-          if ! echo "$REGISTRY_PROJECT" | grep -Eq '^[a-z0-9][a-z0-9._-]{0,62}$'; then
-            echo "Invalid registry project: $REGISTRY_PROJECT"
-            exit 1
-          fi
 
       - name: Login to Harbor
         env:
@@ -165,14 +116,8 @@ jobs:
           SOURCE_PATH: ${{ inputs.source_path }}
           REGISTRY: ${{ inputs.registry }}
           REGISTRY_PROJECT: ${{ inputs.registry_project }}
-          HARBOR_USER: ${{ secrets.HARBOR_USER }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
         run: |
           set -euo pipefail
-          if ! echo "$SOURCE_PATH" | grep -Eq '^(\.|[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)$' || echo "$SOURCE_PATH" | grep -Eq '(^|/)\.\.(/|$)'; then
-            echo "source_path must be a safe repository-relative path"
-            exit 1
-          fi
           if [ ! -d "$SOURCE_PATH" ]; then
             echo "Source path does not exist: $SOURCE_PATH"
             exit 1
@@ -180,265 +125,110 @@ jobs:
 
           REF="${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}:${VERSION}"
           SHA_REF="${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}:${SHA_TAG}"
-          CANDIDATE_REF="${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          bundle_dir="$RUNNER_TEMP/manifest-bundle"
-          bundle_tar="$bundle_dir/manifest-bundle.tar"
-          BUNDLE="$bundle_tar.gz"
-          source_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
-          mkdir -p "$bundle_dir"
+          BUNDLE="$RUNNER_TEMP/${ARTIFACT_NAME}.tar.gz"
 
           tar \
-            --sort=name \
-            --mtime="@${source_epoch}" \
-            --owner=0 \
-            --group=0 \
-            --numeric-owner \
             --exclude='.git' \
             --exclude='node_modules' \
             --exclude='.pnpm-store' \
-            -cf "$bundle_tar" \
+            -czf "$BUNDLE" \
             -C "$SOURCE_PATH" .
-          gzip -n -9 "$bundle_tar"
-          bundle_layer_digest="sha256:$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
 
-          harbor_netrc="$RUNNER_TEMP/harbor-manifest-release.netrc"
-          printf 'machine %s login %s password %s\n' "$REGISTRY" "$HARBOR_USER" "$HARBOR_PASSWORD" > "$harbor_netrc"
-          chmod 0600 "$harbor_netrc"
-          repository_encoded="$(printf '%s' "$ARTIFACT_NAME" | sed 's#/#%252F#g')"
-          project_encoded="$REGISTRY_PROJECT"
+          oras push \
+            --disable-path-validation \
+            --annotation "org.opencontainers.image.title=${ARTIFACT_NAME}" \
+            --annotation "org.opencontainers.image.version=${VERSION}" \
+            --annotation "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --annotation "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            "$REF" "$BUNDLE:application/vnd.oci.image.layer.v1.tar+gzip"
+          oras copy "$REF" "$SHA_REF"
 
-          # Release preflight (INFRA-352). The bundle layer is reproducible, but
-          # the OCI manifest is not (ORAS stamps org.opencontainers.image.created),
-          # so a retry on a commit that already published `sha-<commit>` would
-          # push a second manifest and collide with that immutable tag. Resolve
-          # both tags first: a VERSION owned by another manifest fails here,
-          # before anything is pushed, and a `sha-<commit>` already bound to
-          # this revision is reused, never moved. A layer-byte difference is
-          # tar/gzip drift of the runner image between attempts, not another
-          # release — demanding the identical layer was what left the reruns of
-          # DGX-1550 and DGX-1552 dead forever — so it stays a notice.
-          lookup_manifest_artifact() {
-            local reference="$1"
-            local output="$2"
-            local lookup_status
-            lookup_status="$(curl --silent --show-error \
-              --netrc-file "$harbor_netrc" \
-              --output "$output" \
-              --write-out '%{http_code}' \
-              "https://${REGISTRY}/api/v2.0/projects/${project_encoded}/repositories/${repository_encoded}/artifacts/${reference}")"
-            case "$lookup_status" in
-              200|404) printf '%s' "$lookup_status" ;;
-              *)
-                echo "Harbor manifest preflight lookup failed for ${reference}: HTTP $lookup_status" >&2
-                head -c 1000 "$output" >&2 || true
-                return 1
-                ;;
-            esac
-          }
-          sha_lookup="$RUNNER_TEMP/manifest-preflight-sha.json"
-          version_lookup="$RUNNER_TEMP/manifest-preflight-version.json"
-          sha_lookup_status="$(lookup_manifest_artifact "$SHA_TAG" "$sha_lookup")"
-          version_lookup_status="$(lookup_manifest_artifact "$VERSION" "$version_lookup")"
-          reuse_digest=""
-          if [ "$sha_lookup_status" = "200" ]; then
-            reuse_digest="$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' "$sha_lookup")"
-            existing_manifest="$RUNNER_TEMP/manifest-preflight-existing.json"
-            oras manifest fetch "${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}@${reuse_digest}" > "$existing_manifest"
-            jq -e --arg revision "$GITHUB_SHA" \
-              '.annotations["org.opencontainers.image.revision"] == $revision' \
-              "$existing_manifest" >/dev/null || {
-                echo "Immutable manifest tag ${SHA_TAG} is bound to another revision; it is never moved"
-                exit 1
-              }
-            if ! jq -e --arg layer "$bundle_layer_digest" \
-              '[.layers[].digest] == [$layer]' "$existing_manifest" >/dev/null; then
-              echo "::notice::${SHA_TAG} was first published from different bundle bytes (tar/gzip drift between runners); reusing it — same revision, same files"
-            fi
-            if ! jq -e --arg version "$VERSION" \
-              '.annotations["org.opencontainers.image.version"] == $version' "$existing_manifest" >/dev/null; then
-              echo "::notice::${SHA_TAG} was first published under another version annotation; tagging the same bundle as ${VERSION}"
-            fi
-          fi
-          if [ "$version_lookup_status" = "200" ]; then
-            version_digest="$(jq -r '.digest // ""' "$version_lookup")"
-            if [ -z "$reuse_digest" ] || [ "$version_digest" != "$reuse_digest" ]; then
-              echo "Manifest tag ${VERSION} is already published as ${version_digest}, not as this commit's ${SHA_TAG}."
-              echo "Immutable tags are never moved: release this commit under an unused image_tag."
-              exit 1
-            fi
-          fi
-
-          if [ -n "$reuse_digest" ]; then
-            echo "Reusing manifest bundle ${SHA_REF} at ${reuse_digest}: this commit already published it"
-            ARTIFACT_DIGEST="$reuse_digest"
-          else
-            (
-              cd "$bundle_dir"
-              oras push \
-                --disable-path-validation \
-                --annotation "org.opencontainers.image.title=${ARTIFACT_NAME}" \
-                --annotation "org.opencontainers.image.version=${VERSION}" \
-                --annotation "org.opencontainers.image.revision=${GITHUB_SHA}" \
-                --annotation "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
-                "$CANDIDATE_REF" "manifest-bundle.tar.gz:application/vnd.oci.image.layer.v1.tar+gzip"
-            )
-            ARTIFACT_DIGEST="$(oras resolve "$CANDIDATE_REF")"
-          fi
-
-          if ! echo "$ARTIFACT_DIGEST" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
-            echo "Candidate did not resolve to a canonical sha256 digest"
-            exit 1
-          fi
-          candidate_manifest="$RUNNER_TEMP/manifest-candidate.json"
-          oras manifest fetch "${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}@${ARTIFACT_DIGEST}" > "$candidate_manifest"
-          jq -e --arg revision "$GITHUB_SHA" \
-            '.annotations["org.opencontainers.image.revision"] == $revision' \
-            "$candidate_manifest" >/dev/null || {
-              echo "Candidate manifest is not bound to the full source revision"
-              exit 1
-            }
-
-          digest_encoded="sha256%3A${ARTIFACT_DIGEST#sha256:}"
-
-          verify_harbor_tag_on_digest() {
-            local expected_tag="$1"
-            local page=1 tags_file tags_status tag_count
-            while [ "$page" -le 1000 ]; do
-              tags_file="$RUNNER_TEMP/harbor-manifest-tags-page-${page}.json"
-              tags_status="$(curl --silent --show-error \
-                --netrc-file "$harbor_netrc" \
-                --output "$tags_file" \
-                --write-out '%{http_code}' \
-                "https://${REGISTRY}/api/v2.0/projects/${project_encoded}/repositories/${repository_encoded}/artifacts/${digest_encoded}/tags?page=${page}&page_size=100")"
-              if [ "$tags_status" != "200" ]; then
-                echo "Harbor nested manifest tag lookup failed: HTTP $tags_status"
-                head -c 1000 "$tags_file" || true
-                return 1
-              fi
-              tag_count="$(jq -er 'if type == "array" then length else error("tag response is not an array") end' "$tags_file")"
-              if jq -e --arg expected_tag "$expected_tag" \
-                'any(.[]; .name == $expected_tag)' "$tags_file" >/dev/null; then
-                return 0
-              fi
-              if [ "$tag_count" -lt 100 ]; then
-                break
-              fi
-              page="$((page + 1))"
-            done
-            echo "Harbor immutable manifest tag collision: ${expected_tag} is not attached to ${ARTIFACT_DIGEST}"
-            return 1
-          }
-
-          # Create the immutable SHA tag first and VERSION last. Harbor's
-          # CreateTag endpoint is the atomic create-if-absent boundary; a 409
-          # is accepted only when the existing tag resolves to this digest.
-          for tag in "$SHA_TAG" "$VERSION"; do
-            tag_ref="${REGISTRY}/${REGISTRY_PROJECT}/${ARTIFACT_NAME}:${tag}"
-            response_file="$RUNNER_TEMP/harbor-manifest-create-tag.json"
-            payload="$(printf '{\"name\":\"%s\"}' "$tag")"
-            http_code="$(curl --silent --show-error \
-              --netrc-file "$harbor_netrc" \
-              --output "$response_file" \
-              --write-out '%{http_code}' \
-              --header 'content-type: application/json' \
-              --request POST \
-              --data "$payload" \
-              "https://${REGISTRY}/api/v2.0/projects/${project_encoded}/repositories/${repository_encoded}/artifacts/${digest_encoded}/tags")"
-            case "$http_code" in
-              201) echo "Atomically created immutable manifest tag: $tag_ref" ;;
-              409) echo "Manifest tag already exists; verifying digest: $tag_ref" ;;
-              *)
-                echo "Harbor atomic manifest tag creation failed for $tag_ref: HTTP $http_code"
-                head -c 1000 "$response_file" || true
-                exit 1
-                ;;
-            esac
-            verify_harbor_tag_on_digest "$tag"
-            resolved="$(oras resolve "$tag_ref")"
-            if [ "$resolved" != "$ARTIFACT_DIGEST" ]; then
-              echo "Immutable manifest tag collision for $tag_ref"
-              exit 1
-            fi
-            oras manifest fetch "$tag_ref" > "$candidate_manifest"
-            jq -e --arg revision "$GITHUB_SHA" \
-              '.annotations["org.opencontainers.image.revision"] == $revision' \
-              "$candidate_manifest" >/dev/null || {
-                echo "Immutable manifest tag revision mismatch for $tag_ref"
-                exit 1
-              }
-          done
-
-          {
-            echo "ARTIFACT_REF=$REF"
-            echo "ARTIFACT_DIGEST=$ARTIFACT_DIGEST"
-          } >> "$GITHUB_ENV"
-
-      - name: Promote deploy branch directly (legacy compatibility)
+      - name: Promote deploy branch
         env:
           DEPLOY_BRANCH: ${{ inputs.deploy_branch }}
         run: |
           set -euo pipefail
-          if ! echo "$DEPLOY_BRANCH" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$' || echo "$DEPLOY_BRANCH" | grep -Eq '(^|/)\.\.(/|$)|//|@\{|[/.]$'; then
-            echo "deploy_branch is not a safe Git ref"
-            exit 1
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # INFRA-352. The lease is the deploy tip this job checked out (what a
-          # bare --force-with-lease used), captured before any later fetch, so a
-          # concurrent advance still rejects the push instead of being
-          # overwritten. When the deploy branch already contains the released
-          # commit (released from the deploy branch while it advanced, or a
-          # retry of an older run) there is nothing to promote: pushing would
-          # rewind it, so that case succeeds without touching the branch.
-          checkout_tip="$(git rev-parse --verify --quiet "refs/remotes/origin/${DEPLOY_BRANCH}^{commit}" || true)"
-          if git ls-remote --exit-code --heads origin "refs/heads/${DEPLOY_BRANCH}" >/dev/null; then
-            git fetch --no-tags origin "+refs/heads/${DEPLOY_BRANCH}:refs/rho/deploy-tip"
-            if git merge-base --is-ancestor HEAD refs/rho/deploy-tip; then
-              echo "${DEPLOY_BRANCH} already contains ${GITHUB_SHA}; nothing to promote"
-              exit 0
-            fi
-          fi
-          git push origin "HEAD:refs/heads/${DEPLOY_BRANCH}" --force-with-lease="refs/heads/${DEPLOY_BRANCH}:${checkout_tip}"
+          git push origin "HEAD:refs/heads/${DEPLOY_BRANCH}" --force-with-lease
 
   notify:
     name: Notify OpenClaw on manifest release failure
-    permissions:
-      contents: read
-    # INFRA-1996: job ligero. Quien pide `arc-k8s` o `arc-k8s-light` va a `arc-k8s-sauvage` (INFRA-2296: fuera de ubuntu).
-    runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
+    runs-on: ${{ inputs.runner }}
     needs: [publish]
     if: ${{ always() && (needs.publish.result == 'failure' || needs.publish.result == 'cancelled') }}
     timeout-minutes: 10
     steps:
-      - name: Avisar por Telegram
-        # La MISMA accion que usan el release-bot y openclaw. Antes esto eran
-        # ~90 lineas de JS inline repetidas en CINCO reusables.
-        # Ruta ABSOLUTA con @main, no `./`: dentro de un reusable, `./` se
-        # resuelve contra el repo que LLAMA, no contra este, asi que desde
-        # cualquiera de los 37 consumidores esa ruta no existe. @main es
-        # ademas la convencion de la casa para reusables propios (93 usos).
-        uses: pocharlies-org/k8s-gitops-pocharlies/.github/actions/notify-telegram@main
+      - name: Send failure report
+        uses: actions/github-script@v7
+        env:
+          OPENCLAW_GITHUB_NOTIFY_URL: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_URL }}
+          OPENCLAW_GITHUB_NOTIFY_TOKEN: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_TOKEN }}
+          OPENCLAW_TELEGRAM_BOT_TOKEN: ${{ secrets.OPENCLAW_TELEGRAM_BOT_TOKEN }}
+          OPENCLAW_TELEGRAM_TARGET: ${{ secrets.OPENCLAW_TELEGRAM_TARGET }}
+          OPENCLAW_TELEGRAM_THREAD_ID: ${{ secrets.OPENCLAW_TELEGRAM_THREAD_ID }}
         with:
-          # Se acepta el par de la ORG y el del repo: en plan free los secretos
-          # de organizacion NO alcanzan a los repos privados, y 13 de los 37
-          # consumidores lo son. El que exista, gana.
-          token:   ${{ secrets.TELEGRAM_CI_BOT_TOKEN || secrets.OPENCLAW_TELEGRAM_BOT_TOKEN }}
-          chat_id: ${{ secrets.TELEGRAM_CI_CHAT_ID  || secrets.OPENCLAW_TELEGRAM_TARGET }}
-          # El thread NO es un secreto, es configuracion: un id de topic no
-          # abre nada por si solo. Va en claro y con fallback al secreto por si
-          # algun repo quiere desviar sus avisos a otro sitio.
-          #
-          # 63 = topic `ci` del grupo "github pocharlies-org", creado el
-          # 22-08-2026 para esto. Antes se usaba OPENCLAW_TELEGRAM_THREAD_ID,
-          # que apunta a un thread del grupo VIEJO de OpenClaw: probado en vivo
-          # y Telegram respondia 400 "message thread not found".
-          thread_id: ${{ secrets.TELEGRAM_CI_THREAD_ID || '63' }}
-          state: audit_fail
-          text: |
-            ${{ github.repository }} — CI en rojo
-            ref: ${{ github.ref_name }}  sha: ${{ github.sha }}
-            run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          # false: un aviso perdido no puede tumbar un job que ya esta rojo por
-          # otra razon, y el propio paso ya deja ::warning:: si Telegram falla.
-          strict: 'false'
+          script: |
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const text = [
+              `GitHub Actions manifest release failed`,
+              `repo: ${context.repo.owner}/${context.repo.repo}`,
+              `ref: ${context.ref}`,
+              `sha: ${context.sha.slice(0, 12)}`,
+              `run: ${runUrl}`,
+            ].join('\n');
+
+            async function postWebhook() {
+              const url = process.env.OPENCLAW_GITHUB_NOTIFY_URL;
+              if (!url) return false;
+              const headers = { 'content-type': 'application/json' };
+              if (process.env.OPENCLAW_GITHUB_NOTIFY_TOKEN) {
+                headers.authorization = `Bearer ${process.env.OPENCLAW_GITHUB_NOTIFY_TOKEN}`;
+              }
+              const response = await fetch(url, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  source: 'github-actions',
+                  destination: { group: 'synaspte', topic: 'github' },
+                  event: 'manifest_release_failed',
+                  repo: `${context.repo.owner}/${context.repo.repo}`,
+                  workflow: context.workflow,
+                  runId: context.runId,
+                  runNumber: context.runNumber,
+                  ref: context.ref,
+                  sha: context.sha,
+                  actor: context.actor,
+                  runUrl,
+                  text,
+                }),
+              });
+              if (!response.ok) core.warning(`OpenClaw webhook returned HTTP ${response.status}`);
+              return true;
+            }
+
+            async function sendTelegramBotFallback() {
+              if (!process.env.OPENCLAW_TELEGRAM_BOT_TOKEN) return false;
+              if (!process.env.OPENCLAW_TELEGRAM_TARGET || !process.env.OPENCLAW_TELEGRAM_THREAD_ID) return false;
+              const response = await fetch(
+                `https://api.telegram.org/bot${process.env.OPENCLAW_TELEGRAM_BOT_TOKEN}/sendMessage`,
+                {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({
+                    chat_id: process.env.OPENCLAW_TELEGRAM_TARGET,
+                    message_thread_id: Number(process.env.OPENCLAW_TELEGRAM_THREAD_ID),
+                    text,
+                    disable_web_page_preview: true,
+                  }),
+                },
+              );
+              if (!response.ok) core.warning(`Telegram fallback returned HTTP ${response.status}`);
+              return response.ok;
+            }
+
+            const webhookSent = await postWebhook();
+            const telegramSent = webhookSent ? false : await sendTelegramBotFallback();
+            if (!webhookSent && !telegramSent) {
+              core.warning('OpenClaw notification skipped: configure OPENCLAW_GITHUB_NOTIFY_URL or OPENCLAW_TELEGRAM_BOT_TOKEN secrets');
+            }

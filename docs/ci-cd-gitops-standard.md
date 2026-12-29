@@ -43,32 +43,11 @@ live only in overlays, and ArgoCD owns stable state.
 - any branch push: CI lint/test/manifest validation.
 - `stg`: build immutable `stg-<sha>` images, stamp `k8s/overlays/stg`, ArgoCD deploys staging.
 - PR `stg` -> `main`: review the already-tested staging changes.
-- any Git tag: build release images, fail closed on fixable HIGH/CRITICAL
-  vulnerabilities or embedded secrets, and only then push them to Harbor.
-- production deploys: the release workflow creates a promotion branch from the
-  latest ArgoCD-tracked branch and opens a PR with the immutable artifact digest.
+- any Git tag: build immutable release images and push them to Harbor.
+- production deploys: update the relevant ArgoCD-tracked image tag/digest when ready.
 
 Tags must be Docker-compatible image tags (`v1.2.3`, `2026.05.22`, etc.).
 The release workflow also publishes `sha-<short_sha>` for traceability.
-Every published digest is signed keylessly with the GitHub Actions OIDC
-identity, receives a signed SPDX JSON SBOM attestation, and is verified before
-the workflow succeeds. The workflow uploads a 90-day evidence artifact with
-the digest and SBOM. Callers of `reusable-release.yml` must grant only:
-
-```yaml
-permissions:
-  contents: read
-  id-token: write
-```
-
-The OIDC permission is used exclusively for Sigstore signing; no long-lived
-Cosign key or password is accepted. A failed scan may leave no published tag;
-a signing or attestation failure leaves an unsigned digest that must never be
-promoted. Production manifests pin the verified `repository@sha256:...`, not
-either mutable tag.
-
-It must not push directly or force-push to `deploy/prod`. The promotion PR must
-pass required checks and review; this shared workflow never auto-merges it.
 
 ## Environment Rules
 
@@ -130,10 +109,9 @@ runbook with time, command, reason, observed impact, and the Git follow-up.
 
 Preferred rollback is Git:
 
-1. Create a rollback branch from the latest `deploy/prod` and revert the
-   production overlay commit or restore the previous digest.
-2. Open, review and merge a PR into `deploy/prod`.
-3. Let ArgoCD reconcile production and verify health/soak.
+1. Revert the production overlay commit or set images back to a previous tag.
+2. Merge to `main`.
+3. Let ArgoCD reconcile production.
 
 Emergency rollback may use ArgoCD UI/CLI to sync an older Git revision. Follow
 with a Git revert so the declared state matches what is running.
@@ -142,9 +120,8 @@ with a Git revert so the declared state matches what is running.
 
 Each repository using the reusable workflows needs GitHub Actions secrets:
 
-- `HARBOR_USER` — seeded by `company-repo-alta <repo>` (x86-host-runtime, SC-2468;
-  idempotent). Not by `review-distribute-secrets.sh`: its `KNOWN` list rejects them (INFRA-1673).
-- `HARBOR_PASSWORD` — same tool as `HARBOR_USER`
+- `HARBOR_USER`
+- `HARBOR_PASSWORD`
 - `OPENCLAW_GITHUB_NOTIFY_URL` or `OPENCLAW_IDENTITY_B64`
 
 Every new repository in the organization also needs the repo secret
