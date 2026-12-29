@@ -101,14 +101,15 @@ class ArcSauvageCapTest(unittest.TestCase):
     def test_cap_is_sixteen_and_total_is_twenty_four(self) -> None:
         atlantic = arc_values("arc-k8s-atlantic")
         # INFRA-2355 (2026-12-29): 0 (x86) + 0 (atlantic) + 16 + 8 = 24.
+        # INFRA-2313: TEMPORAL, x86 vuelve a 3 para la prueba de la ráfaga de CI en ubuntu.
         self.assertEqual(self.sauvage["maxRunners"], 16)
-        self.assertEqual(self.shared["maxRunners"], 0)
+        self.assertEqual(self.shared["maxRunners"], 3)
         self.assertEqual(
             self.shared["maxRunners"]
             + atlantic["maxRunners"]
             + self.sauvage["maxRunners"]
             + arc_values("arc-k8s-sauvage-docker")["maxRunners"],
-            24,
+            27,
         )
 
     def test_sauvage_set_keeps_every_runner_warm(self) -> None:
@@ -116,7 +117,8 @@ class ArcSauvageCapTest(unittest.TestCase):
         desde INFRA-2355, como atlantic."""
         atlantic = arc_values("arc-k8s-atlantic")
         self.assertEqual(self.sauvage["minRunners"], 16)
-        self.assertEqual(self.shared["minRunners"], 0)
+        # INFRA-2313: TEMPORAL, x86 vuelve a 3 para la prueba de la ráfaga de CI en ubuntu.
+        self.assertEqual(self.shared["minRunners"], 3)
         self.assertEqual(atlantic["minRunners"], 0)
 
     def test_sauvage_set_is_pinned_to_sauvage_and_tolerates_edge(self) -> None:
