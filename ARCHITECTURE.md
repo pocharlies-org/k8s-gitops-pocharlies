@@ -174,10 +174,12 @@ kustomize build .
   `synapse-sre-foundation-contract` dentro de las suites) + el job `release-contract`, que lista cada suite (`check-*.py`, los `tests/test_*.py` y desde DGX-625/INFRA-620 también
   `scripts/test-alibaba-key-guard.py` y `scripts/test-pr-agent-auth-check.py`).
 - **Las pruebas no se repiten al fusionar** (INFRA-2316). Un repo prueba en la PR y, entero, en un solo workflow
-  nocturno (`schedule` + `workflow_dispatch`). El `push` al tronco solo construye, publica o despliega; si el despliegue
+  nocturno: `workflow_dispatch` con el input `nocturno` y `run-name` `nocturno`, lanzado a las 00:30 de Madrid por
+  `nocturnos.timer` (x86-host-runtime); no usa `schedule`, que GitHub disparaba 7 h tarde. El `push` al tronco solo construye, publica o despliega; si el despliegue
   cuelga de la CI (`x86-host-runtime`), se prueba solo cuando el árbol fusionado no es el ya probado. Un nocturno en rojo
   llega a Keep como `NightlyCIFailed` (`incident_notify.NIGHTLY_WORKFLOWS`, dgx-infra) y uno que deja de correr, como
-  `TrunkCIStale` (`CRITICAL_SCHEDULES`, x86 `ops-watch`): un repo nuevo con nocturno se da de alta en las dos listas.
+  `TrunkCIStale` (`CRITICAL_SCHEDULES`, x86 `ops-watch`): un repo nuevo con nocturno se da de alta en esas dos listas y
+  en `libexec/nocturnos.sh`.
   `reusable-ci` acepta `ref` para que un nocturno de la rama por defecto pruebe otra rama. El `notify` de `reusable-ci`
   no corre en un run cancelado (INFRA-2097).
 - `release.yml` (tags / `workflow_dispatch image_tag`): llama a `reusable-ci.yml` local (`ubuntu-latest`) y publica
