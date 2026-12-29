@@ -6,7 +6,7 @@ name: Reusable tests-en-ci
 # `duplicados`, solo cuenta lo que añade o toca la PR, para que ningún repo nazca en rojo.
 #
 # Mismas decisiones que `reusable-duplicados.yml`: `pull_request`, nunca `pull_request_target`; el script se trae con
-# un checkout del framework a un subdirectorio (no `uses:`, que `check-workflow-pins.py` rechaza); los inputs entran
+# un checkout del framework a un subdirectorio y se invoca con la acción compuesta de ahí; los inputs entran
 # por entorno, nunca interpolados en el `run`. Solo usa el python3 del runner: sin dependencias.
 
 on:

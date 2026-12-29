@@ -15,12 +15,12 @@ name: Reusable alibaba-key-guard
 #    token del repo base y sus secretos sobre código de un fork. Aquí no hacen
 #    falta secretos, así que un PR de fork también recibe su check.
 #
-# 2. El script NO se invoca con `uses:`: `scripts/check-workflow-pins.py`
-#    rechaza cualquier `uses:` que no sea `./` o un SHA de 40 hex, y `./`
-#    dentro de un reutilizable se resuelve contra el workspace de quien llama.
-#    Se hace como en duplicados: checkout del framework a un subdirectorio y
-#    ejecución directa. Ese subdirectorio está en la lista de ignores del
-#    script, para no escanearse a sí mismo.
+# 2. La acción se invoca por `./` desde el checkout del framework en un
+#    subdirectorio: `./.github/actions/...` dentro de un reutilizable se
+#    resolvería contra el workspace de quien llama. Se hace como en
+#    duplicados: checkout del framework a un subdirectorio y `uses:` local.
+#    Ese subdirectorio está en la lista de ignores del script, para no
+#    escanearse a sí mismo.
 #
 # 3. Este repo (k8s-gitops) NO se cablea el guard: `scripts/alibaba-key-guard.py`
 #    contiene literalmente los patrones que busca y el job saldría rojo contra

@@ -14,7 +14,7 @@ Trabajos de GitHub Actions no saltados por PR (evento `pull_request`), media de 
 
 ## La review queda en su trabajo
 
-El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de su job. Como paso del trabajo común, su fallo lo pondría en rojo y su duración retrasaría la puerta. Se queda en `reusable-pr-review.yml`, y el trabajo `Aviso en Telegram` pasa a ser el último paso (`if: always()`, con su condición actual) de cada job de motor. Eso quita un trabajo por PR en todos los repos que usan el reutilizable.
+El juez es consultivo (SC-2331, SC-2742): la puerta lo ignora por el nombre de su job. Como paso del trabajo común, su fallo lo pondría en rojo y su duración retrasaría la puerta. Se queda en `reusable-pr-review.yml`, y el trabajo `Aviso en Telegram` pasa a ser el último paso (`if: !cancelled()`, con su condición actual) de cada job de motor. Eso quita un trabajo por PR en todos los repos que usan el reutilizable.
 
 `elegir` (dgx-infra) tampoco entra: produce la matriz de los trabajos pesados, que pasarían a esperar a las comprobaciones.
 

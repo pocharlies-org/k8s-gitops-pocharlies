@@ -15,11 +15,10 @@ name: Reusable duplicados
 #    sobre el diff), así que un PR de fork también recibe su check con el
 #    token de solo lectura.
 #
-# 2. El script NO se invoca con `uses:`: `scripts/check-workflow-pins.py`
-#    rechaza cualquier `uses:` que no sea `./` o un SHA de 40 hex, y `./`
-#    dentro de un reutilizable se resuelve contra el workspace de quien llama.
-#    Se hace lo mismo que pr-review: checkout del framework a un subdirectorio
-#    y ejecución directa.
+# 2. La acción se invoca por `./` desde el checkout del framework en un
+#    subdirectorio: `./.github/actions/...` dentro de un reutilizable se
+#    resolvería contra el workspace de quien llama. Checkout del framework a
+#    un subdirectorio y `uses:` local, como en pr-review.
 #
 # 3. Node no viene en el runner ARC (imagen pelada, skill `ci-runners-arc`):
 #    se baja el mismo tarball exacto y con sha256 que usa `reusable-ci.yml`.

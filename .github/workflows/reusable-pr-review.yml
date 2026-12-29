@@ -210,7 +210,6 @@ jobs:
       FRAMEWORK_REPO_TOKEN: ${{ secrets.FRAMEWORK_REPO_TOKEN }}
     outputs:
       veredicto: ${{ steps.estado.outputs.veredicto || 'omitido' }}
-      resumen: ${{ steps.estado.outputs.resumen || steps.guarda.outputs.motivo }}
       n_hallazgos: ${{ steps.estado.outputs.n_hallazgos || '0' }}
       status: ${{ steps.estado.outputs.status || 'skipped' }}
     steps:
@@ -686,7 +685,6 @@ jobs:
       # El vocabulario del reusable no cambia: PASA -> ok, NO_PASA -> hallazgos,
       # EN_ESPERA y SIN_VEREDICTO -> omitido (lo mapea review.py).
       veredicto: ${{ steps.revisar.outputs.veredicto || 'omitido' }}
-      resumen: ${{ steps.revisar.outputs.resumen || steps.guarda.outputs.motivo }}
       n_hallazgos: ${{ steps.revisar.outputs.n_hallazgos || '0' }}
     steps:
       - name: Skip pull requests from forks
