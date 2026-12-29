@@ -2235,7 +2235,10 @@ spec:
     # INFRA-2294: e081fee0 = k8s-ai #509 sobre 115e0057: llm-ds vuelve a 16 plazas con 3,75 GiB de KV (orden de Dani).
     # Sync de `ai` pendiente de Dani (reinicia el residente).
     # ROLLBACK de esto: targetRevision 115e00577e4404c3930b159963a08d3f596e0dfe.
-    targetRevision: e081fee0b31e64d2cf45c1f0a607ef2d2ebd9023
+    # INFRA-2313: 61aea061 = k8s-ai #505 sobre e081fee0: los hooks de la sync de `ai` ya no tocan Whisper (vive en la RTX,
+    # fuera de los Sparks). Sync de `ai` pendiente de Dani (gesto manual, DGX-2403).
+    # ROLLBACK de esto: targetRevision e081fee0b31e64d2cf45c1f0a607ef2d2ebd9023.
+    targetRevision: 61aea061f9d9e072b0491a742ec5b3ae13dc2a59
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
@@ -2313,14 +2316,9 @@ spec:
       name: omnivoice-tts-cpu
       namespace: llm
       jsonPointers: ["/spec/replicas"]
-    # DGX-2240 (15-12): el Whisper de la ventana de DeepSeek en dgx3 (k8s-ai overlays/ds41f-ventana-20261214/voz.yaml)
-    # nace a 0 y lo sube su PostSync con los rangos Ready; sin esto, selfHeal lo devolvería a 0. La lista viva la pone el
-    # patch de ignoreDifferences de la raíz (kustomization.yaml), que reemplaza esta: la entrada va en los dos.
-    - group: apps
-      kind: Deployment
-      name: stt-turbo-dgx3
-      namespace: llm
-      jsonPointers: ["/spec/replicas"]
+    # INFRA-2313: stt-turbo-dgx3 sale de aquí. Whisper vive en la RTX (stt-turbo en ubuntu) con réplicas puestas por
+    # git, y el árbitro ya no lo gobierna; sus réplicas (0 en overlays/tres-modos-20261216/voz.yaml) las lleva ArgoCD.
+    # Su entrada también sale del patch de ignoreDifferences de la raíz (kustomization.yaml).
     # vLLM resident on the GB10 (dgx2): the gpu_arbiter scales it 0<->1 to free the
     # single GB10 for on-demand workloads (comfyui/trellis/ltx) and restores it after.
     # ArgoCD must NOT selfHeal that replica change — otherwise it reverts the eviction
