@@ -22,11 +22,3 @@ spec:
       prune: true
     syncOptions:
       - PruneLast=true
-  # Solo durante el relevo de Deployment a StatefulSet, que se hace por tandas con `kubectl scale`.
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      jsonPointers: [/spec/replicas]
-    - group: apps
-      kind: StatefulSet
-      jsonPointers: [/spec/replicas]

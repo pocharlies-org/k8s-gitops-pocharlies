@@ -6,7 +6,7 @@ metadata:
 spec:
   # 8 y no 12: el 30-12-2026, con 12 + 12, el relevo de pods y buildkitd (hasta 48 GiB en tmpfs)
   # llenaron la RAM de sauvage y el nodo paso a NotReady.
-  replicas: 8
+  replicas: 4
   revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate
