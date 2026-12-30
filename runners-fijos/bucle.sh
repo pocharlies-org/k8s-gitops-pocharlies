@@ -3,6 +3,9 @@
 # limpia y pide la siguiente. El pod NO se recrea entre jobs (INFRA-2080): crear
 # uno en sauvage cuesta 88-180 s porque containerd escribe en el md3 (HDD).
 set -uo pipefail
+# -m: sin control de trabajos bash lanza el runner con SIGINT ignorada y un
+# runner ocioso no se apagaria al parar el pod.
+set -m
 R=/home/runner
 MAX_JOBS="${MAX_JOBS:-50}"
 fin=0; PID=
