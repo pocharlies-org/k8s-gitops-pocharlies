@@ -7,7 +7,7 @@ spec:
   # 30-12-2026: 8 -> 12, y el runner pide 1Gi (antes 2Gi): pico por pod en 3 dias p50 1,6 GiB,
   # p95 6,2; con 12 x 2Gi + 12 x 1Gi la memoria pedida en sauvage no sube.
   # Bajado a 8 el mismo dia: ver ligeros.yaml.
-  replicas: 4
+  replicas: 0
   revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate
