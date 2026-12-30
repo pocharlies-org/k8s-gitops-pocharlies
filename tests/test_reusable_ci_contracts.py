@@ -1,4 +1,5 @@
-"""INFRA-2317: las reglas de contratos corren como pasos de `manifests`, y en el job `contracts` cuando `manifests` no corre.
+"""INFRA-2317: las reglas de contratos corren en la acción `manifiestos` (job `manifests` y
+`comprobaciones`), y en el job `contracts` cuando `manifests` no corre.
 
 Run: python3 -m unittest tests.test_reusable_ci_contracts
 Sin red: `curl` y `sha256sum` son de mentira; la «rueda» de PyYAML que entregan es un zip del PyYAML con el que corre el test.
@@ -15,12 +16,20 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 JOBS = yaml.safe_load((ROOT / ".github/workflows/reusable-ci.yml").read_text(encoding="utf-8"))["jobs"]
-NOMBRES = ("Detect CONTRACTS.yaml", "Check out the contract checker", "Forbid GitHub runners in private repositories",
-           "Enforce the contract rules")
+ACCION = yaml.safe_load((ROOT / ".github/actions/manifiestos/action.yml").read_text(encoding="utf-8"))["runs"]["steps"]
+NOMBRES = ("Detect CONTRACTS.yaml", "Forbid GitHub runners in private repositories", "Enforce the contract rules")
 
 
 def paso(job: str, nombre: str) -> dict:
-    return next(p for p in JOBS[job]["steps"] if p.get("name") == nombre)
+    pasos = ACCION if job == "manifiestos" else JOBS[job]["steps"]
+    return next(p for p in pasos if p.get("name") == nombre)
+
+
+def comun(run: str) -> str:
+    """El job trae el comprobador con un checkout; la acción lo lleva consigo. Lo demás tiene que ser igual."""
+    run = run.replace('"$GITHUB_ACTION_PATH/../../../scripts/private_runners.py"', ".contracts-checker/scripts/private_runners.py")
+    run = run.replace('"$GITHUB_ACTION_PATH/../../../scripts/check-contracts.py"', ".contracts-checker/scripts/check-contracts.py")
+    return run.replace("the checker is missing from the action", "the pinned checker could not be fetched")
 
 
 class ContractStepsTest(unittest.TestCase):
@@ -31,13 +40,14 @@ class ContractStepsTest(unittest.TestCase):
 
     def test_los_dos_caminos_hacen_lo_mismo(self) -> None:
         for nombre in NOMBRES:
-            manifests, contracts = paso("manifests", nombre), paso("contracts", nombre)
-            for clave in ("run", "with", "uses", "env"):
-                self.assertEqual(manifests.get(clave), contracts.get(clave), f"{nombre}: {clave}")
-            self.assertIn("!cancelled()", manifests["if"], nombre)
+            accion, contracts = paso("manifiestos", nombre), paso("contracts", nombre)
+            self.assertEqual(comun(accion["run"]), comun(contracts["run"]), nombre)
+            self.assertEqual(accion.get("env"), contracts.get("env"), nombre)
+        for nombre in NOMBRES:
+            self.assertIn("!cancelled()", paso("manifiestos", nombre)["if"], nombre)
 
     def test_un_contrato_roto_pone_en_rojo_los_dos_caminos(self) -> None:
-        for job in ("manifests", "contracts"):
+        for job in ("manifiestos", "contracts"):
             for valor, rojo in (("orden.creada", False), ("orden.creada_v2", True)):
                 with self.subTest(job=job, valor=valor), tempfile.TemporaryDirectory() as tmp:
                     self.assertEqual(self.corre(paso(job, "Enforce the contract rules")["run"], Path(tmp), valor) != 0, rojo)
@@ -58,6 +68,7 @@ class ContractStepsTest(unittest.TestCase):
         (repo / "app.py").write_text(f'KEY = "{valor_en_el_codigo}"\n', encoding="utf-8")
         git("commit", "-qam", "cambio", "--allow-empty")
         shutil.copytree(ROOT / "scripts", repo / ".contracts-checker/scripts")
+        (repo / ".contracts-checker/.github/actions/manifiestos").mkdir(parents=True)
         with zipfile.ZipFile(tmp / "wheel.zip", "w") as wheel:
             for fuente in Path(yaml.__file__).parent.glob("*.py"):
                 wheel.write(fuente, f"yaml/{fuente.name}")
@@ -65,7 +76,7 @@ class ContractStepsTest(unittest.TestCase):
         (stubs / "sha256sum").write_text("#!/bin/sh\ncat > /dev/null\n")
         for stub in stubs.iterdir():
             stub.chmod(0o755)
-        env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp), "GITHUB_EVENT_NAME": "pull_request",
+        env = {**os.environ, "GITHUB_ACTION_PATH": str(repo / ".contracts-checker/.github/actions/manifiestos"), "PATH": f"{stubs}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp), "GITHUB_EVENT_NAME": "pull_request",
                "PR_BASE_SHA": base, "PR_HEAD_SHA": git("rev-parse", "HEAD")}
         return subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True).returncode
 
