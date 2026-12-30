@@ -1,16 +1,16 @@
 # Sin Docker: `runs-on: arc-k8s-sauvage` y `arc-k8s-light`.
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: runner-fijo-ligero
 spec:
-  # 8 y no 12: el 30-12-2026, con 12 + 12, el relevo de pods y buildkitd (hasta 48 GiB en tmpfs)
-  # llenaron la RAM de sauvage y el nodo paso a NotReady.
-  replicas: 8
+  # StatefulSet y no Deployment: el pod nuevo no nace hasta que el viejo acaba su job. Con Deployment
+  # el relevo del 30-12-2026 junto las dos tandas y buildkitd, y sauvage se quedo sin RAM.
+  # El numero final esta en el PR que retira viejo-*.yaml; mientras, se mueve con `kubectl scale`.
+  replicas: 1
   revisionHistoryLimit: 2
-  strategy:
-    type: RollingUpdate
-    rollingUpdate: {maxSurge: 0, maxUnavailable: 25%}
+  serviceName: runner-fijo-ligero
+  podManagementPolicy: Parallel
   selector:
     matchLabels: {app.kubernetes.io/name: runner-fijo-ligero}
   template:
@@ -68,7 +68,7 @@ spec:
             - {name: jit, mountPath: /jit}
             - {name: app, mountPath: /app, readOnly: true}
       volumes:
-        - {name: guion, configMap: {name: runners-fijos-guion}}
+        - {name: guion, configMap: {name: runner-fijo-guion}}
         - {name: hook-fork, configMap: {name: arc-hook-fork}}
         - {name: app, secret: {secretName: arc-github-app}}
         - {name: jit, emptyDir: {medium: Memory, sizeLimit: 1Mi}}

@@ -13,6 +13,36 @@ fin=0; PID=
 # (terminationGracePeriodSeconds).
 trap 'fin=1; [ -n "$PID" ] && ! pgrep -x Runner.Worker >/dev/null && pkill -INT -x Runner.Listener' TERM INT
 
+# RAM compartida con buildkitd, que manda (cache en tmpfs de hasta 48 GiB). Cada plaza
+# (el ordinal del StatefulSet) pide 1 GiB libre mas que la anterior: segun falta RAM en
+# el nodo se pausan de la ultima a la primera, y vuelven solas. El 30-12-2026 sauvage se
+# colapso con 16-20 GiB disponibles.
+MEMINFO="${MEMINFO:-/proc/meminfo}"
+PLAZA="${HOSTNAME##*-}"; [[ $PLAZA =~ ^[0-9]+$ ]] || PLAZA=0
+COGE="20 10"    # GiB libres para la plaza 0, y decimas de GiB mas por plaza
+VUELVE="23 10"
+CORTA="10 6"    # ultimo recurso: cancela el job en curso
+hay() {
+  local k v libre=0
+  while read -r k v _; do [ "$k" = MemAvailable: ] && libre=$((v*10/1048576)); done < "$MEMINFO"
+  [ "$libre" -ge $(($1*10 + PLAZA*$2)) ]
+}
+avisado=
+vigila() {
+  if pgrep -x Runner.Worker >/dev/null; then
+    # shellcheck disable=SC2086
+    if [ -z "$avisado" ] && ! hay $CORTA; then
+      echo "$(date -u +%FT%TZ) RAM critica: cancelo el job en curso" >&2
+      avisado=$SECONDS; pkill -INT -x Runner.Listener
+    elif [ -n "$avisado" ] && [ $((SECONDS-avisado)) -gt 30 ]; then
+      pkill -KILL -x Runner.Worker; pkill -KILL -x Runner.Listener
+    fi
+  # shellcheck disable=SC2086
+  elif [ -z "$avisado" ] && ! hay $COGE; then
+    avisado=$SECONDS; pkill -INT -x Runner.Listener
+  fi
+}
+
 limpia() {
   if [ -n "${DOCKER_HOST:-}" ]; then
     timeout 60 docker ps -aq | xargs -r timeout 60 docker rm -f >/dev/null || return 1
@@ -38,13 +68,21 @@ n=0
 while [ "$fin" -eq 0 ] && [ "$n" -lt "$MAX_JOBS" ]; do
   t0=$(date +%s%3N)
   limpia || { echo "limpieza incompleta: salgo y el kubelet recrea el contenedor" >&2; exit 1; }
+  # shellcheck disable=SC2086
+  if ! hay $VUELVE; then
+    echo "$(date -u +%FT%TZ) pausa por RAM"
+    until hay $VUELVE || [ "$fin" -eq 1 ]; do sleep 2; done
+    [ "$fin" -eq 1 ] && break
+    echo "$(date -u +%FT%TZ) fin de la pausa"
+  fi
   t1=$(date +%s%3N); : > /jit/pide
   while [ ! -s /jit/config ] && [ "$fin" -eq 0 ]; do sleep 0.2; done
   [ "$fin" -eq 1 ] && break
   cfg=$(cat /jit/config); rm -f /jit/config; n=$((n+1)); ini=$SECONDS
   echo "$(date -u +%FT%TZ) turno=$n limpieza=$((t1-t0))ms config=$(( $(date +%s%3N)-t1 ))ms"
   ACTIONS_RUNNER_INPUT_JITCONFIG="$cfg" "$R/run.sh" & PID=$!; unset cfg
-  while kill -0 "$PID" 2>/dev/null; do wait "$PID"; done; PID=
+  avisado=
+  while kill -0 "$PID" 2>/dev/null; do vigila; sleep 1; done; wait "$PID"; PID=
   [ $((SECONDS-ini)) -lt 5 ] && sleep 5
 done
 exit 0
