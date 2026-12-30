@@ -13,7 +13,9 @@ trap 'fin=1; [ -n "$PID" ] && ! pgrep -x Runner.Worker >/dev/null && pkill -INT 
 limpia() {
   if [ -n "${DOCKER_HOST:-}" ]; then
     timeout 60 docker ps -aq | xargs -r timeout 60 docker rm -f >/dev/null || return 1
-    timeout 120 docker system prune -af --volumes >/dev/null || return 1
+    timeout 120 docker system prune -af >/dev/null || return 1
+    # `system prune --volumes` deja los volumenes con nombre.
+    timeout 60 docker volume prune -af >/dev/null || return 1
   fi
   # -1 = todo proceso menos quien llama y el PID 1 (este shell). Primero los de root.
   sudo -n kill -9 -1 2>/dev/null; kill -9 -1 2>/dev/null; wait 2>/dev/null
