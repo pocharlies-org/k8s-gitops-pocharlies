@@ -1,0 +1,78 @@
+# Sin Docker: `runs-on: arc-k8s-sauvage` y `arc-k8s-light`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner-fijo-ligero
+spec:
+  # 8 y no 12: el 30-12-2026, con 12 + 12, el relevo de pods y buildkitd (hasta 48 GiB en tmpfs)
+  # llenaron la RAM de sauvage y el nodo paso a NotReady.
+  replicas: 8
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 25%}
+  selector:
+    matchLabels: {app.kubernetes.io/name: runner-fijo-ligero}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: runner-fijo-ligero
+        app.kubernetes.io/part-of: runners-fijos
+    spec:
+      automountServiceAccountToken: false
+      # Un relevo espera a que acabe el job en curso (bucle.sh).
+      terminationGracePeriodSeconds: 3600
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/hostname: sauvage
+      tolerations:
+        - {key: role, operator: Equal, value: edge, effect: NoSchedule}
+      containers:
+        - name: runner
+          # La misma imagen que infra/arc.yaml (tests/test_runners_fijos.py).
+          image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+          command: ["bash", "/guion/bucle.sh"]
+          env:
+            - {name: ACTIONS_RUNNER_HOOK_JOB_STARTED, value: /opt/arc-hook-fork/job-started.sh}
+            # El log del runner iria al md3 por containerd.
+            - {name: ACTIONS_RUNNER_PRINT_LOG_TO_STDOUT, value: "0"}
+            # HOME en RAM: se vacia entre jobs sin tocar el md3.
+            - {name: HOME, value: /ram/home}
+            - {name: PIP_CACHE_DIR, value: /tmp/pip-cache}
+            - {name: PLAYWRIGHT_BROWSERS_PATH, value: /home/runner/.cache/ms-playwright}
+            - {name: npm_config_cache, value: /home/runner/.npm}
+          resources:
+            requests: {cpu: "100m", memory: "1Gi", ephemeral-storage: "2Gi"}
+            limits: {cpu: "8", memory: "8Gi", ephemeral-storage: "20Gi"}
+          volumeMounts:
+            - {name: guion, mountPath: /guion, readOnly: true}
+            - {name: hook-fork, mountPath: /opt/arc-hook-fork, readOnly: true}
+            - {name: jit, mountPath: /jit}
+            - {name: casa, mountPath: /ram/home}
+            - {name: work, mountPath: /home/runner/_work}
+            - {name: diag, mountPath: /home/runner/_diag}
+            - {name: tmp, mountPath: /tmp}
+        # Unico contenedor que ve la clave de la App: los jobs no la alcanzan.
+        - name: registro
+          image: harbor.lan.e-dani.com/homelab/ci-runner@sha256:e729b4eb595f02148266d233bc3a123d69a1b138a1bfdc810b8094c3dae91b71
+          command: ["bash", "/guion/registro.sh"]
+          env:
+            - {name: GITHUB_ORG, value: pocharlies-org}
+            - {name: RUNNER_LABELS, value: "arc-k8s-sauvage,arc-k8s-light"}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+          resources:
+            requests: {cpu: "10m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+          volumeMounts:
+            - {name: guion, mountPath: /guion, readOnly: true}
+            - {name: jit, mountPath: /jit}
+            - {name: app, mountPath: /app, readOnly: true}
+      volumes:
+        - {name: guion, configMap: {name: runners-fijos-guion}}
+        - {name: hook-fork, configMap: {name: arc-hook-fork}}
+        - {name: app, secret: {secretName: arc-github-app}}
+        - {name: jit, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - {name: casa, emptyDir: {medium: Memory, sizeLimit: 2Gi}}
+        - {name: diag, emptyDir: {medium: Memory, sizeLimit: 64Mi}}
+        - {name: work, emptyDir: {medium: Memory, sizeLimit: 5Gi}}
+        - {name: tmp, emptyDir: {medium: Memory, sizeLimit: 1Gi}}

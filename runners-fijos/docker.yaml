@@ -1,17 +1,14 @@
 # Con Docker (dind en RAM): `runs-on: arc-k8s`.
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: runner-fijo-docker
 spec:
-  # 30-12-2026: 8 -> 12, y el runner pide 1Gi (antes 2Gi): pico por pod en 3 dias p50 1,6 GiB,
-  # p95 6,2; con 12 x 2Gi + 12 x 1Gi la memoria pedida en sauvage no sube.
-  # Bajado a 8 el mismo dia: ver ligeros.yaml.
-  replicas: 8
+  # Ver ligeros.yaml.
+  replicas: 1
   revisionHistoryLimit: 2
-  strategy:
-    type: RollingUpdate
-    rollingUpdate: {maxSurge: 0, maxUnavailable: 25%}
+  serviceName: runner-fijo-docker
+  podManagementPolicy: Parallel
   selector:
     matchLabels: {app.kubernetes.io/name: runner-fijo-docker}
   template:
@@ -44,7 +41,7 @@ spec:
           restartPolicy: Always
           securityContext: {privileged: true}
           resources:
-            requests: {cpu: "50m", memory: "1Gi", ephemeral-storage: "1Gi"}
+            requests: {cpu: "50m", memory: "512Mi", ephemeral-storage: "1Gi"}
             limits: {cpu: "2", memory: "16Gi", ephemeral-storage: "40Gi"}
           startupProbe:
             exec: {command: ["docker", "info"]}
@@ -72,7 +69,7 @@ spec:
             - {name: npm_config_cache, value: /home/runner/.npm}
             - {name: DOCKER_HOST, value: "unix:///var/run/docker.sock"}
           resources:
-            requests: {cpu: "100m", memory: "1Gi", ephemeral-storage: "2Gi"}
+            requests: {cpu: "100m", memory: "512Mi", ephemeral-storage: "2Gi"}
             limits: {cpu: "2", memory: "12Gi", ephemeral-storage: "20Gi"}
           volumeMounts:
             - {name: guion, mountPath: /guion, readOnly: true}
@@ -99,7 +96,7 @@ spec:
             - {name: jit, mountPath: /jit}
             - {name: app, mountPath: /app, readOnly: true}
       volumes:
-        - {name: guion, configMap: {name: runners-fijos-guion}}
+        - {name: guion, configMap: {name: runner-fijo-guion}}
         - {name: hook-fork, configMap: {name: arc-hook-fork}}
         - {name: app, secret: {secretName: arc-github-app}}
         - {name: jit, emptyDir: {medium: Memory, sizeLimit: 1Mi}}

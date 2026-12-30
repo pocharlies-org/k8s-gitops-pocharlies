@@ -175,12 +175,15 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   etiqueta ligera fallaría solo al caer en sauvage. `arc-k8s` y `arc-k8s-atlantic` comparten template (lo vigila
   `tests/test_arc_k8s_atlantic.py`); sauvage es el mismo runner sin Docker, con `limits.cpu` 8 y 1 GiB de request de memoria (2 GiB hasta INFRA-2355; `tests/test_arc_k8s_sauvage.py`). Subir cualquiera de los dos topes exige medir
   antes y después (CPU de atlantic y CPU pressure; md3 utilización e iowait), no la media de 7 días.
-- `runners-fijos/` (2026-12-30, INFRA-2080): runners de sauvage que no son de ARC. Son Deployments cuyos pods no se
+- `runners-fijos/` (2026-12-30, INFRA-2080): runners de sauvage que no son de ARC. Son StatefulSets cuyos pods no se
   recrean por job: `bucle.sh` ejecuta un job por config JIT de un solo uso, vacia los tmpfs (HOME, `_work`, `/tmp`),
   mata lo que quede y pide otra. ARC crea un pod por job y en sauvage eso cuesta 88-180 s, porque containerd escribe en
   el md3 (HDD) aunque los volumenes vayan en RAM. La clave de la App solo la ve el sidecar `registro`. Lo que un job
-  cambie con sudo fuera de los tmpfs dura hasta que el contenedor se recicla (50 jobs). Son las 24
-  plazas: 8 ligeras (`arc-k8s-sauvage`, `arc-k8s-light`) y 8 con Docker (`arc-k8s`). Los scale sets `arc-k8s-sauvage` y
+  cambie con sudo fuera de los tmpfs dura hasta que el contenedor se recicla (50 jobs). Ligeras
+  (`arc-k8s-sauvage`, `arc-k8s-light`) y con Docker (`arc-k8s`). La RAM se comparte con `buildkitd-amd64`, que manda: cada
+  plaza lee `MemAvailable` del nodo y deja de coger jobs por debajo de 20 GiB + 1 por ordinal; como ultimo recurso cancela
+  el job en curso por debajo de 10 + 0,6 por ordinal. En sauvage el kubelet no expulsa por RAM (`evictionHard` sin
+  `memory.available`), asi que una PriorityClass no haria este reparto. Los scale sets `arc-k8s-sauvage` y
   `-docker` quedan a 0 y sus cifras de abajo son historia; para volver, sus topes y un `replicas: 0` aqui.
   Las metricas `gha_*` de ARC no los cuentan.
 - `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
