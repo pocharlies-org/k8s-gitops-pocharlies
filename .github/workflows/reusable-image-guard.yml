@@ -166,7 +166,12 @@ jobs:
           # La imagen fijada no trae ENTRYPOINT (su CMD es `/bin/hadolint -`):
           # el binario se pasa a mano. `-` = stdin: sin bind-mounts, nada que el
           # daemon de DinD pueda resolver mal.
-          docker run --rm -i "$HADOLINT_IMAGE" /bin/hadolint - < "$DOCKERFILE"
+          # `--failure-threshold error`: sin él hadolint falla con cualquier
+          # hallazgo, también un warning, y un aviso tumbó el guard y la
+          # publicación (dgx-infra#3197, DL4006 en services/dashboard/Dockerfile,
+          # run 52401710097). Los warnings se imprimen en el log; solo un error
+          # de hadolint o el tope de tamaño paran el guard (Orca 4749).
+          docker run --rm -i "$HADOLINT_IMAGE" /bin/hadolint --failure-threshold error - < "$DOCKERFILE"
 
       - name: Detect the registry of the image
         id: registry

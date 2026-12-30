@@ -16,7 +16,9 @@ quien llama al reusable y qa verificó a mano al cerrar la épica (grep de
   `workflow_call` (INFRA-1363: sin declaración se resuelven vacíos y crane no
   puede medir imágenes privadas de Harbor);
 - hadolint y crane se invocan como imagen fijada por digest: `check-workflow-pins.py`
-  solo alcanza los `uses:`, no los `docker run` del runner arc-k8s, que no las trae.
+  solo alcanza los `uses:`, no los `docker run` del runner arc-k8s, que no las trae;
+- hadolint solo falla con errores (`--failure-threshold error`): un warning no
+  tumba el guard (Orca 4749, DL4006 en dgx-infra#3197).
 """
 
 from __future__ import annotations
@@ -94,6 +96,12 @@ class TestHerramientasFijadasPorDigest(unittest.TestCase):
     def test_hadolint_fijada_por_digest(self):
         self.assertRegex(TEXTO, r"hadolint/hadolint@sha256:[0-9a-f]{64}")
         self.assertNotIn("hadolint/hadolint:", TEXTO)  # ningún tag mutable
+
+    def test_hadolint_solo_falla_con_errores(self):
+        # Sin `--failure-threshold error` hadolint sale 1 con cualquier hallazgo,
+        # también un warning: DL4006 (dgx-infra#3197, run 52401710097) tumbó
+        # image-guard. Los errores y el tope de tamaño siguen bloqueando.
+        self.assertRegex(TEXTO, r"/bin/hadolint --failure-threshold error - < \"\$DOCKERFILE\"")
 
     def test_crane_fijado_por_digest(self):
         self.assertRegex(TEXTO, r"go-containerregistry/crane@sha256:[0-9a-f]{64}")
