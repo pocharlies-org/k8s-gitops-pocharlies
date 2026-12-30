@@ -5,7 +5,7 @@ metadata:
   name: runner-fijo-docker
 spec:
   # Ver ligeros.yaml.
-  replicas: 1
+  replicas: 6
   revisionHistoryLimit: 2
   serviceName: runner-fijo-docker
   podManagementPolicy: Parallel

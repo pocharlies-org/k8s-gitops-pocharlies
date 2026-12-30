@@ -6,8 +6,8 @@ metadata:
 spec:
   # StatefulSet y no Deployment: el pod nuevo no nace hasta que el viejo acaba su job. Con Deployment
   # el relevo del 30-12-2026 junto las dos tandas y buildkitd, y sauvage se quedo sin RAM.
-  # El numero final esta en el PR que retira viejo-*.yaml; mientras, se mueve con `kubectl scale`.
-  replicas: 1
+  # El numero final esta en el PR que retira viejo-*.yaml; mientras, sube por tandas.
+  replicas: 6
   revisionHistoryLimit: 2
   serviceName: runner-fijo-ligero
   podManagementPolicy: Parallel
