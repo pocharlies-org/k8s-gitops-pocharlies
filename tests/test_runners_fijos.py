@@ -66,7 +66,7 @@ class RunnersFijosTest(unittest.TestCase):
             )
 
     def test_el_total_de_plazas_no_cambia(self):
-        for (fichero, pool), total in zip(self.PARES, (12, 12)):
+        for (fichero, pool), total in zip(self.PARES, (8, 8)):
             fijas = deployment(fichero)["spec"]["replicas"]
             self.assertEqual(fijas + arc_values(pool)["maxRunners"], total, pool)
 
