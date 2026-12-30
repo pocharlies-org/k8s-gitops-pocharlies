@@ -101,12 +101,16 @@ VALID_KINDS = {
 }
 # `.contracts-checker` is where the Contract surface job checks this repo out
 # inside the consumer's workspace; its test file is a pile of fixture markers no
-# consumer registry declares (k8s-litellm#124). `.claude` is where the company's
+# consumer registry declares (k8s-litellm#124). `.manifiestos-framework` is the
+# same thing for the `manifests` job of reusable-ci (INFRA-2317): the action runs
+# this checker from there with `--repo .`, so without the exclusion every
+# consumer whose CONTRACTS.yaml runs it goes red on this repo's own fixtures
+# (k8s-socialmedia#808, Orca 4749). `.claude` is where the company's
 # convention puts per-task worktrees (`<clone>/.claude/worktrees/<KEY>-<topic>`):
 # nested checkouts of the same repo on other branches, whose markers belong to no
 # commit of this push (SC-6179 blocked the synapse gmail fix for three weeks on
 # three such markers).
-SKIP_DIRS = {".git", "node_modules", ".venv", "dist", "build", "__pycache__", ".next", ".contracts-checker", ".claude"}
+SKIP_DIRS = {".git", "node_modules", ".venv", "dist", "build", "__pycache__", ".next", ".contracts-checker", ".manifiestos-framework", ".claude"}
 TEXT_SUFFIXES = {
     ".py", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".yaml", ".yml", ".json",
     ".toml", ".sh", ".md", ".sql", ".tf",

@@ -135,6 +135,11 @@ el viejo marcado deprecado. (No hay `CONTRACTS.yaml` en este repo: `duplicados` 
 `scripts/alibaba-key-guard.py` contiene literalmente los patrones que busca (docstring + tupla `PATRONES`) y el
 job saldría rojo contra el detector — medido en DGX-625: 6 hits, todos dentro del propio script.
 
+`check-contracts.py` ignora `.manifiestos-framework` igual que `.contracts-checker` (Orca 4749, INFRA-2317): el
+job `manifests` de `reusable-ci.yml` clona este repo ahí dentro del workspace del consumidor y ejecuta el checker
+con `--repo .`; sin la exclusión, los fixtures del propio checker salían como `[marker-unregistered]` en cualquier
+consumidor con `CONTRACTS.yaml` (k8s-socialmedia#808).
+
 ## 5. Cómo se construye aquí
 
 Una app nueva = `apps/<x>.yaml` (o `infra/<x>.yaml`) con su `Application` **y** una línea en `kustomization.yaml`

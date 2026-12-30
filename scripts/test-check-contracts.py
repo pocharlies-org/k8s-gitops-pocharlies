@@ -559,6 +559,21 @@ def test_ignores_the_checked_out_checker_when_hunting_markers(repo, capsys):
     assert "marker-unregistered" not in capsys.readouterr().out
 
 
+def test_ignores_the_manifests_framework_when_hunting_markers(repo, capsys):
+    """The `manifests` job of reusable-ci checks this repo out into the scanned
+    tree at `.manifiestos-framework/` and runs the checker from there with
+    `--repo .`, so its fixtures looked like unregistered markers of the consumer
+    (k8s-socialmedia#808, INFRA-2317)."""
+    framework = repo / ".manifiestos-framework" / "scripts"
+    framework.mkdir(parents=True)
+    (framework / "test-check-contracts.py").write_text(
+        "// CONTRACT: messaging.invented\n// CONTRACT: vendored.junk\n",
+        encoding="utf-8",
+    )
+    assert check(repo) == 0
+    assert "marker-unregistered" not in capsys.readouterr().out
+
+
 def test_scan_exclude_skips_quoted_markers(repo, capsys):
     """A catalogue of skills quotes other repos' markers in its text (k8s-skills-catalog-pocharlies, SC-3602):
     `scan_exclude` keeps them out of marker-unregistered; outside the excluded path the rule still bites."""
