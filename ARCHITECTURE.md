@@ -9,8 +9,8 @@
 
 | cliente | repositorio / ruta | versión desplegada | cómo se despliega |
 |---|---|---|---|
-| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = f2a8ce0 (medido 2026-10-01) | ArgoCD app `root` (path `.`, `targetRevision: deploy/prod`; verificado 06-10-2026 con `kubectl get application root`) |
-| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard,tests-en-ci}.yml` | se sirven desde **`main`** y se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
+| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = be3a010 (medido 30-12-2026; ArgoCD `root` Synced en ese sha) | ArgoCD app `root` (path `.`, `targetRevision: deploy/prod`; verificado 30-12-2026 con `kubectl get application root`) |
+| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard,tests-en-ci,image-guard}.yml` | se sirven desde **`main`** y se consumen como `@main` o por SHA (`@ac96743b…`, `@61bb96d2…`) | cada repo `k8s-*` los llama |
 
 Un solo «cliente» para el despliegue: ArgoCD. Los consumidores del marco de CI son ~115 repos de la org (vía
 GitHub Actions, no vía ArgoCD).
@@ -212,7 +212,7 @@ kustomize build .
   PostgreSQL 17, make, g++, kustomize, kubeconform y yamllint. Lo que se repita y pese con apt o curl va a la imagen;
   en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` no instala make y g++ si ya
   están, y baja kustomize, kubeconform y yamllint (los tres) si falta uno o cambia su versión.
-- README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
+- README actualizado (Orca 4749, medido 30-12-2026): k3s v1.36.2+k3s1, nodos reales y org `pocharlies-org`. El clúster real es k3s v1.36.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`, `opencode`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
 - `2026-08-14` · postmortem «renombrado y guerras del controlador» (`docs/postmortem-20260814-…md`): dos controladores
@@ -228,6 +228,6 @@ kustomize build .
 - El guard de Alibaba es **CI**: no toca el cluster. La pieza Kyverno (`ClusterPolicy`, DGX-626) vive en
   `k8s-infra-pocharlies/platform/kyverno/policies.yaml` y es la que cubre lo creado a mano.
 
-Última verificación contra el código: 2026-10-01 · f2a8ce0 (`deploy/prod`, SC-1426) y 2026-10-06 · superconjunto
+Última verificación contra el código: 2026-12-30 · be3a010 (`deploy/prod`, Orca 4749: README, root y apps-disabled medidos con `kubectl`), 2026-10-01 · f2a8ce0 (`deploy/prod`, SC-1426) y 2026-10-06 · superconjunto
 DGX-625 sobre `origin/main` (mediciones de ramas por `devops` con `kubectl` + índices de checkout; re-verificar
 tras el merge).
