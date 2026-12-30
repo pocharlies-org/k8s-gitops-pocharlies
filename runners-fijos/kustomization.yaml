@@ -1,0 +1,14 @@
+# Runners de CI fijos en sauvage (INFRA-2080): pods que no se recrean por job.
+# Los despliega infra/runners-fijos.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: arc-runners
+resources:
+  - ligeros.yaml
+  - docker.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: runners-fijos-guion
+    files:
+      - bucle.sh
+      - registro.sh

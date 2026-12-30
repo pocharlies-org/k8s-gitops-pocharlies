@@ -25,7 +25,7 @@ jobs:
       run_docker_build: false
       # `ci-queue` no cuelga del raíz: lo despliega la Application infra/ci-queue-exporter.yaml
       # (path: ci-queue); sin listarlo aquí un error suyo solo salía al sincronizar. INFRA-550.
-      kustomize_paths: ". ci-queue"
+      kustomize_paths: ". ci-queue runners-fijos"
     # INFRA-2089: solo los del aviso, que corre en ARC. Los jobs de GitHub no reciben ninguno.
     secrets:
       OPENCLAW_GITHUB_NOTIFY_URL: ${{ secrets.OPENCLAW_GITHUB_NOTIFY_URL }}

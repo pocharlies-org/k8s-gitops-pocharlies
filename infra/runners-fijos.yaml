@@ -1,0 +1,24 @@
+# Runners de CI fijos en sauvage (INFRA-2080). prune: true: el path solo lleva
+# objetos sin estado y el configMapGenerator deja uno viejo en cada cambio.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: runners-fijos
+  namespace: argocd
+  labels:
+    e-dani.com/tier: infra
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-gitops-pocharlies
+    targetRevision: deploy/prod
+    path: runners-fijos
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - PruneLast=true
