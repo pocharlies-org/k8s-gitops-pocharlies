@@ -4,8 +4,9 @@ kind: Deployment
 metadata:
   name: runner-fijo-ligero
 spec:
-  # 30-12-2026: 16 -> 12. Con 16 habia 11 libres mientras esperaban 9-12 jobs con Docker.
-  replicas: 12
+  # 8 y no 12: el 30-12-2026, con 12 + 12, el relevo de pods y buildkitd (hasta 48 GiB en tmpfs)
+  # llenaron la RAM de sauvage y el nodo paso a NotReady.
+  replicas: 8
   revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate
