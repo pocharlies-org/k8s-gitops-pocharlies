@@ -179,8 +179,8 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   recrean por job: `bucle.sh` ejecuta un job por config JIT de un solo uso, vacia los tmpfs (HOME, `_work`, `/tmp`),
   mata lo que quede y pide otra. ARC crea un pod por job y en sauvage eso cuesta 88-180 s, porque containerd escribe en
   el md3 (HDD) aunque los volumenes vayan en RAM. La clave de la App solo la ve el sidecar `registro`. Lo que un job
-  cambie con sudo fuera de los tmpfs dura hasta que el contenedor se recicla (50 jobs). Ligeras
-  (`arc-k8s-sauvage`, `arc-k8s-light`) y con Docker (`arc-k8s`). La RAM se comparte con `buildkitd-amd64`, que manda: cada
+  cambie con sudo fuera de los tmpfs dura hasta que el contenedor se recicla (50 jobs). 16 ligeras
+  (`arc-k8s-sauvage`, `arc-k8s-light`) y 16 con Docker (`arc-k8s`). La RAM se comparte con `buildkitd-amd64`, que manda: cada
   plaza lee `MemAvailable` del nodo y deja de coger jobs por debajo de 20 GiB + 1 por ordinal; como ultimo recurso cancela
   el job en curso por debajo de 10 + 0,6 por ordinal. En sauvage el kubelet no expulsa por RAM (`evictionHard` sin
   `memory.available`), asi que una PriorityClass no haria este reparto. Los scale sets `arc-k8s-sauvage` y
