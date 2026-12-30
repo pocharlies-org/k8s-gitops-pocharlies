@@ -7,8 +7,8 @@
 
 | cliente | repositorio / ruta | versión desplegada | cómo se despliega |
 |---|---|---|---|
-| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = f2a8ce0 | ArgoCD app `root` (path `.`, `deploy/prod`) |
-| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,deploy-stg,pr-review}.yml` | se consumen como `@main` o por SHA (`@ac96743b…`) | cada repo `k8s-*` los llama |
+| App-of-apps `root` | `kustomization.yaml` raíz → `infra/*.yaml`, `apps/*.yaml`, `legacy/*.yaml`, `bootstrap/app-of-apps.yaml` | `origin/deploy/prod` = be3a010 (medido 30-12-2026; ArgoCD `root` Synced en ese sha) | ArgoCD app `root` (path `.`, `deploy/prod`) |
+| Workflows reutilizables | `.github/workflows/reusable-{ci,release,manifest-release,manifest-pr-release,deploy-stg,pr-review,duplicados,alibaba-key-guard,tests-en-ci,image-guard}.yml` | se sirven desde `main`; los consumidores los fijan por SHA de `main` (`@ac96743b…`, `@61bb96d2…`) | cada repo `k8s-*` los llama |
 
 Un solo «cliente»: ArgoCD.
 
@@ -34,7 +34,7 @@ Un solo «cliente»: ArgoCD.
   metallb 0.15.3, reflector 10.0.65, velero 12.0.1.
 - **Tronco**: **`deploy/prod`**. Además **registra** (sin ser dueño de su código) las Applications de ~40 apps de
   otros repos en `apps/*.yaml` y ~30 en `infra/*.yaml` (observability, traefik, arc, keda, kyverno…). `apps-disabled/`
-  guarda las desactivadas (`shopify-back-in-stock`, `shopify-sync`, `skirmshop-competitor-crawler`).
+  guarda las desactivadas (`pocharlies-webgui`, `shopify-back-in-stock`, `shopify-sync`, `skirmshop-competitor-crawler`).
   Desde INFRA-987 registra también `jev-cdm` (`apps/jev-cdm.yaml`): `k8s-jev-cdm/` de `k8s-ai-pocharlies`
   en `main`, ns `llm`, `prune: false` (el PVC `ollaya-models` guarda los pesos descargados).
   Desde DGX-2548 registra `dsv41-exl3-weights` (`apps/dsv41-exl3-weights.yaml`): `k8s-dsv41-exl3-weights/` de
@@ -129,7 +129,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
 - Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
-- README desfasado (k3s v1.32.5, apunta a la org `pocharlies`): el cluster real es k3s v1.36.
+- README actualizado (Orca 4749): cluster k3s v1.36.2+k3s1 medido el 30-12-2026, nodos reales y org `pocharlies-org`.
 - `infra/observability.yaml`, `infra/infra.yaml`, `traefik-*`, `arc*`, `keda`, `renovate`… tienen su
   Application **aquí** pero su código en otros repos (`k8s-observability`, `k8s-infra`, `dgx-infra`).
 - `2026-08-14` · postmortem «renombrado y guerras del controlador» (`docs/postmortem-20260814-…md`): dos controladores
@@ -206,4 +206,4 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   `--since/--hours` activan `exact=True`, que pide la API de jobs para todos los runs (~1700 llamadas para 48 h).
 - `apps/ai-lab.yaml` (DGX-689): laboratorio de dgx3, FUERA del árbitro de cómputo. Application aparte de `ai` (que lleva los hooks del árbitro): renderiza solo `lab/` de `k8s-ai-pocharlies`, pinneada a un SHA de fusión, sin hooks y con `ignoreDifferences` de `/spec/replicas` solo en `qwen4-lab` (parche de `kustomization.yaml`, DGX-2132: esas réplicas las pone el eje `dgx3_mode`; lo demás del lab solo entra por PR; el panel rechaza el `power` sobre `ai-lab`). `prune: true` en su namespace, que lleva el PV `hf-cache-dgx1-lab-ro` y su PVC (NFS de solo lectura desde dgx1, `Retain`; un prune los retira sin perder datos). Desde DGX-690 `lab/` lleva dos fases: un Job sin GPU de preparación y el Deployment `qwen38-lab` (fase B). Desde DGX-759 (SHA `aa29a9f4`, k8s-ai#135, sobre #134 y #132) arranca con el brazo `hybrid` (el checkpoint FP8 de producción, que la imagen `fc120ece` carga con la edición `FP8_PB_WO` de k8s-ai#129; `replicas: 1`) con KV de 13 GiB, el vigilante de memoria de `serve.sh` cortando con `MemAvailable < 3 GiB` durante 5 lecturas y el MTP de MiaAI (calendario `[[1,4,3],[5,8,1]]`, borrador `greedy`, reducción argmax, vocabulario de 47.172 ids): los pesos del `hybrid` de su copia local en el NVMe de dgx3 (`/srv/ai-lab/models/qwen38fn-mtp-nvidia-fp8-hybrid-7b719225`; ya no por NFS-RDMA desde dgx1, el worker del residente) y la tabla PLE del híbrido ya construida allí por el Job `qwen38-lab-prepare-hybrid`, que sigue leyendo el NFS `hf-cache-dgx1-lab-ro` (INFRA-785), declarado como respaldo; sin guard del SAI (`UPS_GUARD=0`: dgx3 fuera del SAI); la GMU del lab es 0,05 (`--gpu-memory-utilization`), solo la puerta de arranque, que cumple con la cache de la PLE llena (con 0,769 el motor rebotaba al arrancar), sin cambiar el KV ni la memoria real. El primer arranque del `hybrid` con la edición `FP8_PB_WO` no está medido en GPU. Marcha atrás (la única): un PR que devuelve `targetRevision` a `08d44ce8` (el mismo `hybrid` con GMU 0,769) o a `19a0591f` (apagado, `replicas: 0`; no borra nada más). La `source` solo admite `repoURL`, `targetRevision` y `path` (sin `kustomize`). Retirar la carga (Job y Deployment) = PR que vacía `lab/`. Retirar la Application misma = PR que quita `apps/ai-lab.yaml` y su línea en `kustomization.yaml` + poda acotada de `root` sobre `Application/ai-lab` (`operation.sync.prune: true` + `resources`, patrón de §5, precedente `hermes-despliegue poda`): `root` tiene `prune: false` y sin esa poda la Application se queda para siempre. El finalizer arrastra el Pod y el Namespace, no el hostPath `/srv/ai-lab`. Nunca `kubectl delete application`.
 
-Última verificación contra el código: 2026-10-06 · a5698db (origin/deploy/prod)
+Última verificación contra el código: 2026-12-30 · be3a010 (origin/deploy/prod)
