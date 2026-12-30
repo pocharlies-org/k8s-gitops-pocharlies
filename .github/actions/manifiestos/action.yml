@@ -1,6 +1,6 @@
 name: manifiestos
 description: >
-  Lint de YAML, kubeconform y render de kustomize (INFRA-2317). El llamador hace antes el checkout.
+  Lint de YAML, kubeconform, render de kustomize y reglas de contratos (INFRA-2317). El llamador hace antes el checkout.
 
 inputs:
   kustomize_paths:
@@ -223,3 +223,64 @@ runs:
             -output pretty \
             "$out"
         done
+
+    # INFRA-2317: «Contract surface». `!cancelled()`: un fallo del lint no deja el contrato sin mirar. El llamador hace el
+    # checkout con fetch-depth 0. tests/test_reusable_ci_contracts.py exige que diga lo mismo que el job `contracts`.
+    - name: Detect CONTRACTS.yaml
+      id: detect
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        if [ -f CONTRACTS.yaml ]; then
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "present=false" >> "$GITHUB_OUTPUT"
+          echo "No CONTRACTS.yaml; this repo declares no contract surface."
+        fi
+
+    - name: Forbid GitHub runners in private repositories
+      if: ${{ !cancelled() && github.repository_owner == 'pocharlies-org' && toJSON(github.event.repository.private) != 'false' }}
+      env:
+        RUNNER_ENV: ${{ runner.environment }}
+      shell: bash
+      run: python3 "$GITHUB_ACTION_PATH/../../../scripts/private_runners.py" .github/workflows
+
+    - name: Enforce the contract rules
+      if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        checker="$GITHUB_ACTION_PATH/../../../scripts/check-contracts.py"
+        if [ ! -f "$checker" ]; then
+          echo "CONTRACTS.yaml is present but the checker is missing from the action"
+          exit 1
+        fi
+        wheel="$RUNNER_TEMP/pyyaml-6.0.3.whl"
+        yaml_lib="$RUNNER_TEMP/contracts-yaml"
+        curl --retry 3 --retry-all-errors -fsSL \
+          "https://files.pythonhosted.org/packages/71/60/917329f640924b18ff085ab889a11c763e0b573da888e8404ff486657602/pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl" \
+          -o "$wheel"
+        echo "b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d  $wheel" | sha256sum --check --strict
+        mkdir -p "$yaml_lib"
+        python3 -m zipfile -e "$wheel" "$yaml_lib"
+        if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          if ! echo "$PR_BASE_SHA" | grep -Eq '^[0-9a-f]{40}$' || ! echo "$PR_HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Pull request range does not contain full Git commit SHAs"
+            exit 1
+          fi
+          range="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+        elif [ -n "${GITHUB_EVENT_BEFORE:-}" ] && [ "${GITHUB_EVENT_BEFORE}" != "0000000000000000000000000000000000000000" ]; then
+          range="${GITHUB_EVENT_BEFORE}..${GITHUB_SHA}"
+        else
+          range=""
+        fi
+        if [ -n "$range" ]; then
+          PYTHONPATH="$yaml_lib" python3 "$checker" --repo . --range "$range"
+        else
+          # First push of a branch: validate the tree, skip the push rules.
+          PYTHONPATH="$yaml_lib" python3 "$checker" --repo .
+        fi
+      env:
+        GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
