@@ -4,7 +4,7 @@ kind: Deployment
 metadata:
   name: runner-fijo-docker
 spec:
-  replicas: 2
+  replicas: 8
   revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate
