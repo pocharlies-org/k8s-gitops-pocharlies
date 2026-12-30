@@ -813,8 +813,10 @@ spec:
         # a 16. En la primera hora 4 pods de runner quedaron en FailedScheduling
         # por memoria (22:17Z y 22:36Z) con el 91 % pedido; la RAM disponible no
         # bajo del 35 %. Lo que no cabe es la memoria pedida, no la usada.
-        maxRunners: 16
-        minRunners: 16
+        # 2026-12-30 dani · INFRA-2080: 16 -> 12. Canario: 4 plazas pasan a pods
+        # fijos (runners-fijos/), que no se recrean en cada job.
+        maxRunners: 12
+        minRunners: 12
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
         # mundo. Este nodo "no falla, se arrastra" (HDD md3) y un solo job
@@ -974,7 +976,8 @@ spec:
         # pico queda ~25 %, sobre el umbral del 15 % (indicador 2 de
         # INFRA-2070). minRunners 3: los trabajos pesados con dind ya no tienen
         # ubuntu detras y no deben pagar el arranque en frio.
-        maxRunners: 8
+        # 2026-12-30 dani · INFRA-2080: 8 -> 6, 2 plazas a runners-fijos/.
+        maxRunners: 6
         minRunners: 3
         runnerScaleSetName: arc-k8s-sauvage-docker
         scaleSetLabels:

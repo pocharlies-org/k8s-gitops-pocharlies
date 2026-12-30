@@ -69,31 +69,31 @@ class ArcRunnerKs5PlacementTest(unittest.TestCase):
         # la del x86 (pool=dev, PreferNoSchedule) SI se conserva: ese nodo va bien
         self.assertIn("key: pool", runner_tolerations)
 
-    def test_runner_pool_is_0_shared_plus_0_atlantic_plus_16_sauvage_plus_8_docker(self) -> None:
-        """24 plazas (INFRA-2355, 2026-12-29): 0 en arc-k8s (solo x86, sin
-        runners como atlantic), 0 en arc-k8s-atlantic, 16 en
-        arc-k8s-sauvage y 8 en arc-k8s-sauvage-docker (5 antes). Ver los
+    def test_runner_pool_is_0_shared_plus_0_atlantic_plus_12_sauvage_plus_6_docker(self) -> None:
+        """18 plazas de ARC (INFRA-2080, 2026-12-30; 6 mas en runners-fijos/): 0 en arc-k8s (solo x86, sin
+        runners como atlantic), 0 en arc-k8s-atlantic, 12 en
+        arc-k8s-sauvage y 6 en arc-k8s-sauvage-docker. Ver los
         comentarios en infra/arc.yaml."""
         shared, rest = self.shared_values.split("name: arc-k8s-atlantic", 1)
         atlantic, rest = rest.split("name: arc-k8s-sauvage", 1)
         sauvage = rest.split("name: arc-skills-eval", 1)[0]
         # Anclados al fin de linea: "maxRunners: 32" contiene "maxRunners: 3",
         # y un assert de subcadena a secas se auto-contradice con dos digitos.
-        # INFRA-2355 (2026-12-29): 0 + 0 + 16 + 8 = 24.
+        # INFRA-2080 (2026-12-30): 0 + 0 + 12 + 6 = 18.
         self.assertIn("maxRunners: 0\n", shared)
         self.assertIn("minRunners: 0\n", shared)
         self.assertIn("maxRunners: 0\n", atlantic)
         self.assertIn("minRunners: 0\n", atlantic)
-        self.assertIn("maxRunners: 16\n", sauvage)
-        self.assertIn("maxRunners: 8\n", sauvage)
+        self.assertIn("maxRunners: 12\n", sauvage)
+        self.assertIn("maxRunners: 6\n", sauvage)
         self.assertIn("minRunners: 3\n", sauvage)
-        self.assertIn("minRunners: 16\n", sauvage)
+        self.assertIn("minRunners: 12\n", sauvage)
         for stale in ("maxRunners: 32", "maxRunners: 24", "maxRunners: 21", "maxRunners: 15", "maxRunners: 14", "maxRunners: 12", "maxRunners: 8", "maxRunners: 6", "maxRunners: 4", "maxRunners: 3"):
             self.assertNotIn(f"{stale}\n", shared)
         # atlantic y sauvage ya no tienen sus topes de la primera version (8)
         self.assertNotIn("maxRunners: 8\n", atlantic)
         self.assertNotIn("maxRunners: 4\n", atlantic)
-        # solo la ligera: sauvage-docker tiene tope 8 desde INFRA-2355.
+        # solo la ligera.
         ligera = sauvage.split("name: arc-k8s-sauvage-docker", 1)[0]
         self.assertNotIn("maxRunners: 8\n", ligera)
         self.assertNotIn("maxRunners: 3\n", ligera)
