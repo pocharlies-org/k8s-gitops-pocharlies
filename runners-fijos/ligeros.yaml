@@ -4,7 +4,7 @@ kind: Deployment
 metadata:
   name: runner-fijo-ligero
 spec:
-  replicas: 4
+  replicas: 16
   revisionHistoryLimit: 2
   strategy:
     type: RollingUpdate

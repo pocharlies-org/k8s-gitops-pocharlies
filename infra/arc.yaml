@@ -815,8 +815,11 @@ spec:
         # bajo del 35 %. Lo que no cabe es la memoria pedida, no la usada.
         # 2026-12-30 dani · INFRA-2080: 16 -> 12. Canario: 4 plazas pasan a pods
         # fijos (runners-fijos/), que no se recrean en cada job.
-        maxRunners: 12
-        minRunners: 12
+        # 2026-12-30 dani · INFRA-2080: 12 -> 0. Las 16 plazas son pods fijos
+        # (runners-fijos/). Canario: 16 de 16 jobs en verde y 7 s entre jobs; a la
+        # vez aqui habia 1 plaza corriendo y 11 arrancando. Queda a 0 para volver.
+        maxRunners: 0
+        minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage
         # INFRA-1437: A PROPOSITO sin `arc-k8s`, que es lo que pide todo el
         # mundo. Este nodo "no falla, se arrastra" (HDD md3) y un solo job
@@ -977,8 +980,9 @@ spec:
         # INFRA-2070). minRunners 3: los trabajos pesados con dind ya no tienen
         # ubuntu detras y no deben pagar el arranque en frio.
         # 2026-12-30 dani · INFRA-2080: 8 -> 6, 2 plazas a runners-fijos/.
-        maxRunners: 6
-        minRunners: 3
+        # 2026-12-30 dani · INFRA-2080: 6 -> 0, las 8 plazas en runners-fijos/.
+        maxRunners: 0
+        minRunners: 0
         runnerScaleSetName: arc-k8s-sauvage-docker
         scaleSetLabels:
           - arc-k8s
