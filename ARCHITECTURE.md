@@ -61,7 +61,7 @@ El `kustomization.yaml` raíz también difiere entre ramas: el que se aplica es 
 | Release de imágenes | `reusable-release.yml` | ídem | repos con imagen propia |
 | Release de manifiestos | `reusable-manifest-release.yml` (+ `reusable-manifest-pr-release.yml`) | ídem | repos solo-manifiesto |
 | Staging | `reusable-deploy-stg.yml` | ídem | repos con overlay `stg` |
-| Guard de código duplicado | `reusable-duplicados.yml` (lógica en `scripts/duplicados.py`, jscpd) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/duplicados.yml` |
+| Guard de código duplicado | acción `.github/actions/duplicados`, que llama `reusable-duplicados.yml`; igual `tests-en-ci`, `alibaba-key-guard` y el aviso de la review (INFRA-2317) (lógica en `scripts/duplicados.py`, jscpd) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/duplicados.yml` |
 | Guard contra keys directas de Alibaba | `reusable-alibaba-key-guard.yml` (lógica en `scripts/alibaba-key-guard.py`, DGX-619/625) | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/alibaba-key-guard.yml` |
 | Guard de tests fuera de la CI | `reusable-tests-en-ci.yml` (lógica en `scripts/tests_en_ci.py`, INFRA-1654): un test que toca la PR y no ejecuta ningún `run:`, o una lista de tests a mano en un workflow tocado, falla | `.github/workflows/`, `scripts/` | repos cableados vía `templates/ci/tests-en-ci.yml` |
 | Guard de tamaño de imágenes | `reusable-image-guard.yml` (lógica en `scripts/image-guard.py` + `tests/test_image_guard.py`, INFRA-536 C4/INFRA-1298; hadolint y crane como imágenes fijadas por digest, `--platform` siempre; línea base `docs/images/sizes-baseline.json` de `k8s-infra-pocharlies@main` — una entrada con marcador `sin_dato` en `comprimido` se trata como sin línea base: se propone, no falla; secretos opcionales `HARBOR_USER`/`HARBOR_PASSWORD` — el consumidor los pasa y el guard hace login en el registry de la imagen antes de medir con crane, INFRA-1363) | `.github/workflows/`, `scripts/`, `tests/` | repos con imagen propia, llamado fijado por SHA (`pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-image-guard.yml@{sha}`) |
@@ -205,7 +205,7 @@ kustomize build .
 - **Dos ramas, dos verdades** (§1): el documento existía solo en `deploy/prod` y el marco de CI solo en `main`
   (medido 06-10-2026). Un PR a `main` no despliega nada; un merge a `deploy/prod` no publica ningún reusable. Tras
   el merge de este documento, llevarlo también a `deploy/prod` (PR aparte, inocuo para ArgoCD).
-- Esquemas de kubeconform (INFRA-2099): el job `manifests` de `reusable-ci.yml` los guarda con `actions/cache`. Una
+- Esquemas de kubeconform (INFRA-2099): la acción `.github/actions/manifiestos` (job `manifests` de `reusable-ci.yml`, INFRA-2317) los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
 - Herramientas del CI (INFRA-2315): la imagen `homelab/ci-runner` (`dgx-infra/ci/runner/Dockerfile`) trae

@@ -1,0 +1,41 @@
+name: tests-en-ci
+description: >
+  Todo test nuevo corre en la CI (INFRA-2317). El llamador hace antes el checkout con `fetch-depth: 0`.
+
+inputs:
+  patrones:
+    required: false
+    default: ''
+  excluir:
+    required: false
+    default: ''
+  motivo:
+    required: false
+    default: ''
+  completo:
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Tests fuera de la CI
+      env:
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        TEC_PATRONES: ${{ inputs.patrones }}
+        TEC_EXCLUIR: ${{ inputs.excluir }}
+        TEC_MOTIVO: ${{ inputs.motivo }}
+        TEC_COMPLETO: ${{ inputs.completo }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        # PR: su rango. workflow_dispatch: el último commit. `completo`: todo el árbol (base vacía).
+        head="${PR_HEAD_SHA:-$(git rev-parse HEAD)}"
+        base="${PR_BASE_SHA:-$(git rev-parse --verify --quiet HEAD~1 || true)}"
+        [ "$TEC_COMPLETO" = "true" ] && base=""
+        for s in $base $head; do
+          git cat-file -e "${s}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$s"
+        done
+        python3 "$GITHUB_ACTION_PATH/../../../scripts/tests_en_ci.py" --base "$base" --head "$head" --workdir . \
+          --patrones "$TEC_PATRONES" --excluir "$TEC_EXCLUIR" --motivo "$TEC_MOTIVO"

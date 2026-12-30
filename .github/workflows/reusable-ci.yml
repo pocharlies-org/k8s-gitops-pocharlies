@@ -245,8 +245,6 @@ jobs:
     runs-on: ${{ (inputs.runner == 'arc-k8s' || inputs.runner == 'arc-k8s-light') && 'arc-k8s-sauvage' || inputs.runner }}
     if: ${{ inputs.run_kustomize }}
     timeout-minutes: 20
-    env:
-      KUBECONFORM_VERSION: v0.6.7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -254,202 +252,22 @@ jobs:
           # INFRA-2317: las reglas de contratos (abajo) comparan con el commit anterior.
           fetch-depth: 0
 
-      - name: Install verified Python
-        env:
-          PYTHON_VERSION: ${{ inputs.python_version }}
-        run: |
-          set -euo pipefail
-          case "$PYTHON_VERSION" in
-            3.12|3.12.13) version=3.12.13 ;;
-            *) echo "python_version must be the reviewed 3.12 line"; exit 1 ;;
-          esac
-          case "$(uname -m)" in
-            x86_64|amd64) arch=x86_64; expected=5854aa6ec71cad00334d5065633c210b2e7feb40956767a59a91791cadcf0b79 ;;
-            aarch64|arm64) arch=aarch64; expected=f226576b91491ffa5739aa85726521e9031f4d87f80627d64ed348ac77cb31e9 ;;
-            *) echo "Unsupported Python runner architecture: $(uname -m)"; exit 1 ;;
-          esac
-          archive="$RUNNER_TEMP/cpython-${version}-${arch}.tar.gz"
-          curl --retry 3 --retry-all-errors -fsSL \
-            "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-${version}%2B20260718-${arch}-unknown-linux-gnu-install_only_stripped.tar.gz" \
-            -o "$archive"
-          echo "${expected}  ${archive}" | sha256sum --check --strict
-          tar xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/python/bin/python3" --version
-
-      - name: Install YAML and Kubernetes tools
-        run: |
-          set -euo pipefail
-
-          # INFRA-2315: la imagen ci-runner ya las trae; si falta una o cambia la versión, se bajan.
-          if [ "$(kustomize version 2>/dev/null)" = v5.5.0 ] \
-            && [ "$(kubeconform -v 2>/dev/null)" = "$KUBECONFORM_VERSION" ] \
-            && [ "$(yamllint --version 2>/dev/null)" = 'yamllint 1.37.1' ]; then
-            # Por su ejecutable: el Python verificado del PATH no ve los paquetes del de la imagen.
-            echo "YAMLLINT=yamllint" >> "$GITHUB_ENV"
-            echo "Herramientas ya presentes en la imagen del runner."
-            exit 0
-          fi
-
-          mkdir -p "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-          download_file() {
-            url="$1"
-            output="$2"
-            for attempt in 1 2 3 4 5; do
-              if curl -fsSL \
-                --connect-timeout 20 \
-                --max-time 180 \
-                --retry 3 \
-                --retry-all-errors \
-                --retry-delay 2 \
-                -o "$output" \
-                "$url"; then
-                return 0
-              fi
-              sleep "$((attempt * 2))"
-            done
-            echo "Failed to download $url"
-            return 1
-          }
-
-          yaml_lib="$RUNNER_TEMP/yamllint-libs"
-          mkdir -p "$yaml_lib"
-          download_file \
-            "https://files.pythonhosted.org/packages/71/60/917329f640924b18ff085ab889a11c763e0b573da888e8404ff486657602/pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl" \
-            "$RUNNER_TEMP/pyyaml.whl"
-          echo "b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d  $RUNNER_TEMP/pyyaml.whl" | sha256sum --check --strict
-          download_file \
-            "https://files.pythonhosted.org/packages/cc/20/ff623b09d963f88bfde16306a54e12ee5ea43e9b597108672ff3a408aad6/pathspec-0.12.1-py3-none-any.whl" \
-            "$RUNNER_TEMP/pathspec.whl"
-          echo "a0d503e138a4c123b27490a4f7beda6a01c6f288df0e4a8b79c7eb0dc7b4cc08  $RUNNER_TEMP/pathspec.whl" | sha256sum --check --strict
-          download_file \
-            "https://files.pythonhosted.org/packages/dd/b9/be7a4cfdf47e03785f657f94daea8123e838d817be76c684298305bd789f/yamllint-1.37.1-py3-none-any.whl" \
-            "$RUNNER_TEMP/yamllint.whl"
-          echo "364f0d79e81409f591e323725e6a9f4504c8699ddf2d7263d8d2b539cd66a583  $RUNNER_TEMP/yamllint.whl" | sha256sum --check --strict
-          for wheel in "$RUNNER_TEMP/pyyaml.whl" "$RUNNER_TEMP/pathspec.whl" "$RUNNER_TEMP/yamllint.whl"; do
-            python3 -m zipfile -e "$wheel" "$yaml_lib"
-          done
-          echo "PYTHONPATH=$yaml_lib" >> "$GITHUB_ENV"
-
-          KUSTOMIZE_VERSION=v5.5.0
-          KUSTOMIZE_TGZ="$RUNNER_TEMP/kustomize.tar.gz"
-          download_file \
-            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
-            "$KUSTOMIZE_TGZ"
-          echo "6703a3a70a0c47cf0b37694030b54f1175a9dfeb17b3818b623ed58b9dbc2a77  $KUSTOMIZE_TGZ" \
-            | sha256sum --check --strict
-          tar xzf "$KUSTOMIZE_TGZ" -C "$RUNNER_TEMP/bin" kustomize
-
-          KUBECONFORM_TGZ="$RUNNER_TEMP/kubeconform.tar.gz"
-          download_file \
-            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            "$KUBECONFORM_TGZ"
-          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  $KUBECONFORM_TGZ" \
-            | sha256sum --check --strict
-          tar xzf "$KUBECONFORM_TGZ" -C "$RUNNER_TEMP/bin" kubeconform
-
-      - name: YAML lint
-        run: |
-          set -euo pipefail
-          mapfile -d '' yaml_files < <(
-            find . -type f \( -name '*.yaml' -o -name '*.yml' \) \
-              -not -path './.git/*' \
-              -not -path './docs/audit-*/*' \
-              -not -path './templates/*' \
-              -print0 | sort -z
-          )
-
-          if [ "${#yaml_files[@]}" -eq 0 ]; then
-            echo "No YAML files found"
-            exit 0
-          fi
-
-          ${YAMLLINT:-python3 -m yamllint} -d '{extends: relaxed, rules: {line-length: {max: 220}}}' "${yaml_files[@]}"
-
-      # INFRA-2099: sin caché, cada run baja los esquemas y un fallo de red lo pone rojo.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # INFRA-2317: los pasos viven en la accion `manifiestos`, que tambien usan los jobs `comprobaciones` de los repos.
+      - name: Check out the manifests framework
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          path: ${{ runner.temp }}/kubeconform-cache
-          # Una caché no se reescribe: clave nueva por run, se parte de la última y así entran los tipos nuevos.
-          key: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0-${{ github.run_id }}-${{ github.run_attempt }}
-          # El guion final importa: sin él gana la caché exacta de la clave vieja, no la más reciente.
-          restore-keys: kubeconform-schemas-${{ env.KUBECONFORM_VERSION }}-k8s-1.32.0-
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          token: ${{ github.token }}
+          persist-credentials: false
+          path: .manifiestos-framework
 
-      - name: kubeconform raw manifests
-        run: |
-          set -euo pipefail
-          manifests=()
-          while IFS= read -r -d '' file; do
-            case "$file" in
-              ./.git/*|./docs/audit-*/*|./templates/*|*/overlays/*/patch*.yaml|*/overlays/*/patch*.yml) continue ;;
-            esac
-            if grep -q '^apiVersion:' "$file"; then
-              manifests+=("$file")
-            fi
-          done < <(find . -type f \( -name '*.yaml' -o -name '*.yml' \) -print0 | sort -z)
-
-          if [ "${#manifests[@]}" -eq 0 ]; then
-            echo "No Kubernetes manifests found"
-            exit 0
-          fi
-
-          mkdir -p "$RUNNER_TEMP/kubeconform-cache"
-          kubeconform \
-            -cache "$RUNNER_TEMP/kubeconform-cache" \
-            -kubernetes-version 1.32.0 \
-            -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            -ignore-missing-schemas \
-            -skip IngressRoute,ClusterExternalSecret \
-            -summary \
-            -output pretty \
-            "${manifests[@]}"
-
-      - name: Configure git auth for private kustomize bases
-        env:
-          FRAMEWORK_REPO_TOKEN: ${{ secrets.FRAMEWORK_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -n "${FRAMEWORK_REPO_TOKEN:-}" ]; then
-            git config --global \
-              url."https://x-access-token:${FRAMEWORK_REPO_TOKEN}@github.com/".insteadOf \
-              "https://github.com/"
-            echo "HTTPS token configured for private kustomize bases."
-          else
-            echo "No FRAMEWORK_REPO_TOKEN secret; assuming public bases."
-          fi
-
-      - name: Render kustomize overlays
-        env:
-          KUSTOMIZE_PATHS: ${{ inputs.kustomize_paths }}
-        run: |
-          set -euo pipefail
-          if ! echo "$KUSTOMIZE_PATHS" | grep -Eq '^[A-Za-z0-9_./ -]+$' || echo "$KUSTOMIZE_PATHS" | grep -Eq '(^|[ /])\.\.([ /]|$)'; then
-            echo "kustomize_paths contains an unsafe path"
-            exit 1
-          fi
-          for path in $KUSTOMIZE_PATHS; do
-            if [ ! -f "$path/kustomization.yaml" ] && [ ! -f "$path/kustomization.yml" ]; then
-              echo "Skipping missing kustomization: $path"
-              continue
-            fi
-
-            out="$RUNNER_TEMP/$(echo "$path" | tr '/ ' '__').yaml"
-            kustomize build "$path" > "$out"
-            mkdir -p "$RUNNER_TEMP/kubeconform-cache"
-            kubeconform \
-              -cache "$RUNNER_TEMP/kubeconform-cache" \
-              -kubernetes-version 1.32.0 \
-              -schema-location default \
-              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-              -ignore-missing-schemas \
-              -skip IngressRoute,ClusterExternalSecret \
-              -summary \
-              -output pretty \
-              "$out"
-          done
+      - name: Validate manifests
+        uses: ./.manifiestos-framework/.github/actions/manifiestos
+        with:
+          kustomize_paths: ${{ inputs.kustomize_paths }}
+          python_version: ${{ inputs.python_version }}
+          framework_repo_token: ${{ secrets.FRAMEWORK_REPO_TOKEN }}
 
       # INFRA-2317: «Contract surface» va aquí, sin gastar otro runner; el job `contracts` solo corre cuando `manifests` no
       # corre. Los pasos son los suyos, con `!cancelled()`: un fallo del lint no deja el contrato sin mirar.

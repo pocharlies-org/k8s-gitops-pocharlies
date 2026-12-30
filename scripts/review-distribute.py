@@ -15,7 +15,8 @@ Writes, in this order and always (contract `pr_review.v1`, schemas/pr_review.v1.
   4 <out-dir>/distribute.json — what each step did (state ok|sin_clave|degradado|
     rechazado|dry_run and the HTTP status); scripts/review-health.py counts it
   5 <out-dir>/notify.txt — plain text for humans. This script never calls
-    Telegram: the existing `avisar` job sends the file.
+    Telegram: the `Aviso en Telegram` step of `reusable-pr-review.yml`
+    (action `.github/actions/aviso-review`) sends the file.
 
 With `--findings <contract-findings.json>` (written by scripts/review-context.py)
 it also publishes each contract finding as an INLINE review comment through the

@@ -25,7 +25,7 @@ spec = importlib.util.spec_from_file_location("llm_review", ROOT / ".github/acti
 review = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(review)
 JOBS = CUERPO["jobs"]
-# los jobs que SON un motor (o su validacion); `avisar` solo notifica el resultado de uno de ellos
+# los jobs que SON un motor (o su validacion)
 MOTORES = ("revisar_pr_agent", "revisar_pr_juez", "evaluar_juez", "motor_invalido")
 
 
@@ -172,10 +172,15 @@ class TestJuezAislado(unittest.TestCase):
                         if re.search(r"secrets\.(JIRA|LITELLM)", str(p.get("env", "")))]
         self.assertEqual(con_secretos, ["Review"])
 
-    def test_avisar_conoce_el_job_del_juez(self):
-        avisar = JOBS["avisar"]
-        self.assertIn("revisar_pr_juez", avisar["needs"])
-        self.assertIn("needs.revisar_pr_juez.result", str(avisar["if"]))
+    def test_cada_motor_avisa_en_su_ultimo_paso(self):
+        # INFRA-2317: el aviso no es otro trabajo; un push que adelanta (cancelled) o un fork no avisan, y no tumba la review.
+        for job, fuente in (("revisar_pr_agent", "estado"), ("revisar_pr_juez", "revisar")):
+            paso = JOBS[job]["steps"][-1]
+            self.assertEqual(paso["uses"], "./.llm-review-framework/.github/actions/aviso-review", job)
+            self.assertTrue(paso["continue-on-error"], job)
+            self.assertIn("!cancelled() && inputs.notificar && steps.guarda.outputs.fork != 'true'", paso["if"], job)
+            self.assertIn(f"steps.{fuente}.outputs.veredicto", paso["with"]["veredicto"], job)
+        self.assertNotIn("avisar", JOBS)
 
 
 def _filas(nombre: str) -> list[list[str]]:

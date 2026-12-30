@@ -42,7 +42,7 @@ class PrivateRunnersTest(unittest.TestCase):
 
     def test_house_rule_requires_the_guard(self) -> None:
         cases = {
-            "private_runners.py .github/workflows": ("true", "does not run the private-repo runner guard"),
+            "uses: ./.duplicados-framework/.github/actions/duplicados": ("run: true", "does not run the private-repo runner guard"),
             "default: arc-k8s": ("default: ubuntu-latest", "hard-codes a GitHub-hosted runner"),
         }
         for old, (new, message) in cases.items():
