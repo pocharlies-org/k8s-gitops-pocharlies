@@ -180,7 +180,7 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   mata lo que quede y pide otra. ARC crea un pod por job y en sauvage eso cuesta 88-180 s, porque containerd escribe en
   el md3 (HDD) aunque los volumenes vayan en RAM. La clave de la App solo la ve el sidecar `registro`. Lo que un job
   cambie con sudo fuera de los tmpfs dura hasta que el contenedor se recicla (50 jobs). Son las 24
-  plazas: 16 ligeras (`arc-k8s-sauvage`, `arc-k8s-light`) y 8 con Docker (`arc-k8s`). Los scale sets `arc-k8s-sauvage` y
+  plazas: 12 ligeras (`arc-k8s-sauvage`, `arc-k8s-light`) y 12 con Docker (`arc-k8s`). Los scale sets `arc-k8s-sauvage` y
   `-docker` quedan a 0 y sus cifras de abajo son historia; para volver, sus topes y un `replicas: 0` aqui.
   Las metricas `gha_*` de ARC no los cuentan.
 - `arc-k8s-sauvage-docker` (2026-12-26, INFRA-2134): segundo sitio CON Docker de `runs-on: arc-k8s`, fuera de ubuntu;
