@@ -6,16 +6,9 @@ namespace: arc-runners
 resources:
   - ligeros.yaml
   - docker.yaml
-  # Se retiran cuando su relevo termine.
-  - viejo-ligeros.yaml
-  - viejo-docker.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: runner-fijo-guion
     files:
       - bucle.sh
-      - registro.sh
-  - name: runners-fijos-guion
-    files:
-      - bucle.sh=viejo-bucle.sh
       - registro.sh
