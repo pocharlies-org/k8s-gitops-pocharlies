@@ -208,6 +208,7 @@ kustomize build .
 - Esquemas de kubeconform (INFRA-2099): la acción `.github/actions/manifiestos` (job `manifests` de `reusable-ci.yml`, INFRA-2317) los guarda con `actions/cache`. Una
   caché no se reescribe, así que cada run guarda una clave nueva y restaura la última (`restore-keys`): con una clave
   fija, los tipos que no sembró el primer run se bajaban de la red siempre.
+  La versión de esquemas sigue al clúster vivo: `-kubernetes-version 1.36.2` (k3s v1.36.2+k3s1, medido 30-12-2026; antes 1.32.0; Orca 4749).
 - Herramientas del CI (INFRA-2315): la imagen `homelab/ci-runner` (`dgx-infra/ci/runner/Dockerfile`) trae
   PostgreSQL 17, make, g++, kustomize, kubeconform y yamllint. Lo que se repita y pese con apt o curl va a la imagen;
   en sauvage (HDD) instalarlo en cada job cuesta minutos. `reusable-ci.yml` no instala make y g++ si ya
