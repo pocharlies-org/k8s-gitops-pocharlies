@@ -2238,7 +2238,11 @@ spec:
     # INFRA-2313: 61aea061 = k8s-ai #505 sobre e081fee0: los hooks de la sync de `ai` ya no tocan Whisper (vive en la RTX,
     # fuera de los Sparks). Sync de `ai` pendiente de Dani (gesto manual, DGX-2403).
     # ROLLBACK de esto: targetRevision e081fee0b31e64d2cf45c1f0a607ef2d2ebd9023.
-    targetRevision: 61aea061f9d9e072b0491a742ec5b3ae13dc2a59
+    # DGX-2548: 97174082 = k8s-ai #518 sobre 61aea061 (y f05bc79, INFRA-2313 #513): el render de `ai` deja de declarar
+    # qwen38-flash (Deployment, Services, Jobs, RBAC y 19 ConfigMaps con `$patch: delete`). Efecto de la sync: el prune
+    # borra los objetos qwen38 del namespace `llm`; ningún otro recurso cambia. Sync manual de `ai` (prune: false).
+    # ROLLBACK de esto: targetRevision 61aea061f9d9e072b0491a742ec5b3ae13dc2a59.
+    targetRevision: 97174082fc4a7967844211cb134360249d822885
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
