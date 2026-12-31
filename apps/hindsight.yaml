@@ -3,7 +3,7 @@
 #   fuente 1 = chart upstream ghcr.io/vectorize-io/charts/hindsight (fijado), values de la fuente 2.
 #   fuente 2 = pocharlies-org/k8s-hindsight-pocharlies: `$values` (k8s/values.yaml, fuera de `path`)
 #              y k8s/platform (ExternalSecret Connect y NetworkPolicy).
-# La base `hindsight` y su rol viven en k8s-infra-pocharlies (databases/postgres-shared).
+# Su Postgres va en otra Application: apps/hindsight-postgres.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
