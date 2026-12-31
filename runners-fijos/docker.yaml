@@ -42,7 +42,8 @@ spec:
           securityContext: {privileged: true}
           resources:
             requests: {cpu: "50m", memory: "512Mi", ephemeral-storage: "1Gi"}
-            limits: {cpu: "2", memory: "16Gi", ephemeral-storage: "40Gi"}
+            # INFRA-2485: 30Gi = docker-data 24Gi en tmpfs + ~6Gi de dockerd/buildkit.
+            limits: {cpu: "2", memory: "30Gi", ephemeral-storage: "40Gi"}
           startupProbe:
             exec: {command: ["docker", "info"]}
             periodSeconds: 5
@@ -104,6 +105,9 @@ spec:
         - {name: diag, emptyDir: {medium: Memory, sizeLimit: 64Mi}}
         - {name: work, emptyDir: {medium: Memory, sizeLimit: 8Gi}}
         - {name: tmp, emptyDir: {medium: Memory, sizeLimit: 4Gi}}
-        - {name: docker-data, emptyDir: {medium: Memory, sizeLimit: 10Gi}}
+        # INFRA-2485: con 10Gi, el release de 10 imagenes (--load + cache de
+        # buildkit) llenaba el tmpfs tras 7 (~1,4Gi/imagen): ENOSPC en
+        # /var/lib/docker en el intento 2 y cierre de docker.sock en el 3.
+        - {name: docker-data, emptyDir: {medium: Memory, sizeLimit: 24Gi}}
         - {name: dind-sock, emptyDir: {medium: Memory, sizeLimit: 16Mi}}
         - {name: dind-externals, emptyDir: {medium: Memory, sizeLimit: 2Gi}}
