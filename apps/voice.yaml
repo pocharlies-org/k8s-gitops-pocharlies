@@ -14,7 +14,7 @@ spec:
     # Rama, no SHA (DGX-366, 24-09-2026): el servicio de voz (gateway omnivoice-audio,
     # TTS omnivoice-tts-nvfp4, STT stt-turbo, Services y la clave del fallback Alibaba)
     # itera sin repinear el SHA de `ai`, que pertenece a los experimentos del LLM.
-    # Mismo patron que `bge` (SC-315). Los PVC, su Job y la PriorityClass `preemptible`
+    # Los PVC, su Job y la PriorityClass `preemptible`
     # se quedan en `ai` (ver k8s-ai voice/kustomization.yaml).
     targetRevision: main
     path: voice

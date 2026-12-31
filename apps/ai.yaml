@@ -2286,32 +2286,12 @@ spec:
     # its replica drift healed.
     - group: apps
       kind: Deployment
-      name: bge-m3-embedding
-      namespace: llm
-      jsonPointers: ["/spec/replicas"]
-    - group: apps
-      kind: Deployment
       name: qwen3-embedding-4b-nvfp4-dgx2
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     - group: apps
       kind: Deployment
-      name: bge-m3-embedding-cpu
-      namespace: llm
-      jsonPointers: ["/spec/replicas"]
-    - group: apps
-      kind: Deployment
-      name: bge-reranker
-      namespace: llm
-      jsonPointers: ["/spec/replicas"]
-    - group: apps
-      kind: Deployment
       name: qwen3-reranker-4b-nvfp4-dgx2
-      namespace: llm
-      jsonPointers: ["/spec/replicas"]
-    - group: apps
-      kind: Deployment
-      name: bge-reranker-cpu
       namespace: llm
       jsonPointers: ["/spec/replicas"]
     # 13-08 F1: identidad nueva del mismo fallback (regla: en el raiz Y aqui).
