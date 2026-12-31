@@ -53,7 +53,6 @@ resources:
   - apps/ai.yaml
   - apps/ai-lab.yaml
   - apps/bambulab.yaml
-  - apps/bge.yaml
   - apps/jev-cdm.yaml
   - apps/dsv41-exl3-build.yaml
   - apps/dsv41-exl3-weights.yaml
@@ -136,7 +135,7 @@ resources:
   # SC-2958·D7: token del notificador synapse (forma Connect, Merge sobre el mismo Secret).
   - argocd/notifications-synapse-externalsecret.yaml
   - argocd/repo-creds-dashboard-ro-externalsecret.yaml
-  # SC-7272: get/patch de las Applications ai y voice, y bge, para el anotador de la pausa (compute_mode.py).
+  # SC-7272: get/patch de las Applications ai y voice para el anotador de la pausa (compute_mode.py).
   - argocd/dgx-dashboard-compute-paused-rbac.yaml
 patches:
   - target:
@@ -198,7 +197,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(ai|ai-lab|bge|buildkit|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+      name: ^(ai|ai-lab|buildkit|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
     patch: |-
       - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
       - {op: remove, path: /spec/ignoreDifferences/2}
@@ -487,12 +486,6 @@ patches:
       - op: add
         path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: qwen38-flash-next-worker-dgx3 }
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *compute-replicas, name: bge-m3-embedding }
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *compute-replicas, name: bge-reranker }
       # 13-08 F1 (nombres por variante): las nuevas identidades de los mismos
       # residentes. Las viejas se retiran del cluster en el contract de F1.4 y
       # de esta lista en el cleanup posterior.
@@ -555,12 +548,6 @@ patches:
       # apps/ai.yaml or ArgoCD self-heal immediately scales them back to zero.
       - op: add
         path: /spec/ignoreDifferences/-
-        value: { <<: *compute-replicas, name: bge-m3-embedding-cpu }
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *compute-replicas, name: bge-reranker-cpu }
-      - op: add
-        path: /spec/ignoreDifferences/-
         value: { <<: *compute-replicas, name: omnivoice-tts-cpu }
       # Co-residente de DGX2 para agentes (qwen3-coder / coder en LiteLLM). Se
       # declara a replicas 0 en git y se levanta A MANO cuando se va a usar, igual
@@ -577,58 +564,7 @@ patches:
           namespace: llm
           jsonPointers:
             - /spec/replicas
-      # gpu_arbiter pauses these BGE-dgx2 ScaledObjects (autoscaling.keda.sh/paused-replicas=0)
-      # to evict the preemptible embedder/reranker off the GB10 while ComfyUI/Trellis run,
-      # and removes the annotation on release. selfHeal must NOT revert it mid-job.
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value:
-          group: keda.sh
-          kind: ScaledObject
-          name: keda-bge-embedding-gpu-dgx2
-          namespace: llm
-          jsonPointers:
-            - /metadata/annotations/autoscaling.keda.sh~1paused-replicas
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value:
-          group: keda.sh
-          kind: ScaledObject
-          name: keda-bge-reranker-gpu-dgx2
-          namespace: llm
-          jsonPointers:
-            - /metadata/annotations/autoscaling.keda.sh~1paused-replicas
-  # SC-315: la Application `bge` (ruta BGE extraida de `ai`) sufre el mismo
-  # blanket patch de arriba que REPLAZA /spec/ignoreDifferences, asi que sus 6
-  # entradas de replicas las re-aade este parche dirigido, igual que `ai`. Sin
-  # esto selfHeal revertiria cada `kubectl scale` de compute_mode.py (el selector
-  # del dashboard) en segundos. Los 6 nombres aunque `bge-reranker` (GPU) no
-  # exista hoy como Deployment: ignoreDifferences sobre un Deployment ausente es
-  # un no-op, y coincide con la lista de `ai`.
-  - target:
-      group: argoproj.io
-      version: v1alpha1
-      kind: Application
-      name: bge
-    patch: |-
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: &bge-replicas
-          group: apps
-          kind: Deployment
-          name: bge-m3-embedding
-          namespace: llm
-          jsonPointers: [/spec/replicas]
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *bge-replicas, name: bge-m3-embedding-cpu }
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *bge-replicas, name: bge-reranker }
-      - op: add
-        path: /spec/ignoreDifferences/-
-        value: { <<: *bge-replicas, name: bge-reranker-cpu }
-  # DGX-366 (24-09-2026): la app `voice` (servicio de voz fuera de `ai`). Igual que `bge`:
+  # DGX-366 (24-09-2026): la app `voice` (servicio de voz fuera de `ai`):
   # el blanket patch REEMPLAZA /spec/ignoreDifferences, asi que se re-anaden las replicas
   # que posee compute_mode.py (nvfp4, stt-parakeet; las de stt-turbo las pone git, INFRA-2313), la de omnivoice-tts-cpu
   # (apagado) y la de omnivoice-tts-trained (SC-2651: en 0 fuera de la ventana creative de
