@@ -67,7 +67,10 @@ spec:
             - {name: HOME, value: /ram/home}
             - {name: PIP_CACHE_DIR, value: /tmp/pip-cache}
             - {name: PLAYWRIGHT_BROWSERS_PATH, value: /home/runner/.cache/ms-playwright}
-            - {name: npm_config_cache, value: /home/runner/.npm}
+            # INFRA-2480: /home/runner/.npm caia en el overlay (md3) y actions/setup-node
+            # hacia tar de esa cache en cada job (9-10 GB/h de md3 el 30-12 22-23Z, 80-100 %
+            # del IO de los runners). HOME (/ram/home) es tmpfs y se limpia en cada turno.
+            - {name: npm_config_cache, value: /ram/home/.npm}
             - {name: DOCKER_HOST, value: "unix:///var/run/docker.sock"}
           resources:
             requests: {cpu: "100m", memory: "512Mi", ephemeral-storage: "2Gi"}
