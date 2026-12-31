@@ -27,6 +27,40 @@ hay() {
   while read -r k v _; do [ "$k" = MemAvailable: ] && libre=$((v*10/1048576)); done < "$MEMINFO"
   [ "$libre" -ge $(($1*10 + PLAZA*$2)) ]
 }
+# INFRA-2480: freno por IO y carga antes de pedir el turno. El 30-12-2026 sauvage
+# cayo tres veces con load 118-151,8 sobre 48 cores y md3 al 100 % (await 200-400 ms),
+# con 32 runners fijos a la vez: los jobs nuevos se apilan sobre un nodo ya atascado.
+# PSI io full avg10 (host, no namespaced; /proc/loadavg tambien es del host) y load1
+# en decimas; umbral de la plaza 0 y cuanto se recorta por plaza (las ultimas ceden
+# primero, igual que con la RAM). Al pausar por un umbral se espera al de VUELVE,
+# mas estricto, para no oscilar. Si el fichero no es legible no se frena.
+PRESION_IO="${PRESION_IO:-/proc/pressure/io}"
+CARGA="${CARGA:-/proc/loadavg}"
+COGE_IO="100 4"       # full avg10 <= 10,0 % (plaza 0); plaza 15 <= 4,0 %
+VUELVE_IO="60 2"      # tras pausar: <= 6,0 % (plaza 0); plaza 15 <= 3,0 %
+COGE_CARGA="960 20"   # load1 <= 96,0 (2x 48 cores, plaza 0); plaza 15 <= 66,0
+VUELVE_CARGA="700 10" # tras pausar: <= 70,0 (plaza 0); plaza 15 <= 55,0
+diez() { # "4.33" o "118.20" -> decimas sin coma ("43", "1182")
+  local a=${1%%.*} b=${1#*.}; b="${b}00"; b=${b:0:1}
+  echo $((10#$a * 10 + 10#$b))
+}
+psi_io() {
+  local k v _ n=0
+  [ -r "$PRESION_IO" ] || { echo 0; return; }
+  while read -r k v _; do [ "$k" = full ] && n=$(diez "${v#avg10=}"); done < "$PRESION_IO"
+  echo "$n"
+}
+carga1() {
+  local v _
+  [ -r "$CARGA" ] || { echo 0; return; }
+  read -r v _ < "$CARGA"
+  diez "$v"
+}
+respira() { # respira "<base paso psi>" "<base paso carga>": 0 si esta dentro
+  local pb pt cb ct
+  read -r pb pt <<<"$1"; read -r cb ct <<<"$2"
+  [ "$(psi_io)" -le $((pb - PLAZA*pt)) ] && [ "$(carga1)" -le $((cb - PLAZA*ct)) ]
+}
 avisado=
 vigila() {
   if pgrep -x Runner.Worker >/dev/null; then
@@ -74,6 +108,13 @@ while [ "$fin" -eq 0 ] && [ "$n" -lt "$MAX_JOBS" ]; do
     until hay $VUELVE || [ "$fin" -eq 1 ]; do sleep 2; done
     [ "$fin" -eq 1 ] && break
     echo "$(date -u +%FT%TZ) fin de la pausa"
+  fi
+  if ! respira "$COGE_IO" "$COGE_CARGA"; then
+    pi=$(psi_io); ca=$(carga1)
+    echo "$(date -u +%FT%TZ) pausa por IO/carga: psi_full=$((pi/10)).$((pi%10))% load1=$((ca/10)).$((ca%10))"
+    until respira "$VUELVE_IO" "$VUELVE_CARGA" || [ "$fin" -eq 1 ]; do sleep 2; done
+    [ "$fin" -eq 1 ] && break
+    echo "$(date -u +%FT%TZ) fin de la pausa por IO/carga"
   fi
   t1=$(date +%s%3N); : > /jit/pide
   while [ ! -s /jit/config ] && [ "$fin" -eq 0 ]; do sleep 0.2; done

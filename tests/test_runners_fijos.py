@@ -78,8 +78,17 @@ class RunnersFijosTest(unittest.TestCase):
     def test_con_poca_ram_ceden_antes_las_ultimas_plazas(self):
         guion = (DIR / "bucle.sh").read_text(encoding="utf-8")
         trozo = guion[guion.index('MEMINFO="') : guion.index("avisado=\n")]
-        umbral = dict(re.findall(r'^(COGE|VUELVE|CORTA)="(\d+ \d+)"', trozo, re.M))
-        self.assertEqual(set(umbral), {"COGE", "VUELVE", "CORTA"})
+        umbral = dict(
+            re.findall(
+                r'^(COGE|VUELVE|CORTA|COGE_IO|VUELVE_IO|COGE_CARGA|VUELVE_CARGA)="(\d+ \d+)"',
+                trozo,
+                re.M,
+            )
+        )
+        self.assertEqual(
+            set(umbral),
+            {"COGE", "VUELVE", "CORTA", "COGE_IO", "VUELVE_IO", "COGE_CARGA", "VUELVE_CARGA"},
+        )
 
         def hay(gib, plaza, cual):
             with tempfile.NamedTemporaryFile("w", suffix="meminfo") as f:
@@ -96,6 +105,59 @@ class RunnersFijosTest(unittest.TestCase):
         for p in (0, 15):  # vuelve con mas RAM de la que hace falta para seguir: no oscila
             self.assertFalse(hay(22 + p, p, "VUELVE"))
             self.assertTrue(hay(22 + p, p, "COGE"))
+
+    def test_npm_cache_en_ram(self):
+        # INFRA-2480: la cache de npm estaba en el overlay (/home/runner/.npm, md3) y
+        # actions/setup-node hacia tar de ella en cada job. HOME (/ram/home) es tmpfs.
+        for fichero, _ in self.PARES:
+            runner = deployment(fichero)["spec"]["template"]["spec"]["containers"][0]
+            env = {e["name"]: e.get("value") for e in runner["env"]}
+            with self.subTest(fichero=fichero):
+                self.assertEqual(env["npm_config_cache"], "/ram/home/.npm")
+                self.assertEqual(env["HOME"], "/ram/home")
+                self.assertTrue(any(m["mountPath"] == "/ram/home" for m in runner["volumeMounts"]))
+
+    def test_freno_por_io_y_carga_cede_antes_en_las_ultimas_plazas(self):
+        guion = (DIR / "bucle.sh").read_text(encoding="utf-8")
+        trozo = guion[guion.index('MEMINFO="') : guion.index("avisado=\n")]
+
+        def respira(psi, carga, plaza, cual='respira "$COGE_IO" "$COGE_CARGA"'):
+            with tempfile.NamedTemporaryFile("w", suffix="psi") as p, tempfile.NamedTemporaryFile(
+                "w", suffix="loadavg"
+            ) as c:
+                p.write(
+                    "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+                    f"full avg10={psi} avg60=0.00 avg300=0.00 total=0\n"
+                )
+                p.flush()
+                c.write(f"{carga} 20.00 20.00 1/1000 12345\n")
+                c.flush()
+                env = {
+                    **os.environ,
+                    "MEMINFO": "/dev/null",
+                    "PRESION_IO": p.name,
+                    "CARGA": c.name,
+                    "HOSTNAME": f"runner-fijo-ligero-{plaza}",
+                }
+                return subprocess.run(["bash", "-c", f"{trozo}\n{cual}"], env=env, check=False).returncode == 0
+
+        # Límites de COGE: plaza 0 psi<=10,0 % y load1<=96,0; plaza 15 psi<=4,0 % y load1<=66,0.
+        self.assertTrue(respira("9.9", "95.9", 0))
+        self.assertFalse(respira("10.1", "20.0", 0))
+        self.assertFalse(respira("0.0", "96.1", 0))
+        self.assertTrue(respira("3.9", "65.9", 15))
+        self.assertFalse(respira("4.1", "20.0", 15))
+        self.assertFalse(respira("0.0", "66.1", 15))
+        # Tras pausar se exige VUELVE (más estricto): plaza 0 psi<=6,0 y load1<=70,0.
+        for p in (0, 15):
+            cual = 'respira "$VUELVE_IO" "$VUELVE_CARGA"'
+            self.assertTrue(respira("5.9" if p == 0 else "2.9", f"{70 - p}.0", p, cual))
+            self.assertFalse(respira("6.1", "20.0", 0, cual))
+            self.assertFalse(respira("0.0", f"{71 - p}.0", p, cual))
+            # El umbral de pausa siempre es más permisivo que el de vuelta.
+            psi = "9.0" if p == 0 else "3.5"
+            self.assertTrue(respira(psi, f"{95 - 30 * (p == 15)}.0", p))
+            self.assertFalse(respira(psi, f"{95 - 30 * (p == 15)}.0", p, cual))
 
 
 if __name__ == "__main__":
