@@ -62,6 +62,7 @@ resources:
   - apps/voice.yaml
   - apps/fichajes-alphalink.yaml
   - apps/hindsight.yaml
+  - apps/hindsight-postgres.yaml
   - apps/horarios-alphalink.yaml
   - apps/wordpress-alphalink.yaml
   - apps/firecrawl.yaml

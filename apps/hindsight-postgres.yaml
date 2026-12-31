@@ -1,0 +1,27 @@
+# Postgres propio de Hindsight (CNPG, una instancia en ks5-cp-1). Aparte de `hindsight` porque la restauración inicial
+# dura horas y dejaría abierto el sync de toda la app. Sin finalizer a propósito: borrar esta Application no puede
+# llevarse la base de datos por delante.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hindsight-postgres
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-hindsight-pocharlies
+  labels:
+    e-dani.com/tier: app
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-hindsight-pocharlies
+    targetRevision: main
+    path: k8s/postgres
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hindsight
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ServerSideApply=true
