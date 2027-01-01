@@ -107,6 +107,8 @@ class AppProjectPorAplicacion(unittest.TestCase):
         self.assertEqual({d["secretKey"] for d in es["litellm-canary-postgres-creds"]["spec"]["data"]},
                          {"username", "password"})
         self.assertEqual(es["harbor-runtime-pull-canary"]["spec"]["target"]["name"], "harbor-pull")
+        self.assertEqual(es["harbor-runtime-pull-canary"]["spec"]["target"]["creationPolicy"], "Owner",
+                         "CreationPolicy Merge no crea un Secret nuevo en un namespace vacio")
         rbac = _docs("cluster/litellm-canary/rbac-gate-imagen.yaml")
         self.assertEqual(sorted((d["kind"], d["metadata"]["namespace"]) for d in rbac),
                          [("Role", "litellm-canary"), ("RoleBinding", "litellm-canary")])
