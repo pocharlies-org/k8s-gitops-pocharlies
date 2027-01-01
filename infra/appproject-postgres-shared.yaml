@@ -39,6 +39,11 @@ spec:
     kind: StatefulSet
   - group: batch
     kind: CronJob
+  # DGX-2739: los Jobs de esquema/versionado de postgres-shared (catalogo-schema,
+  # role-settings, agent-transcripts) ya están en el repo k8s-infra-pocharlies; sin
+  # batch/Job el sync entero de postgres-shared falla y no aplica ningún manifiesto.
+  - group: batch
+    kind: Job
   - group: external-secrets.io
     kind: ExternalSecret
   - group: external-secrets.io
