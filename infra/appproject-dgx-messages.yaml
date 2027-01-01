@@ -1,4 +1,6 @@
-# INFRA-1978: quien escribe en el `main` de dgx-messages (sync automático) solo despliega en `messages`.
+# INFRA-1978: quien escribe en el `main` del repo de despliegue de dgx-messages (sync automático) solo despliega en `messages`.
+# MSG-95: el repo de despliegue es k8s-dgx-messages-pocharlies. Se vuelve atrás revirtiendo esta PR junto con la de
+# la Application (repoURL, anotación y sourceRepos); solo hay una Application, una sola fuente a la vez.
 # De cluster, solo el Namespace que declara su k8s/. Namespaced, solo los tipos que usa hoy: un VMServiceScrape
 # en su namespace bastaba para sacar el token de vmagent. Un tipo nuevo se añade aquí antes que en su repo.
 apiVersion: argoproj.io/v1alpha1
@@ -12,7 +14,7 @@ metadata:
 spec:
   description: dgx-messages, limitado a su repo y su namespace (INFRA-1978).
   sourceRepos:
-    - https://github.com/pocharlies-org/dgx-messages
+    - https://github.com/pocharlies-org/k8s-dgx-messages-pocharlies
   destinations:
     - server: https://kubernetes.default.svc
       namespace: messages

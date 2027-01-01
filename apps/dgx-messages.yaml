@@ -1,17 +1,21 @@
+# MSG-95: el despliegue de dgx-messages vive en el repo privado
+# k8s-dgx-messages-pocharlies (k8s/, build.yml y re-pin). Esta Application es
+# su única fuente; para volver atrás se revierte esta PR junto con la del
+# AppProject (repoURL, anotación y sourceRepos): los manifiestos son los mismos.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: dgx-messages
   namespace: argocd
   annotations:
-    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/dgx-messages
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-dgx-messages-pocharlies
   labels:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
   project: dgx-messages
   source:
-    repoURL: https://github.com/pocharlies-org/dgx-messages
+    repoURL: https://github.com/pocharlies-org/k8s-dgx-messages-pocharlies
     targetRevision: main
     path: k8s
   destination:
