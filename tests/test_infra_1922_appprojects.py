@@ -78,6 +78,8 @@ class AppProjectPorAplicacion(unittest.TestCase):
     def test_cluster_manifests_de_litellm_en_k8s_gitops(self):
         pc = _load("cluster/litellm/priorityclass-litellm-casa.yaml")
         self.assertEqual((pc["kind"], pc["metadata"]["name"]), ("PriorityClass", "litellm-casa"))
+        self.assertEqual(pc["value"], 1000000)
+        self.assertEqual(pc["preemptionPolicy"], "Never")
         rbac = [d for d in _docs("cluster/litellm/rbac-watchdog.yaml")]
         self.assertEqual(sorted((d["kind"], d["metadata"]["name"], d["metadata"]["namespace"]) for d in rbac), [
             ("Role", "litellm-watchdog-perfil", "comfyui"),
