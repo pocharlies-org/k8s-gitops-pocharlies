@@ -55,6 +55,10 @@ class AppProjectPorAplicacion(unittest.TestCase):
                 self.assertEqual(set(spec["sourceRepos"]), {s["repoURL"] for s in sources})
                 for d in spec["destinations"]:
                     self.assertNotEqual(d["namespace"], "*")
+                dest = app["spec"].get("destination") or {}
+                got = (dest.get("server"), dest.get("namespace") or "")
+                opts = [(d["server"], d["namespace"]) for d in spec["destinations"]]
+                self.assertIn(got, opts, f"{name}: destino de la Application fuera del AppProject")
                 for w in spec["clusterResourceWhitelist"] + spec["namespaceResourceWhitelist"]:
                     self.assertNotEqual(w["kind"], "*")
                     self.assertNotEqual(w["group"], "*")
