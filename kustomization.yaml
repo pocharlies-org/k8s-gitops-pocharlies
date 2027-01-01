@@ -139,8 +139,10 @@ resources:
   # SC-7272: get/patch de las Applications ai y voice para el anotador de la pausa (compute_mode.py).
   - argocd/dgx-dashboard-compute-paused-rbac.yaml
   # INFRA-1922/C3-C5: recursos de clúster del canario/watchdog de litellm (fuera de k8s-litellm, que pierde el token).
-  - cluster/litellm/externalsecrets-canario.yaml
-  - cluster/litellm/policy-secretos-canario.yaml
+  - cluster/litellm-canary/namespace.yaml
+  - cluster/litellm-canary/externalsecrets.yaml
+  - cluster/litellm-canary/rbac-gate-imagen.yaml
+  - cluster/litellm-canary/policy-secretos.yaml
   - cluster/litellm/priorityclass-litellm-casa.yaml
   - cluster/litellm/rbac-watchdog.yaml
   - cluster/hindsight/rbac-argocd.yaml

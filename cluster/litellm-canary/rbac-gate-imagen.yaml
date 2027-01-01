@@ -1,0 +1,35 @@
+# INFRA-1922/C3: el job gate-imagen (runners de arc-runners) espera al Deployment del canario y
+# lee su estado; antes lo hacia en `litellm` (Role gate-imagen-lectura, alli), ahora en
+# `litellm-canary`. Solo get/list/watch de deployments, replicasets y pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gate-imagen-lectura
+  namespace: litellm-canary
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gate-imagen-lectura
+  namespace: litellm-canary
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gate-imagen-lectura
+subjects:
+- kind: ServiceAccount
+  name: arc-k8s-gha-rs-no-permission
+  namespace: arc-runners
+- kind: ServiceAccount
+  name: arc-k8s-atlantic-gha-rs-no-permission
+  namespace: arc-runners
+- kind: ServiceAccount
+  name: arc-k8s-sauvage-gha-rs-no-permission
+  namespace: arc-runners

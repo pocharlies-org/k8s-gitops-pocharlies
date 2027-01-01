@@ -1,0 +1,6 @@
+# INFRA-1922/C3: el canario de LiteLLM sale del namespace `litellm` a uno propio, sin secretos
+# de produccion y con sus propias copias (ExternalSecrets de este directorio).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: litellm-canary

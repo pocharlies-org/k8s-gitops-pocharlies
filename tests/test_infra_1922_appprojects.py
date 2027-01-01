@@ -62,7 +62,7 @@ class AppProjectPorAplicacion(unittest.TestCase):
     def test_litellm_canary_con_sus_limites_exactos(self):
         spec = _projects()["litellm-canary"][1]["spec"]
         self.assertEqual(spec["sourceRepos"], ["https://github.com/pocharlies-org/k8s-litellm-pocharlies"])
-        self.assertEqual(spec["destinations"], [{"server": "https://kubernetes.default.svc", "namespace": "litellm"}])
+        self.assertEqual(spec["destinations"], [{"server": "https://kubernetes.default.svc", "namespace": "litellm-canary"}])
         self.assertEqual(spec["clusterResourceWhitelist"], [])
         self.assertEqual({(r["group"], r["kind"]) for r in spec["namespaceResourceWhitelist"]},
                          {("", "ConfigMap"), ("", "Service"), ("apps", "Deployment")})
@@ -91,17 +91,34 @@ class AppProjectPorAplicacion(unittest.TestCase):
         self.assertEqual(regla["verbs"], ["get"])
         self.assertEqual(regla["resourceNames"], ["ds41f-tp3-rank0", "ds41f-exl3-rank0"])
 
-    def test_canario_con_sus_propios_secretos_y_politica_de_lista_blanca(self):
-        es = {d["metadata"]["name"]: d for d in _docs("cluster/litellm/externalsecrets-canario.yaml")}
-        self.assertEqual(set(es), {"litellm-canary-secrets", "litellm-canary-postgres-creds"})
+    def test_canario_en_su_namespace_con_sus_secretos_y_politica_de_lista_blanca(self):
+        ns = _load("cluster/litellm-canary/namespace.yaml")
+        self.assertEqual((ns["kind"], ns["metadata"]["name"]), ("Namespace", "litellm-canary"))
+        es = {d["metadata"]["name"]: d for d in _docs("cluster/litellm-canary/externalsecrets.yaml")}
+        self.assertEqual(set(es), {"litellm-canary-secrets", "litellm-canary-postgres-creds",
+                                   "litellm-claude-cuentas", "litellm-anthropic-api", "litellm-valkey-creds",
+                                   "litellm-alibaba", "litellm-alibaba-2", "litellm-xai-oauth",
+                                   "harbor-runtime-pull-canary"})
+        self.assertTrue(all(d["metadata"]["namespace"] == "litellm-canary" for d in es.values()))
+        self.assertNotIn("litellm-secrets", es)
+        self.assertNotIn("litellm-postgres-creds", es)
         self.assertEqual({d["secretKey"] for d in es["litellm-canary-secrets"]["spec"]["data"]},
                          {"LITELLM_MASTER_KEY", "OPENROUTER_API_KEY", "CLOUDBLUE_LITELLM_KEY"})
         self.assertEqual({d["secretKey"] for d in es["litellm-canary-postgres-creds"]["spec"]["data"]},
                          {"username", "password"})
-        pol = _load("cluster/litellm/policy-secretos-canario.yaml")
+        self.assertEqual(es["harbor-runtime-pull-canary"]["spec"]["target"]["name"], "harbor-pull")
+        rbac = _docs("cluster/litellm-canary/rbac-gate-imagen.yaml")
+        self.assertEqual(sorted((d["kind"], d["metadata"]["namespace"]) for d in rbac),
+                         [("Role", "litellm-canary"), ("RoleBinding", "litellm-canary")])
+        pol = _load("cluster/litellm-canary/policy-secretos.yaml")
         self.assertEqual((pol["kind"], pol["metadata"]["name"]), ("ClusterPolicy", "litellm-canary-secretos"))
-        expr = " ".join(e["expression"] for e in pol["spec"]["rules"][0]["validate"]["cel"]["expressions"])
-        self.assertIn("litellm-canary-secrets", expr + str(pol["spec"]["rules"][0]["validate"]["cel"]["variables"]))
+        regla = pol["spec"]["rules"][0]
+        self.assertEqual(regla["match"]["any"][0]["resources"]["namespaces"], ["litellm-canary"])
+        self.assertNotIn("selector", regla["match"]["any"][0]["resources"])
+        expr = " ".join(e["expression"] for e in regla["validate"]["cel"]["expressions"])
+        self.assertIn("ephemeralContainers", expr)
+        self.assertIn("projected", expr)
+        self.assertIn("litellm-canary-secrets", expr + str(regla["validate"]["cel"]["variables"]))
 
     def test_observabilidad_ya_no_declara_applications(self):
         """Las 9 Applications de k8s-observability están declaradas en k8s-gitops."""

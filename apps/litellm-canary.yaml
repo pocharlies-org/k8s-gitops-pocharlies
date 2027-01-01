@@ -20,7 +20,7 @@ spec:
     path: k8s-canary
   destination:
     server: https://kubernetes.default.svc
-    namespace: litellm
+    namespace: litellm-canary
   syncPolicy:
     automated:
       selfHeal: true
