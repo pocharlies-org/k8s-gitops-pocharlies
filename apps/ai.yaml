@@ -2245,7 +2245,8 @@ spec:
     # 01-01-2027: 1a8fd525 = k8s-ai #537 sobre 97174082: llm-ds con 5 GiB de KV por rango (orden de Dani) y los hooks sin la voz,
     # que vive en la RTX. Sync manual el mismo día, pedida por Dani (reinicia el residente).
     # ROLLBACK de esto: targetRevision 97174082fc4a7967844211cb134360249d822885.
-    targetRevision: 1a8fd5251fba89ba32f3825a16f33737c3c9654b
+    # 01-01-2027: 44294e78 = k8s-ai #538: fuera el PVC bge-hf-cache, vacío y ya borrado. Nada más cambia; no hace falta sync.
+    targetRevision: 44294e78f994caf63726e08f68c24b5121eed8bd
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
