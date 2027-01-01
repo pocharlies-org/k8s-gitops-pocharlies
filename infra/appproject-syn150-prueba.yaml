@@ -1,0 +1,36 @@
+# SYN-150: syn150-prueba, Application temporal de prueba, acotada a su repo, su namespace y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: syn150-prueba
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: syn150-prueba, acotado a su repo y sus recursos (SYN-150).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-synapse-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: syn150-prueba
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: syn150-prueba
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ResourceQuota
+  - group: ''
+    kind: ServiceAccount
+  - group: batch
+    kind: CronJob
+  - group: batch
+    kind: Job
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
