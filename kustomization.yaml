@@ -96,6 +96,7 @@ resources:
   - apps/synapse-plugin-bajo-pedido.yaml
   - apps/synapse-sre-foundation.yaml
   - apps/synapse2.yaml
+  - apps/syn150-prueba.yaml
   - apps/teslamate.yaml
   - apps/tomorrowland.yaml
   - apps/company-crm.yaml
@@ -268,6 +269,7 @@ resources:
   - infra/appproject-spark-ds41f-sched45-build.yaml
   - infra/appproject-stt-mcp.yaml
   - infra/appproject-sugiere.yaml
+  - infra/appproject-syn150-prueba.yaml
   - infra/appproject-synapse.yaml
   - infra/appproject-synapse-migrations.yaml
   - infra/appproject-synapse-plugin-bajo-pedido.yaml
