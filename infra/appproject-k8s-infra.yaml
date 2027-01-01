@@ -75,6 +75,8 @@ spec:
     namespace: velero
   - server: https://kubernetes.default.svc
     namespace: whatsapp-mcp
+  - server: https://kubernetes.default.svc
+    namespace: workspace-mcp
   clusterResourceWhitelist:
   - group: external-secrets.io
     kind: ClusterExternalSecret
