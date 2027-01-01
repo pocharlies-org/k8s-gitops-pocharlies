@@ -1,0 +1,35 @@
+# INFRA-1922: aurora sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: aurora
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: aurora, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://raw.githubusercontent.com/Arvo-AI/aurora/gh-pages
+  - https://github.com/pocharlies-org/k8s-observability-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: aurora
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: aurora
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: apps
+    kind: StatefulSet

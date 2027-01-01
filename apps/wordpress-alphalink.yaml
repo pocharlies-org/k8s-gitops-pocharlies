@@ -14,7 +14,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argocd
 spec:
-  project: default
+  project: wordpress-alphalink
   source:
     repoURL: https://github.com/pocharlies-org/wordpress-alphalink
     targetRevision: main

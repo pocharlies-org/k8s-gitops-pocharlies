@@ -28,7 +28,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: longhorn
   sources:
     - repoURL: https://charts.longhorn.io
       chart: longhorn

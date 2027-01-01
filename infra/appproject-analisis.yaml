@@ -1,0 +1,59 @@
+# INFRA-1922: analisis sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: analisis
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: analisis, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-analisis-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: analisis
+  - server: https://kubernetes.default.svc
+    namespace: analisis-lab
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: analisis-lector
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: analisis-lector
+  - group: ''
+    kind: Namespace
+    name: analisis
+  - group: ''
+    kind: Namespace
+    name: analisis-lab
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: LimitRange
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ResourceQuota
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: GithubAccessToken
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMPodScrape
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

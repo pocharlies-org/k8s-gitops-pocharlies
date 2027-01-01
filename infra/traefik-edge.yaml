@@ -22,7 +22,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: traefik-edge
   sources:
     - repoURL: https://traefik.github.io/charts
       chart: traefik

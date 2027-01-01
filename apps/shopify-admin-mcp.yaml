@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: shopify-admin-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-shopify-admin-mcp-pocharlies
     targetRevision: main

@@ -1,0 +1,90 @@
+# INFRA-1922: keda sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: keda
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: keda, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://kedacore.github.io/charts
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: keda
+  - server: https://kubernetes.default.svc
+    namespace: kube-system
+  clusterResourceWhitelist:
+  - group: apiregistration.k8s.io
+    kind: APIService
+    name: v1beta1.external.metrics.k8s.io
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: keda-operator
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: keda-operator-external-metrics-reader
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: keda-operator-minimal-cluster-role
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: keda-operator-webhook
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: keda-operator
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: keda-operator-hpa-controller-external-metrics
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: keda-operator-minimal
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: keda-operator-system-auth-delegator
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: keda-operator-webhook
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: cloudeventsources.eventing.keda.sh
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clustercloudeventsources.eventing.keda.sh
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clustertriggerauthentications.keda.sh
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: scaledjobs.keda.sh
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: scaledobjects.keda.sh
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: triggerauthentications.keda.sh
+  - group: ''
+    kind: Namespace
+    name: keda
+  - group: ''
+    kind: Namespace
+    name: kube-system
+  - group: admissionregistration.k8s.io
+    kind: ValidatingWebhookConfiguration
+    name: keda-admission
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

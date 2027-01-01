@@ -1,0 +1,80 @@
+# INFRA-1922: cnpg-operator sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: cnpg-operator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: cnpg-operator, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://cloudnative-pg.github.io/charts
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: cnpg-cloudnative-pg
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: cnpg-cloudnative-pg-edit
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: cnpg-cloudnative-pg-view
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: cnpg-cloudnative-pg
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backups.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusterimagecatalogs.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusters.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: databases.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: failoverquorums.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: imagecatalogs.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: poolers.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: publications.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: scheduledbackups.postgresql.cnpg.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: subscriptions.postgresql.cnpg.io
+  - group: admissionregistration.k8s.io
+    kind: MutatingWebhookConfiguration
+    name: cnpg-mutating-webhook-configuration
+  - group: ''
+    kind: Namespace
+    name: cnpg-system
+  - group: admissionregistration.k8s.io
+    kind: ValidatingWebhookConfiguration
+    name: cnpg-validating-webhook-configuration
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

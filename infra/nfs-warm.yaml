@@ -25,7 +25,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: nfs-warm
   sources:
     - repoURL: https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
       chart: nfs-subdir-external-provisioner

@@ -1,0 +1,33 @@
+# INFRA-1922: blackbox-exporter-sauvage sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: blackbox-exporter-sauvage
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: blackbox-exporter-sauvage, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://prometheus-community.github.io/helm-charts
+  - https://github.com/pocharlies-org/k8s-observability-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: monitoring
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

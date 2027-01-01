@@ -1,0 +1,69 @@
+# INFRA-1922: synapse sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: synapse
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: synapse, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-synapse-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: hindsight
+  - server: https://kubernetes.default.svc
+    namespace: skills-catalog
+  - server: https://kubernetes.default.svc
+    namespace: skirmshop
+  - server: https://kubernetes.default.svc
+    namespace: synapse
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: hindsight
+  - group: ''
+    kind: Namespace
+    name: skills-catalog
+  - group: ''
+    kind: Namespace
+    name: skirmshop
+  - group: ''
+    kind: Namespace
+    name: synapse
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: Password
+  - group: keda.sh
+    kind: ScaledObject
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: operator.victoriametrics.com
+    kind: VMServiceScrape
+  - group: policy
+    kind: PodDisruptionBudget
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

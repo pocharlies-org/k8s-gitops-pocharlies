@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: stt-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-stt-mcp-pocharlies
     targetRevision: main

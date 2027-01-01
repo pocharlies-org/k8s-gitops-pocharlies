@@ -12,7 +12,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: analisis
   source:
     repoURL: https://github.com/pocharlies-org/k8s-analisis-pocharlies
     targetRevision: deploy/prod

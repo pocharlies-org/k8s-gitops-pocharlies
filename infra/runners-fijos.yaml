@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: infra
 spec:
-  project: default
+  project: runners-fijos
   source:
     repoURL: https://github.com/pocharlies-org/k8s-gitops-pocharlies
     targetRevision: deploy/prod

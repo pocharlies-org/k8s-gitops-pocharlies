@@ -14,7 +14,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: fichajes-alphalink
   source:
     repoURL: https://github.com/pocharlies-org/fichajes-alphalink
     targetRevision: main

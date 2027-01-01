@@ -9,7 +9,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: oficinas
   source:
     repoURL: https://github.com/pocharlies-org/oficinas-pocharlies
     targetRevision: main

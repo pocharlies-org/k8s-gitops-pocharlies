@@ -41,7 +41,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: velero
   sources:
     - repoURL: https://vmware-tanzu.github.io/helm-charts
       chart: velero

@@ -28,7 +28,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: cert-manager
   sources:
     - repoURL: https://charts.jetstack.io
       chart: cert-manager

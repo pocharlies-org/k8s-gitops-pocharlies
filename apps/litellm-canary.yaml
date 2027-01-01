@@ -13,14 +13,14 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: litellm-canary
   source:
     repoURL: https://github.com/pocharlies-org/k8s-litellm-pocharlies
     targetRevision: gate/canary
     path: k8s-canary
   destination:
     server: https://kubernetes.default.svc
-    namespace: litellm
+    namespace: litellm-canary
   syncPolicy:
     automated:
       selfHeal: true

@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: skirmshop-wiki
+  namespace: argocd
+  labels:
+    e-dani.com/portfolio: skirmshop
+    e-dani.com/tier: app
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/k8s-skirmshop-wiki-pocharlies
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    namespace: skirmshop
+    server: https://kubernetes.default.svc
+  project: skirmshop-wiki
+  source:
+    path: k8s
+    repoURL: https://github.com/pocharlies-org/k8s-skirmshop-wiki-pocharlies
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true

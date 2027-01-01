@@ -1,0 +1,11 @@
+# INFRA-1922/C5: movido desde k8s-litellm-pocharlies (k8s/manifest.yaml) para que el AppProject
+# `litellm` no necesite recursos de clúster fuera de Namespace/litellm.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: litellm-casa
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+value: 1000000
+preemptionPolicy: Never
+description: 'LiteLLM de casa: por delante de la cola, sin desalojar pods (INFRA-2127).'

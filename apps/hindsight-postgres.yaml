@@ -11,7 +11,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: hindsight-postgres
   source:
     repoURL: https://github.com/pocharlies-org/k8s-hindsight-pocharlies
     targetRevision: main

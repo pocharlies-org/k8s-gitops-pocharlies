@@ -11,7 +11,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: nova
   source:
     repoURL: https://github.com/pocharlies-org/k8s-nova-pocharlies
     targetRevision: main

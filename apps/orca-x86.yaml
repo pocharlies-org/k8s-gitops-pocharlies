@@ -18,7 +18,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: orca-x86
   sources:
     - repoURL: https://github.com/pocharlies-org/orca-pods
       targetRevision: aef38a9380b302ff1a91e4430b6bae2c4b51c766

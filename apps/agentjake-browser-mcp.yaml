@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: agentjake-browser-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-agentjake-browser-mcp-pocharlies
     targetRevision: main

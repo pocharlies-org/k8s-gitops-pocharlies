@@ -13,7 +13,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: frigate
   source:
     repoURL: https://github.com/pocharlies-org/k8s-frigate-pocharlies
     targetRevision: main

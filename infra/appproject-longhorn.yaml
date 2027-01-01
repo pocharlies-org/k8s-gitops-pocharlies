@@ -1,0 +1,149 @@
+# INFRA-1922: longhorn sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: longhorn
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: longhorn, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://charts.longhorn.io
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: longhorn-system
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: longhorn-csi-role
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: longhorn-csi-secret-role
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: longhorn-role
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: longhorn-bind
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: longhorn-csi-bind
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: longhorn-csi-secret-bind
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: longhorn-support-bundle
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backingimagedatasources.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backingimagemanagers.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backingimages.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backupbackingimages.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backups.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backuptargets.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backupvolumes.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: enginefrontends.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: engineimages.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: engines.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: instancemanagers.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: instancemanagerupgradecontrols.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: instancemanagerupgrades.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: nodes.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: orphans.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: recurringjobs.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: replicas.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: settings.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: shardgroups.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: shards.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: sharemanagers.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: snapshotgroups.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: snapshots.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: supportbundles.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: systembackups.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: systemrestores.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: volumeattachments.longhorn.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: volumes.longhorn.io
+  - group: ''
+    kind: Namespace
+    name: longhorn-system
+  - group: scheduling.k8s.io
+    kind: PriorityClass
+    name: longhorn-critical
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

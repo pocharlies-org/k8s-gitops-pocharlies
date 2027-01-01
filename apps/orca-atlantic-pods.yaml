@@ -11,7 +11,9 @@
 #              ExternalSecrets de ssh/mesas/gh y la NetworkPolicy del daemon).
 #
 # El ns `orca` lo crea esta Application; el chart lo etiqueta `restricted` (namespace.psaEnforce: el daemon crea pods).
-# `prune: false` como las apps normales.
+# `prune: true` (INFRA-1922): al quitar de `secrets-proyectos.yaml` los generadores `orca-ws-gitw-*` de los repos sin
+# token (k8s-orca#622) hay que retirar del clúster los GithubAccessToken/ExternalSecret obsoletos; comprobado contra el
+# render de chart+kustomize: solo sobran 34 objetos viejos de tokens (17 generadores y sus 17 ExternalSecret).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -24,7 +26,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: orca-atlantic-pods
   sources:
     - repoURL: https://github.com/pocharlies-org/orca-pods
       targetRevision: main
@@ -43,7 +45,7 @@ spec:
   syncPolicy:
     automated:
       selfHeal: true
-      prune: false
+      prune: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

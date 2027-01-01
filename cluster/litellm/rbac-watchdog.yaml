@@ -1,0 +1,71 @@
+# INFRA-1922/C5: movidos desde k8s-litellm-pocharlies (k8s/litellm-watchdog-cron.yaml): el AppProject
+# `litellm` no admite Role/RoleBinding fuera del namespace litellm. Los usa el SA litellm-watchdog.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: litellm-watchdog-residente
+  namespace: llm
+  labels:
+    app: litellm-watchdog
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  resourceNames:
+  - ds41f-tp3-rank0
+  - ds41f-exl3-rank0
+  verbs:
+  - get
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: litellm-watchdog-residente
+  namespace: llm
+  labels:
+    app: litellm-watchdog
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: litellm-watchdog-residente
+subjects:
+- kind: ServiceAccount
+  name: litellm-watchdog
+  namespace: litellm
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: litellm-watchdog-perfil
+  namespace: comfyui
+  labels:
+    app: litellm-watchdog
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - gpu-arbiter-state
+  verbs:
+  - get
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: litellm-watchdog-perfil
+  namespace: comfyui
+  labels:
+    app: litellm-watchdog
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: litellm-watchdog-perfil
+subjects:
+- kind: ServiceAccount
+  name: litellm-watchdog
+  namespace: litellm

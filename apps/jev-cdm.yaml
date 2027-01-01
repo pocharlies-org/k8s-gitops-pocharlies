@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: jev-cdm
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # Rama, no SHA. Ollaya (Jev en casa, INFRA-987).

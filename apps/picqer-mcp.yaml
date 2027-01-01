@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: picqer-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-picqer-mcp-pocharlies
     targetRevision: deploy/prod

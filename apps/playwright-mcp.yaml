@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: playwright-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-playwright-mcp-pocharlies
     targetRevision: main

@@ -1,0 +1,48 @@
+# INFRA-1922: teslamate sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: teslamate
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: teslamate, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-teslamate-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: teslamate
+  - server: https://kubernetes.default.svc
+    namespace: teslamate-grafana
+  - server: https://kubernetes.default.svc
+    namespace: traefik-edge
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: teslamate
+  - group: ''
+    kind: Namespace
+    name: teslamate-grafana
+  - group: ''
+    kind: Namespace
+    name: traefik-edge
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: traefik.io
+    kind: IngressRoute

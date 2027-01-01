@@ -1,0 +1,40 @@
+# INFRA-1922: external-dns sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: external-dns
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: external-dns, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://kubernetes-sigs.github.io/external-dns
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: external-dns
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: external-dns
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: external-dns-viewer
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: dnsendpoints.externaldns.k8s.io
+  - group: ''
+    kind: Namespace
+    name: external-dns
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

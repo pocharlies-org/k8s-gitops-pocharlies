@@ -20,7 +20,7 @@ metadata:
     app.kubernetes.io/part-of: dgx-infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: voicelab
   source:
     repoURL: https://github.com/pocharlies-org/dgx-infra
     targetRevision: master

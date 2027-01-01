@@ -14,7 +14,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: paseo
   source:
     repoURL: https://github.com/pocharlies-org/k8s-paseo-pocharlies
     targetRevision: main

@@ -1,0 +1,39 @@
+# INFRA-1922: reloader sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: reloader
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: reloader, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://stakater.github.io/stakater-charts
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: reloader
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: reloader-reloader-role
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: reloader-reloader-role-binding
+  - group: ''
+    kind: Namespace
+    name: reloader
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

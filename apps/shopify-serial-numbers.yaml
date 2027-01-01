@@ -10,7 +10,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: shopify-serial-numbers
   source:
     repoURL: https://github.com/pocharlies-org/k8s-shopify-serial-numbers-pocharlies
     targetRevision: main

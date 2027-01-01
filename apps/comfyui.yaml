@@ -1,0 +1,68 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: comfyui
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '20'
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    namespace: comfyui
+    server: https://kubernetes.default.svc
+  ignoreDifferences:
+  - group: external-secrets.io
+    jqPathExpressions:
+    - .spec.data[]?.remoteRef.conversionStrategy
+    - .spec.data[]?.remoteRef.decodingStrategy
+    - .spec.data[]?.remoteRef.metadataPolicy
+    - .spec.data[]?.remoteRef.nullBytePolicy
+    kind: ExternalSecret
+    name: dgx-dashboard-storage-auth
+    namespace: comfyui
+  - group: apps
+    jsonPointers:
+    - /spec/replicas
+    kind: Deployment
+    name: comfyui
+    namespace: comfyui
+  - group: apps
+    jsonPointers:
+    - /spec/replicas
+    kind: Deployment
+    name: krea2-trainer-gb10
+    namespace: comfyui
+  - group: apps
+    jsonPointers:
+    - /spec/replicas
+    kind: Deployment
+    name: omnivoice-trainer-gb10
+    namespace: comfyui
+  - group: apps
+    jsonPointers:
+    - /spec/replicas
+    kind: Deployment
+    name: dgx3-provision
+    namespace: comfyui
+  project: comfyui
+  revisionHistoryLimit: 10
+  source:
+    path: k8s/apps/comfyui
+    repoURL: https://github.com/pocharlies-org/dgx-infra
+    targetRevision: master
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+      limit: 5
+    syncOptions:
+    - CreateNamespace=true
+    - PruneLast=true
+    - ServerSideApply=true
+    - RespectIgnoreDifferences=true

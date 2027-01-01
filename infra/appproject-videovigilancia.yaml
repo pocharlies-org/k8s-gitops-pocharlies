@@ -1,0 +1,28 @@
+# INFRA-1922: videovigilancia sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: videovigilancia
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: videovigilancia, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-videovigilancia-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: videovigilancia
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: videovigilancia
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

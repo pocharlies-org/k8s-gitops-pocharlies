@@ -17,7 +17,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: orca-atlantic
   source:
     repoURL: https://github.com/pocharlies-org/k8s-orca-pocharlies
     targetRevision: main
