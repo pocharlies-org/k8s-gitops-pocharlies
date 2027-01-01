@@ -78,6 +78,7 @@ class AppProjectPorAplicacion(unittest.TestCase):
         kinds = {(r["group"], r["kind"]) for r in spec["namespaceResourceWhitelist"]}
         self.assertIn(("rbac.authorization.k8s.io", "Role"), kinds)
         self.assertIn(("rbac.authorization.k8s.io", "RoleBinding"), kinds)
+        self.assertIn(("batch", "Job"), kinds, "hook PostSync litellm-spendlogs-failures-index")
 
     def test_cluster_manifests_de_litellm_en_k8s_gitops(self):
         pc = _load("cluster/litellm/priorityclass-litellm-casa.yaml")

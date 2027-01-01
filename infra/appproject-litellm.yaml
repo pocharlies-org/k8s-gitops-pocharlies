@@ -34,6 +34,8 @@ spec:
     kind: ReplicaSet
   - group: batch
     kind: CronJob
+  - group: batch
+    kind: Job
   - group: external-secrets.io
     kind: ExternalSecret
   - group: networking.k8s.io
