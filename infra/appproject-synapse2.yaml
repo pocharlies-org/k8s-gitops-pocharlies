@@ -21,6 +21,8 @@ spec:
   - group: ''
     kind: ConfigMap
   - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
     kind: Pod
   - group: ''
     kind: Service
@@ -43,6 +45,16 @@ spec:
   - group: networking.k8s.io
     kind: NetworkPolicy
   - group: operator.victoriametrics.com
+    kind: VMPodScrape
+  - group: operator.victoriametrics.com
     kind: VMRule
   - group: operator.victoriametrics.com
     kind: VMServiceScrape
+  - group: postgresql.cnpg.io
+    kind: Cluster
+  - group: postgresql.cnpg.io
+    kind: ScheduledBackup
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
