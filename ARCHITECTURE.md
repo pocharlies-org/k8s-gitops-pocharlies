@@ -244,10 +244,12 @@ Nº de tests: 105 (medido con `unittest discover` el 2026-11-08; 27 en `tests/te
   (`spec.project: <app>`) y las dos líneas en `kustomization.yaml`. `tests/test_infra_1922_appprojects.py`
   falla si faltan, si queda una Application en `default` (salvo `root`) o si algún proyecto tiene `*`.
 - **Litellm (INFRA-1922/C3/C5)**: `litellm-canary` solo admite `k8s-litellm-pocharlies`, el namespace
-  `litellm` y los tipos ConfigMap, Service y Deployment, sin recursos de clúster; su Deployment no monta
-  `litellm-secrets` ni `litellm-postgres-creds` (usa `litellm-canary-secrets`/`litellm-canary-postgres-creds`,
-  `cluster/litellm/externalsecrets-canario.yaml`, con la ClusterPolicy `litellm-canary-secretos` que enumera
-  los `secretName` permitidos). `litellm` solo admite su repo, el namespace `litellm`, `Namespace/litellm`
+  propio `litellm-canary` y los tipos ConfigMap, Service y Deployment, sin recursos de clúster; su Deployment
+  no monta `litellm-secrets` ni `litellm-postgres-creds`: corre en `litellm-canary` con sus ExternalSecrets
+  copiados (`cluster/litellm-canary/externalsecrets.yaml`) y la ClusterPolicy `litellm-canary-secretos`
+  (`cluster/litellm-canary/policy-secretos.yaml`, sin selector de etiqueta) enumera los `secretName`
+  permitidos. El Role `gate-imagen-lectura` de los runners vive en `cluster/litellm-canary/rbac-gate-imagen.yaml`.
+  `litellm` solo admite su repo, el namespace `litellm`, `Namespace/litellm`
   como único recurso de clúster y los tipos de `litellm`; el `PriorityClass/litellm-casa` y los
   `Role`/`RoleBinding` del watchdog en `llm` y `comfyui` se declaran aquí (`cluster/litellm/`).
 - **Observabilidad**: las 9 Applications que creaba `k8s-observability-pocharlies` (`alloy`, `aurora`,
