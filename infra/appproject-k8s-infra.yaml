@@ -12,6 +12,8 @@ spec:
   - https://github.com/pocharlies-org/k8s-infra-pocharlies
   destinations:
   - server: https://kubernetes.default.svc
+    namespace: ''
+  - server: https://kubernetes.default.svc
     namespace: adguard
   - server: https://kubernetes.default.svc
     namespace: agentjake-browser
