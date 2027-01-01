@@ -143,6 +143,7 @@ resources:
   - cluster/litellm-canary/externalsecrets.yaml
   - cluster/litellm-canary/rbac-gate-imagen.yaml
   - cluster/litellm-canary/policy-secretos.yaml
+  - cluster/litellm-canary/cleanup-legacy.yaml
   - cluster/litellm/priorityclass-litellm-casa.yaml
   - cluster/litellm/rbac-watchdog.yaml
   - cluster/hindsight/rbac-argocd.yaml
