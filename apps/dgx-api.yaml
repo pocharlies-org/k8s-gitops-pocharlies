@@ -1,0 +1,30 @@
+# DGX-2739: Application propia de dgx-api (épica DGX-2738). El repo dgx-api es
+# dueño de su código, su imagen y sus manifiestos k8s/ (kustomize); ArgoCD los
+# sincroniza en control-nexus con su AppProject propio (INFRA-1922), atado a este
+# repo y a control-nexus/llm/comfyui.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dgx-api
+  namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/GitHub: https://github.com/pocharlies-org/dgx-api
+  labels:
+    e-dani.com/tier: app
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: dgx-api
+  source:
+    repoURL: https://github.com/pocharlies-org/dgx-api
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: control-nexus
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true

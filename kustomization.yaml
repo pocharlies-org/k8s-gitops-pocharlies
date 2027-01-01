@@ -111,6 +111,8 @@ resources:
   - apps/stt-mcp.yaml
   - apps/teslamate-mcp.yaml
   - apps/dgx-synapse-mcp.yaml
+  - infra/appproject-dgx-api.yaml
+  - apps/dgx-api.yaml
   - apps/dgx-messages.yaml
   - apps/serpientetool.yaml
   - apps/agentgateway-mcp.yaml
