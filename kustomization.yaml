@@ -17,7 +17,6 @@ resources:
   - infra/observability.yaml
   - infra/backup-hub.yaml
   - infra/backup-logical-dumps.yaml
-  - infra/restore-drill.yaml
   - infra/update-watch.yaml
   - infra/renovate.yaml
   - infra/voicelab.yaml
@@ -245,7 +244,6 @@ resources:
   - infra/appproject-reflector.yaml
   - infra/appproject-reloader.yaml
   - infra/appproject-renovate.yaml
-  - infra/appproject-restore-drill.yaml
   - infra/appproject-runners-fijos.yaml
   - infra/appproject-serpientetool.yaml
   - infra/appproject-shopify-admin-mcp.yaml
