@@ -126,6 +126,11 @@ class AppProjectPorAplicacion(unittest.TestCase):
                      "blackbox-exporter-sauvage", "keep", "loki", "vm"):
             self.assertIn(name, _apps(), name)
 
+    def test_orca_atlantic_pods_poda_los_tokens_de_escritura_retirados(self):
+        """k8s-orca#622 quita los orca-ws-gitw-* de 14 repos; con prune: false quedaban vivos."""
+        app = _apps()["orca-atlantic-pods"][1]
+        self.assertTrue(app["spec"]["syncPolicy"]["automated"]["prune"])
+
     def test_chart_keep_fijado_a_la_version_que_prueba_observabilidad(self):
         app = _apps()["keep"][1]
         chart = next(s for s in app["spec"]["sources"] if s.get("chart") == "keep")
