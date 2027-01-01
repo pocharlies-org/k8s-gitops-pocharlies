@@ -30,6 +30,8 @@ spec:
   - server: https://kubernetes.default.svc
     namespace: hindsight-tienda-writer-mcp
   - server: https://kubernetes.default.svc
+    namespace: homeassistant-read-mcp
+  - server: https://kubernetes.default.svc
     namespace: k8s-read-mcp
   - server: https://kubernetes.default.svc
     namespace: kube-system
@@ -91,6 +93,9 @@ spec:
     name: hindsight-tienda-writer-mcp
   - group: ''
     kind: Namespace
+    name: homeassistant-read-mcp
+  - group: ''
+    kind: Namespace
     name: k8s-read-mcp
   - group: ''
     kind: Namespace
@@ -143,6 +148,8 @@ spec:
     kind: Deployment
   - group: apps
     kind: ReplicaSet
+  - group: batch
+    kind: Job
   - group: external-secrets.io
     kind: ExternalSecret
   - group: networking.k8s.io
