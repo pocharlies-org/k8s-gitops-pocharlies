@@ -1,0 +1,85 @@
+# INFRA-1922/C3: al mover el canario de `litellm` a `litellm-canary`, ArgoCD dejo
+# huerfanos en el namespace `litellm` el Deployment, Service y ConfigMap antiguos
+# (seguian con tracking-id de litellm-canary pero fuera de su destino nuevo, y el
+# Deployment montaba litellm-secrets/litellm-postgres-creds). Este hook PostSync de
+# root los borra una vez; idempotente (404 = ok). RBAC minimo por nombre.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: litellm-canary-legacy-cleanup
+  namespace: litellm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: litellm-canary-legacy-cleanup
+  namespace: litellm
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["litellm-canary"]
+  verbs: ["get", "delete"]
+- apiGroups: [""]
+  resources: ["services", "configmaps"]
+  resourceNames: ["litellm-canary", "litellm-canary-config"]
+  verbs: ["get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: litellm-canary-legacy-cleanup
+  namespace: litellm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: litellm-canary-legacy-cleanup
+subjects:
+- kind: ServiceAccount
+  name: litellm-canary-legacy-cleanup
+  namespace: litellm
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: litellm-canary-legacy-cleanup
+  namespace: litellm
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: litellm-canary-legacy-cleanup
+      containers:
+      - name: cleanup
+        image: python:3.12-slim
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -c
+        - |
+          import ssl, urllib.error, urllib.request
+          token = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read().strip()
+          ctx = ssl.create_default_context(cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
+          paths = [
+              "/apis/apps/v1/namespaces/litellm/deployments/litellm-canary",
+              "/api/v1/namespaces/litellm/services/litellm-canary",
+              "/api/v1/namespaces/litellm/configmaps/litellm-canary-config",
+          ]
+          for path in paths:
+              req = urllib.request.Request("https://kubernetes.default.svc" + path, method="DELETE",
+                                           headers={"Authorization": "Bearer " + token})
+              try:
+                  urllib.request.urlopen(req, context=ctx, timeout=30)
+                  print("borrado", path)
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      print("ya no existe", path)
+                  else:
+                      raise
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
