@@ -2242,7 +2242,10 @@ spec:
     # qwen38-flash (Deployment, Services, Jobs, RBAC y 19 ConfigMaps con `$patch: delete`). Efecto de la sync: el prune
     # borra los objetos qwen38 del namespace `llm`; ningún otro recurso cambia. Sync manual de `ai` (prune: false).
     # ROLLBACK de esto: targetRevision 61aea061f9d9e072b0491a742ec5b3ae13dc2a59.
-    targetRevision: 97174082fc4a7967844211cb134360249d822885
+    # 01-01-2027: 1a8fd525 = k8s-ai #537 sobre 97174082: llm-ds con 5 GiB de KV por rango (orden de Dani) y los hooks sin la voz,
+    # que vive en la RTX. Sync manual el mismo día, pedida por Dani (reinicia el residente).
+    # ROLLBACK de esto: targetRevision 97174082fc4a7967844211cb134360249d822885.
+    targetRevision: 1a8fd5251fba89ba32f3825a16f33737c3c9654b
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
