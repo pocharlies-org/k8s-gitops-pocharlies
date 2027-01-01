@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: voice
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # Rama, no SHA (DGX-366, 24-09-2026): el servicio de voz (gateway omnivoice-audio,

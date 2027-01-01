@@ -12,7 +12,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: linux-qa
   source:
     repoURL: https://github.com/pocharlies-org/k8s-orca-pocharlies
     targetRevision: main

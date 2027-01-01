@@ -1,0 +1,147 @@
+# INFRA-1922: control-nexus sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: control-nexus
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: control-nexus, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/dgx-infra
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: argocd
+  - server: https://kubernetes.default.svc
+    namespace: benchmark
+  - server: https://kubernetes.default.svc
+    namespace: chat
+  - server: https://kubernetes.default.svc
+    namespace: comfyui
+  - server: https://kubernetes.default.svc
+    namespace: control-nexus
+  - server: https://kubernetes.default.svc
+    namespace: llm
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  - server: https://kubernetes.default.svc
+    namespace: paseo
+  - server: https://kubernetes.default.svc
+    namespace: skirmshop
+  - server: https://kubernetes.default.svc
+    namespace: velero
+  - server: https://kubernetes.default.svc
+    namespace: whatsapp-mcp
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: dgx-dashboard
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: dgx-dashboard-compute-mode
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: dgx-dashboard-mac-cordon
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: dgx-dashboard-productor
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: mac-worker-agent-mac-air
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: mac-worker-agent-mac-casa
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: mac-worker-agent-mac-cb
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: dgx-dashboard
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: dgx-dashboard-compute-mode
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: dgx-dashboard-mac-cordon
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: dgx-dashboard-productor
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: mac-worker-agent-mac-air
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: mac-worker-agent-mac-casa
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: mac-worker-agent-mac-cb
+  - group: ''
+    kind: Namespace
+    name: argocd
+  - group: ''
+    kind: Namespace
+    name: benchmark
+  - group: ''
+    kind: Namespace
+    name: chat
+  - group: ''
+    kind: Namespace
+    name: comfyui
+  - group: ''
+    kind: Namespace
+    name: control-nexus
+  - group: ''
+    kind: Namespace
+    name: llm
+  - group: ''
+    kind: Namespace
+    name: monitoring
+  - group: ''
+    kind: Namespace
+    name: paseo
+  - group: ''
+    kind: Namespace
+    name: skirmshop
+  - group: ''
+    kind: Namespace
+    name: velero
+  - group: ''
+    kind: Namespace
+    name: whatsapp-mcp
+  - group: ''
+    kind: PersistentVolume
+    name: dashboard-data-tailnet-nfs
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: Password
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: operator.victoriametrics.com
+    kind: VMServiceScrape
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

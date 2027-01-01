@@ -1,0 +1,85 @@
+# INFRA-1922: velero sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: velero
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: velero, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://vmware-tanzu.github.io/helm-charts
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: velero
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: velero-server
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backuprepositories.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backups.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: backupstoragelocations.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: datadownloads.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: datauploads.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: deletebackuprequests.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: downloadrequests.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: podvolumebackups.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: podvolumerestores.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: restores.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: schedules.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: serverstatusrequests.velero.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: volumesnapshotlocations.velero.io
+  - group: ''
+    kind: Namespace
+    name: velero
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
+  - group: velero.io
+    kind: BackupStorageLocation
+  - group: velero.io
+    kind: VolumeSnapshotLocation

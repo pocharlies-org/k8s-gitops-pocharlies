@@ -10,7 +10,7 @@ metadata:
     e-dani.com/tier: app
     e-dani.com/activation: disabled
 spec:
-  project: default
+  project: shopify-back-in-stock
   source:
     repoURL: https://github.com/pocharlies-org/k8s-shopify-back-in-stock-pocharlies
     targetRevision: main

@@ -1,0 +1,52 @@
+# INFRA-1922: restore-drill sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: restore-drill
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: restore-drill, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/dgx-infra
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: restore-drill
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: sc80-drill-longhorn-reader
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: sc80-drill-longhorn-reader
+  - group: ''
+    kind: Namespace
+    name: restore-drill
+  - group: snapshot.storage.k8s.io
+    kind: VolumeSnapshotClass
+    name: longhorn-backup-retain-sc80
+  - group: snapshot.storage.k8s.io
+    kind: VolumeSnapshotClass
+    name: longhorn-snapshot-retain-sc80
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: Job
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

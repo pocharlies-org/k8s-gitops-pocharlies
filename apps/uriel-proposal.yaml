@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: uriel-proposal
+  namespace: argocd
+spec:
+  destination:
+    namespace: traefik-edge
+    server: https://kubernetes.default.svc
+  project: uriel-proposal
+  source:
+    path: k8s/apps/uriel-proposal
+    repoURL: https://github.com/pocharlies-org/dgx-infra
+    targetRevision: master
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - ApplyOutOfSyncOnly=true

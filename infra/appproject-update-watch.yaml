@@ -1,0 +1,49 @@
+# INFRA-1922: update-watch sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: update-watch
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: update-watch, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/dgx-infra
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: update-watch
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: update-watch-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: update-watch-read
+  - group: ''
+    kind: Namespace
+    name: update-watch
+  - group: ''
+    kind: PersistentVolume
+    name: update-watch
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

@@ -24,7 +24,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: orca-atlantic-pods
   sources:
     - repoURL: https://github.com/pocharlies-org/orca-pods
       targetRevision: main

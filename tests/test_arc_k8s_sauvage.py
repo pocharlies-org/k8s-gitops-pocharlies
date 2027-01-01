@@ -94,7 +94,9 @@ class ArcSauvageCapTest(unittest.TestCase):
             self.assertEqual(
                 sauvage_app["spec"]["source"][key], shared_app["spec"]["source"][key], key
             )
-        self.assertEqual(sauvage_app["spec"]["project"], shared_app["spec"]["project"])
+        # INFRA-1922: cada Application tiene su propio AppProject con su nombre.
+        self.assertEqual(shared_app["spec"]["project"], "arc-k8s")
+        self.assertEqual(sauvage_app["spec"]["project"], "arc-k8s-sauvage")
         self.assertEqual(sauvage_app["spec"]["destination"], shared_app["spec"]["destination"])
         self.assertEqual(sauvage_app["spec"]["syncPolicy"], shared_app["spec"]["syncPolicy"])
 

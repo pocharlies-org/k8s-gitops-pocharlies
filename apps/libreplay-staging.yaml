@@ -11,7 +11,7 @@ metadata:
     libreplay.e-dani.com/environment: staging
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: libreplay-staging
   source:
     repoURL: https://github.com/pocharlies-org/k8s-libreplay-pocharlies
     targetRevision: main

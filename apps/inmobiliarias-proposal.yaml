@@ -9,7 +9,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: inmobiliarias-proposal
   source:
     repoURL: https://github.com/pocharlies-org/inmobiliarias-proposal
     targetRevision: main

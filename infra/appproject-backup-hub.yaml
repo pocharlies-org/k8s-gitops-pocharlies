@@ -1,0 +1,24 @@
+# INFRA-1922: backup-hub sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: backup-hub
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: backup-hub, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/dgx-infra
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: backup-hub
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: backup-hub
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: apps
+    kind: ReplicaSet

@@ -27,7 +27,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: longhorn-recurring
   source:
     repoURL: https://github.com/pocharlies-org/dgx-infra
     targetRevision: master

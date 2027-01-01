@@ -1,0 +1,31 @@
+# INFRA-1922: ci-queue-exporter sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ci-queue-exporter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: ci-queue-exporter, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: GithubAccessToken

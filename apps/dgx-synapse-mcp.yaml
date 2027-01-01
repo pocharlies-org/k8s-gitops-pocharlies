@@ -10,7 +10,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: dgx-synapse-mcp
   source:
     repoURL: https://github.com/pocharlies-org/k8s-dgx-synapse-mcp-pocharlies
     targetRevision: main

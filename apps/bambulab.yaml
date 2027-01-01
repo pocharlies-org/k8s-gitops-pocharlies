@@ -16,7 +16,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: bambulab
   source:
     repoURL: https://github.com/pocharlies-org/bambulab-openclaw
     targetRevision: main

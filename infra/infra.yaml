@@ -9,7 +9,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: k8s-infra
   source:
     repoURL: https://github.com/pocharlies-org/k8s-infra-pocharlies
     targetRevision: main

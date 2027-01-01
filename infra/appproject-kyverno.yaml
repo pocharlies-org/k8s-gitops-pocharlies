@@ -1,0 +1,179 @@
+# INFRA-1922: kyverno sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: kyverno
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: kyverno, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://kyverno.github.io/kyverno
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: kyverno
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:admission-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:admission-controller:core
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:background-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:background-controller:core
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:cleanup-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:cleanup-controller:additional
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:cleanup-controller:core
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:admin:policies
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:admin:policyreports
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:admin:reports
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:admin:updaterequests
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:view:policies
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:view:policyreports
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:view:reports
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:rbac:view:updaterequests
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:reports-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:reports-controller:core
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:admission-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:admission-controller:view
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:background-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:background-controller:view
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:cleanup-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:reports-controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: kyverno:reports-controller:view
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: cleanuppolicies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clustercleanuppolicies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusterephemeralreports.reports.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusterpolicies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusterpolicyreports.wgpolicyk8s.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: deletingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: ephemeralreports.reports.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: generatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: globalcontextentries.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: imagevalidatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: mutatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: namespaceddeletingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: namespacedgeneratingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: namespacedimagevalidatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: namespacedmutatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: namespacedvalidatingpolicies.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: policyexceptions.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: policyexceptions.policies.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: policyreports.wgpolicyk8s.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: updaterequests.kyverno.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: validatingpolicies.policies.kyverno.io
+  - group: ''
+    kind: Namespace
+    name: kyverno
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: Job
+  - group: policy
+    kind: PodDisruptionBudget
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

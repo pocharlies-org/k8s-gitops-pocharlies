@@ -1,0 +1,76 @@
+# INFRA-1922: gpu-operator sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: gpu-operator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: gpu-operator, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://helm.ngc.nvidia.com/nvidia
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: gpu-operator
+  clusterResourceWhitelist:
+  - group: nvidia.com
+    kind: ClusterPolicy
+    name: cluster-policy
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: gpu-operator
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: gpu-operator-node-feature-discovery
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: gpu-operator-node-feature-discovery-gc
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: gpu-operator
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: gpu-operator-node-feature-discovery
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: gpu-operator-node-feature-discovery-gc
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: clusterpolicies.nvidia.com
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: nodefeaturegroups.nfd.k8s-sigs.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: nodefeaturerules.nfd.k8s-sigs.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: nodefeatures.nfd.k8s-sigs.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: nvidiadrivers.nvidia.com
+  - group: ''
+    kind: Namespace
+    name: gpu-operator
+  - group: nfd.k8s-sigs.io
+    kind: NodeFeatureRule
+    name: nvidia-kernel-modules
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

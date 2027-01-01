@@ -13,7 +13,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: ai
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # RHO pin: Ornith MTP graft profile. Same audited image and weights; the

@@ -1,0 +1,36 @@
+# INFRA-1922: homeassistant sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: homeassistant
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: homeassistant, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-homeassistant-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: homeassistant
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: homeassistant
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
+  - group: traefik.io
+    kind: IngressRoute

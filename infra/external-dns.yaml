@@ -28,7 +28,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: external-dns
   sources:
     - repoURL: https://kubernetes-sigs.github.io/external-dns
       chart: external-dns

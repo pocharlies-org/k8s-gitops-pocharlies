@@ -27,7 +27,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: vault
   sources:
     - repoURL: https://helm.releases.hashicorp.com
       chart: vault

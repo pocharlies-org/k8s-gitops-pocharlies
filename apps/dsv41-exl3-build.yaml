@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: dsv41-exl3-build
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # Rama, como `dsv41-exl3-weights`. Compila la imagen del motor de `creative` en sauvage (DGX-2548).

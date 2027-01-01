@@ -1,0 +1,159 @@
+# INFRA-1922: agentgateway-mcp sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: agentgateway-mcp
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: agentgateway-mcp, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-agentgateway-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: agentgateway
+  - server: https://kubernetes.default.svc
+    namespace: agentgateway-stg
+  - server: https://kubernetes.default.svc
+    namespace: analytics-mcp
+  - server: https://kubernetes.default.svc
+    namespace: argocd
+  - server: https://kubernetes.default.svc
+    namespace: atlassian-mcp
+  - server: https://kubernetes.default.svc
+    namespace: company-metrics-mcp
+  - server: https://kubernetes.default.svc
+    namespace: grok-mcp
+  - server: https://kubernetes.default.svc
+    namespace: gsc-mcp
+  - server: https://kubernetes.default.svc
+    namespace: hindsight-tienda-writer-mcp
+  - server: https://kubernetes.default.svc
+    namespace: k8s-read-mcp
+  - server: https://kubernetes.default.svc
+    namespace: kube-system
+  - server: https://kubernetes.default.svc
+    namespace: merchant-mcp
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  - server: https://kubernetes.default.svc
+    namespace: onepassword-mcp
+  - server: https://kubernetes.default.svc
+    namespace: plaud-mcp
+  - server: https://kubernetes.default.svc
+    namespace: shopify-mcp
+  - server: https://kubernetes.default.svc
+    namespace: shopify-test-mcp
+  - server: https://kubernetes.default.svc
+    namespace: skirmshop
+  - server: https://kubernetes.default.svc
+    namespace: studio-mcp
+  - server: https://kubernetes.default.svc
+    namespace: tts-mcp
+  - server: https://kubernetes.default.svc
+    namespace: weight-mcp
+  - server: https://kubernetes.default.svc
+    namespace: workspace-mcp
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: k8s-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: k8s-read
+  - group: ''
+    kind: Namespace
+    name: agentgateway
+  - group: ''
+    kind: Namespace
+    name: agentgateway-stg
+  - group: ''
+    kind: Namespace
+    name: analytics-mcp
+  - group: ''
+    kind: Namespace
+    name: argocd
+  - group: ''
+    kind: Namespace
+    name: atlassian-mcp
+  - group: ''
+    kind: Namespace
+    name: company-metrics-mcp
+  - group: ''
+    kind: Namespace
+    name: grok-mcp
+  - group: ''
+    kind: Namespace
+    name: gsc-mcp
+  - group: ''
+    kind: Namespace
+    name: hindsight-tienda-writer-mcp
+  - group: ''
+    kind: Namespace
+    name: k8s-read-mcp
+  - group: ''
+    kind: Namespace
+    name: kube-system
+  - group: ''
+    kind: Namespace
+    name: merchant-mcp
+  - group: ''
+    kind: Namespace
+    name: monitoring
+  - group: ''
+    kind: Namespace
+    name: onepassword-mcp
+  - group: ''
+    kind: Namespace
+    name: plaud-mcp
+  - group: ''
+    kind: Namespace
+    name: shopify-mcp
+  - group: ''
+    kind: Namespace
+    name: shopify-test-mcp
+  - group: ''
+    kind: Namespace
+    name: skirmshop
+  - group: ''
+    kind: Namespace
+    name: studio-mcp
+  - group: ''
+    kind: Namespace
+    name: tts-mcp
+  - group: ''
+    kind: Namespace
+    name: weight-mcp
+  - group: ''
+    kind: Namespace
+    name: workspace-mcp
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: operator.victoriametrics.com
+    kind: VMServiceScrape
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
+  - group: traefik.io
+    kind: IngressRoute

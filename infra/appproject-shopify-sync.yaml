@@ -1,0 +1,36 @@
+# INFRA-1922: shopify-sync sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shopify-sync
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: shopify-sync, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-shopify-sync-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: skirmshop
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: skirmshop
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: traefik.io
+    kind: IngressRoute

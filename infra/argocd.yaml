@@ -34,7 +34,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: argocd
   sources:
     - repoURL: https://argoproj.github.io/argo-helm
       chart: argo-cd

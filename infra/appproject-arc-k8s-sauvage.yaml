@@ -1,0 +1,32 @@
+# INFRA-1922: arc-k8s-sauvage sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: arc-k8s-sauvage
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: arc-k8s-sauvage, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - ghcr.io/actions/actions-runner-controller-charts
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: arc-runners
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: arc-runners
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: ServiceAccount
+  - group: actions.github.com
+    kind: AutoscalingRunnerSet
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

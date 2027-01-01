@@ -1,0 +1,402 @@
+# INFRA-1922: k8s-infra sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: k8s-infra
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: k8s-infra, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-infra-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: adguard
+  - server: https://kubernetes.default.svc
+    namespace: agentjake-browser
+  - server: https://kubernetes.default.svc
+    namespace: arc-runners
+  - server: https://kubernetes.default.svc
+    namespace: arc-skills-eval
+  - server: https://kubernetes.default.svc
+    namespace: argocd
+  - server: https://kubernetes.default.svc
+    namespace: casa-egress
+  - server: https://kubernetes.default.svc
+    namespace: cert-manager
+  - server: https://kubernetes.default.svc
+    namespace: company-crm
+  - server: https://kubernetes.default.svc
+    namespace: control-nexus
+  - server: https://kubernetes.default.svc
+    namespace: devpi
+  - server: https://kubernetes.default.svc
+    namespace: external-secrets-operator
+  - server: https://kubernetes.default.svc
+    namespace: frigate
+  - server: https://kubernetes.default.svc
+    namespace: guarda-pins
+  - server: https://kubernetes.default.svc
+    namespace: harbor
+  - server: https://kubernetes.default.svc
+    namespace: kube-system
+  - server: https://kubernetes.default.svc
+    namespace: llm
+  - server: https://kubernetes.default.svc
+    namespace: longhorn-system
+  - server: https://kubernetes.default.svc
+    namespace: messages
+  - server: https://kubernetes.default.svc
+    namespace: metallb-system
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  - server: https://kubernetes.default.svc
+    namespace: onepassword-connect
+  - server: https://kubernetes.default.svc
+    namespace: orca
+  - server: https://kubernetes.default.svc
+    namespace: paseo
+  - server: https://kubernetes.default.svc
+    namespace: plaud-mcp
+  - server: https://kubernetes.default.svc
+    namespace: qa-system
+  - server: https://kubernetes.default.svc
+    namespace: sauvage-bot
+  - server: https://kubernetes.default.svc
+    namespace: synapse
+  - server: https://kubernetes.default.svc
+    namespace: traefik-edge
+  - server: https://kubernetes.default.svc
+    namespace: traefik-lan
+  - server: https://kubernetes.default.svc
+    namespace: velero
+  - server: https://kubernetes.default.svc
+    namespace: whatsapp-mcp
+  clusterResourceWhitelist:
+  - group: external-secrets.io
+    kind: ClusterExternalSecret
+    name: catalog-api-client
+  - group: external-secrets.io
+    kind: ClusterExternalSecret
+    name: catalog-api-server
+  - group: external-secrets.io
+    kind: ClusterExternalSecret
+    name: harbor-runtime-pull
+  - group: external-secrets.io
+    kind: ClusterExternalSecret
+    name: harbor-runtime-pull-bootstrap
+  - group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  - group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-staging
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: arc-runner-ttl
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: aurora-t2v-image-mirror
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: company-control-solo-panel
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: control-plane-toleration-allowlist
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: disallow-latest-tag
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: disallow-privileged-containers
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: externalsecret-alibaba-plan-only-litellm
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: externalsecret-app-namespaces-allowlist
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: externalsecret-onepassword-onchange
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: externalsecret-onepassword-to-connect
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: harbor-db-fsgroup-onrootmismatch
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: job-ttl-default
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: label-services-infra-tier
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: mac-dedicated-only
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: require-resource-limits
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: restrict-image-registries
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: rtx-gpu-tenants-only
+  - group: kyverno.io
+    kind: ClusterPolicy
+    name: spark-gpu-queue-only
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: arc-manifestguard-cr-reader
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:admission-controller:externalsecrets
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:cleanup-controller:arc-runners
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: kyverno:reports-controller:arc-runners
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: onepassword-change-detector
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: qa-efimero-writer
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: qa-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: reflector-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: sauvage-zombie-watchdog
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: arc-manifestguard-cr-reader
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: onepassword-change-detector
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: qa-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: reflector-read
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: sauvage-zombie-watchdog
+  - group: external-secrets.io
+    kind: ClusterSecretStore
+    name: kubernetes-control-nexus-ezviz
+  - group: external-secrets.io
+    kind: ClusterSecretStore
+    name: kubernetes-control-nexus-pagos
+  - group: external-secrets.io
+    kind: ClusterSecretStore
+    name: onepassword
+  - group: external-secrets.io
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  - group: ''
+    kind: Namespace
+    name: adguard
+  - group: ''
+    kind: Namespace
+    name: agentjake-browser
+  - group: ''
+    kind: Namespace
+    name: arc-runners
+  - group: ''
+    kind: Namespace
+    name: arc-skills-eval
+  - group: ''
+    kind: Namespace
+    name: argocd
+  - group: ''
+    kind: Namespace
+    name: casa-egress
+  - group: ''
+    kind: Namespace
+    name: cert-manager
+  - group: ''
+    kind: Namespace
+    name: company-crm
+  - group: ''
+    kind: Namespace
+    name: control-nexus
+  - group: ''
+    kind: Namespace
+    name: devpi
+  - group: ''
+    kind: Namespace
+    name: external-secrets-operator
+  - group: ''
+    kind: Namespace
+    name: frigate
+  - group: ''
+    kind: Namespace
+    name: guarda-pins
+  - group: ''
+    kind: Namespace
+    name: harbor
+  - group: ''
+    kind: Namespace
+    name: kube-system
+  - group: ''
+    kind: Namespace
+    name: llm
+  - group: ''
+    kind: Namespace
+    name: longhorn-system
+  - group: ''
+    kind: Namespace
+    name: messages
+  - group: ''
+    kind: Namespace
+    name: metallb-system
+  - group: ''
+    kind: Namespace
+    name: monitoring
+  - group: ''
+    kind: Namespace
+    name: onepassword-connect
+  - group: ''
+    kind: Namespace
+    name: orca
+  - group: ''
+    kind: Namespace
+    name: paseo
+  - group: ''
+    kind: Namespace
+    name: plaud-mcp
+  - group: ''
+    kind: Namespace
+    name: qa-system
+  - group: ''
+    kind: Namespace
+    name: sauvage-bot
+  - group: ''
+    kind: Namespace
+    name: synapse
+  - group: ''
+    kind: Namespace
+    name: traefik-alphalink
+  - group: ''
+    kind: Namespace
+    name: traefik-edge
+  - group: ''
+    kind: Namespace
+    name: traefik-lan
+  - group: ''
+    kind: Namespace
+    name: velero
+  - group: ''
+    kind: Namespace
+    name: whatsapp-mcp
+  - group: storage.k8s.io
+    kind: StorageClass
+    name: local-path-retain
+  - group: storage.k8s.io
+    kind: StorageClass
+    name: longhorn-encrypted
+  - group: storage.k8s.io
+    kind: StorageClass
+    name: longhorn-scratch-nvme
+  - group: storage.k8s.io
+    kind: StorageClass
+    name: longhorn-strict-local
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicy
+    name: dgx-dashboard-solo-cordon
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicy
+    name: synapse-reloj-etiqueta
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicy
+    name: synapse-reloj-jobs
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    name: dgx-dashboard-solo-cordon
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    name: synapse-reloj-etiqueta
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    name: synapse-reloj-jobs-audit
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    name: synapse-reloj-jobs-deny
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: orca-pods-workspace-create
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: orca-pods-workspace-delete
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: orca-pods-workspace-exec
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: orca-pods-workspace-update
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: synapse-reloj-guarda-audit
+  - group: policies.kyverno.io
+    kind: ValidatingPolicy
+    name: synapse-reloj-guarda-synapse
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: batch
+    kind: Job
+  - group: cert-manager.io
+    kind: Certificate
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: longhorn.io
+    kind: BackupTarget
+  - group: metallb.io
+    kind: IPAddressPool
+  - group: metallb.io
+    kind: L2Advertisement
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: operator.victoriametrics.com
+    kind: VMServiceScrape
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
+  - group: traefik.io
+    kind: IngressRoute
+  - group: traefik.io
+    kind: Middleware
+  - group: traefik.io
+    kind: TLSStore
+  - group: velero.io
+    kind: Backup
+  - group: velero.io
+    kind: Schedule

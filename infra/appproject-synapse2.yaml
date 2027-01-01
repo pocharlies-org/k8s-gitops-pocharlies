@@ -1,0 +1,48 @@
+# INFRA-1922: synapse2 sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: synapse2
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: synapse2, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-synapse-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: synapse2
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: synapse2
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: apps
+    kind: StatefulSet
+  - group: batch
+    kind: CronJob
+  - group: batch
+    kind: Job
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: Password
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: operator.victoriametrics.com
+    kind: VMRule
+  - group: operator.victoriametrics.com
+    kind: VMServiceScrape

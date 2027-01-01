@@ -187,7 +187,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: ai-lab
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
 # DGX-2101 PR-E (k8s-ai-pocharlies#387, convert-8 cerrado): el Job `qwen4-lab-convert-8` corrio (Complete en 90 s,

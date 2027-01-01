@@ -138,6 +138,177 @@ resources:
   - argocd/repo-creds-dashboard-ro-externalsecret.yaml
   # SC-7272: get/patch de las Applications ai y voice para el anotador de la pausa (compute_mode.py).
   - argocd/dgx-dashboard-compute-paused-rbac.yaml
+  # INFRA-1922/C3-C5: recursos de clúster del canario/watchdog de litellm (fuera de k8s-litellm, que pierde el token).
+  - cluster/litellm/externalsecrets-canario.yaml
+  - cluster/litellm/policy-secretos-canario.yaml
+  - cluster/litellm/priorityclass-litellm-casa.yaml
+  - cluster/litellm/rbac-watchdog.yaml
+  - cluster/hindsight/rbac-argocd.yaml
+  # INFRA-1922: AppProject por Application y Applications movidas desde k8s-observability.
+  - infra/appproject-adguard.yaml
+  - infra/appproject-agentgateway-mcp.yaml
+  - infra/appproject-agentjake-browser-mcp.yaml
+  - infra/appproject-agentjake-chrome.yaml
+  - infra/appproject-ai.yaml
+  - infra/appproject-ai-lab.yaml
+  - infra/appproject-alloy.yaml
+  - infra/appproject-analisis.yaml
+  - infra/appproject-arc.yaml
+  - infra/appproject-arc-k8s.yaml
+  - infra/appproject-arc-k8s-atlantic.yaml
+  - infra/appproject-arc-k8s-despliegue.yaml
+  - infra/appproject-arc-k8s-sauvage.yaml
+  - infra/appproject-arc-k8s-sauvage-docker.yaml
+  - infra/appproject-arc-llm-cache.yaml
+  - infra/appproject-arc-manifestguard.yaml
+  - infra/appproject-arc-skills-eval.yaml
+  - infra/appproject-arcade-frontend.yaml
+  - infra/appproject-argocd.yaml
+  - infra/appproject-artifacts.yaml
+  - infra/appproject-aurora.yaml
+  - infra/appproject-aurora-kubectl-agent.yaml
+  - infra/appproject-backup-hub.yaml
+  - infra/appproject-backup-logical-dumps.yaml
+  - infra/appproject-bambulab.yaml
+  - infra/appproject-blackbox-exporter.yaml
+  - infra/appproject-blackbox-exporter-casa.yaml
+  - infra/appproject-blackbox-exporter-sauvage.yaml
+  - infra/appproject-buildkit.yaml
+  - infra/appproject-canal.yaml
+  - infra/appproject-cert-manager.yaml
+  - infra/appproject-chat.yaml
+  - infra/appproject-ci-queue-exporter.yaml
+  - infra/appproject-cnpg-operator.yaml
+  - infra/appproject-comfyui.yaml
+  - infra/appproject-control-nexus.yaml
+  - infra/appproject-cv.yaml
+  - infra/appproject-dashboard-ui.yaml
+  - infra/appproject-descheduler.yaml
+  - infra/appproject-dgx-synapse-mcp.yaml
+  - infra/appproject-document-intake.yaml
+  - infra/appproject-dsv41-exl3-build.yaml
+  - infra/appproject-dsv41-exl3-weights.yaml
+  - infra/appproject-external-dns.yaml
+  - infra/appproject-external-secrets.yaml
+  - infra/appproject-fichajes-alphalink.yaml
+  - infra/appproject-firecrawl.yaml
+  - infra/appproject-frigate.yaml
+  - infra/appproject-galan-proposal.yaml
+  - infra/appproject-gbp-festivos.yaml
+  - infra/appproject-gpu-operator.yaml
+  - infra/appproject-harbor.yaml
+  - infra/appproject-hindsight.yaml
+  - infra/appproject-hindsight-postgres.yaml
+  - infra/appproject-homeassistant.yaml
+  - infra/appproject-horarios-alphalink.yaml
+  - infra/appproject-inmobiliarias-proposal.yaml
+  - infra/appproject-jarvis.yaml
+  - infra/appproject-jev-cdm.yaml
+  - infra/appproject-k8s-infra.yaml
+  - infra/appproject-k8s-observability.yaml
+  - infra/appproject-keda.yaml
+  - infra/appproject-keep.yaml
+  - infra/appproject-keycloak-next.yaml
+  - infra/appproject-keycloak-sso.yaml
+  - infra/appproject-kyverno.yaml
+  - infra/appproject-langfuse.yaml
+  - infra/appproject-libreplay.yaml
+  - infra/appproject-libreplay-staging.yaml
+  - infra/appproject-linux-qa.yaml
+  - infra/appproject-litellm.yaml
+  - infra/appproject-litellm-canary.yaml
+  - infra/appproject-loki.yaml
+  - infra/appproject-longhorn.yaml
+  - infra/appproject-longhorn-recurring.yaml
+  - infra/appproject-metallb.yaml
+  - infra/appproject-monitoring-rules.yaml
+  - infra/appproject-nfs-warm.yaml
+  - infra/appproject-nova.yaml
+  - infra/appproject-nut-sai.yaml
+  - infra/appproject-objectstore-edge.yaml
+  - infra/appproject-oficinas.yaml
+  - infra/appproject-ofimatica.yaml
+  - infra/appproject-orca-atlantic.yaml
+  - infra/appproject-orca-atlantic-pods.yaml
+  - infra/appproject-orca-pods-test.yaml
+  - infra/appproject-orca-x86.yaml
+  - infra/appproject-partcrafter.yaml
+  - infra/appproject-paseo.yaml
+  - infra/appproject-photos-mcp.yaml
+  - infra/appproject-picqer-mcp.yaml
+  - infra/appproject-playwright-mcp.yaml
+  - infra/appproject-playwright-mcp-chat.yaml
+  - infra/appproject-postgres-shared.yaml
+  - infra/appproject-reflector.yaml
+  - infra/appproject-reloader.yaml
+  - infra/appproject-renovate.yaml
+  - infra/appproject-restore-drill.yaml
+  - infra/appproject-runners-fijos.yaml
+  - infra/appproject-serpientetool.yaml
+  - infra/appproject-shopify-admin-mcp.yaml
+  - infra/appproject-shopify-affiliate.yaml
+  - infra/appproject-shopify-back-in-stock.yaml
+  - infra/appproject-shopify-bundles.yaml
+  - infra/appproject-shopify-chatbot.yaml
+  - infra/appproject-shopify-collections-tree.yaml
+  - infra/appproject-shopify-label.yaml
+  - infra/appproject-shopify-picker.yaml
+  - infra/appproject-shopify-serial-numbers.yaml
+  - infra/appproject-shopify-sii.yaml
+  - infra/appproject-shopify-sync.yaml
+  - infra/appproject-shopify-translations.yaml
+  - infra/appproject-shopify-translations-stage.yaml
+  - infra/appproject-skills-catalog.yaml
+  - infra/appproject-skirmbooks.yaml
+  - infra/appproject-skirmshop-control-panel.yaml
+  - infra/appproject-skirmshop-wiki.yaml
+  - infra/appproject-skirmshopshopifyapp.yaml
+  - infra/appproject-socialmedia.yaml
+  - infra/appproject-spark-ds41f-sched45-build.yaml
+  - infra/appproject-stt-mcp.yaml
+  - infra/appproject-sugiere.yaml
+  - infra/appproject-synapse.yaml
+  - infra/appproject-synapse-migrations.yaml
+  - infra/appproject-synapse-plugin-bajo-pedido.yaml
+  - infra/appproject-synapse-sre-foundation.yaml
+  - infra/appproject-synapse2.yaml
+  - infra/appproject-teslamate.yaml
+  - infra/appproject-teslamate-mcp.yaml
+  - infra/appproject-tomorrowland.yaml
+  - infra/appproject-traefik-edge.yaml
+  - infra/appproject-traefik-lan.yaml
+  - infra/appproject-trellis.yaml
+  - infra/appproject-update-watch.yaml
+  - infra/appproject-uriel-proposal.yaml
+  - infra/appproject-velero.yaml
+  - infra/appproject-video-lipsync.yaml
+  - infra/appproject-videovigilancia.yaml
+  - infra/appproject-vm.yaml
+  - infra/appproject-voice.yaml
+  - infra/appproject-voicelab.yaml
+  - infra/appproject-web.yaml
+  - infra/appproject-weight-resolver.yaml
+  - infra/appproject-wordpress-alphalink.yaml
+  - apps/alloy.yaml
+  - apps/aurora-kubectl-agent.yaml
+  - apps/aurora.yaml
+  - apps/blackbox-exporter-casa.yaml
+  - apps/blackbox-exporter-sauvage.yaml
+  - apps/blackbox-exporter.yaml
+  - apps/chat.yaml
+  - apps/comfyui.yaml
+  - apps/control-nexus.yaml
+  - apps/dashboard-ui.yaml
+  - apps/document-intake.yaml
+  - apps/keep.yaml
+  - apps/loki.yaml
+  - apps/monitoring-rules.yaml
+  - apps/nut-sai.yaml
+  - apps/partcrafter.yaml
+  - apps/skirmshop-wiki.yaml
+  - apps/uriel-proposal.yaml
+  - apps/victoria-metrics.yaml
+  - apps/weight-resolver.yaml
 patches:
   - target:
       group: argoproj.io
@@ -198,7 +369,7 @@ patches:
       group: argoproj.io
       version: v1alpha1
       kind: Application
-      name: ^(ai|ai-lab|buildkit|frigate|harbor|libreplay|nova|synapse|trellis|voice)$
+      name: ^(ai|ai-lab|buildkit|comfyui|frigate|harbor|libreplay|nova|partcrafter|synapse|trellis|voice)$
     patch: |-
       - {op: test, path: /spec/ignoreDifferences/2/kind, value: ClusterExternalSecret}
       - {op: remove, path: /spec/ignoreDifferences/2}
@@ -207,6 +378,86 @@ patches:
       - {op: test, path: /spec/ignoreDifferences/0/kind, value: ExternalSecret}
       - {op: remove, path: /spec/ignoreDifferences/0}
       - {op: add, path: /metadata/annotations/argocd.argoproj.io~1compare-options, value: ServerSideDiff=true}
+  # INFRA-1922: app importada a GitOps desde el objeto vivo; el parche general reemplaza ignoreDifferences
+  # y estas entradas no-ESO (réplicas que mueve el panel) se reaplican como en shopify-label.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: comfyui
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          jsonPointers:
+          - /spec/replicas
+          kind: Deployment
+          name: comfyui
+          namespace: comfyui
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          jsonPointers:
+          - /spec/replicas
+          kind: Deployment
+          name: krea2-trainer-gb10
+          namespace: comfyui
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          jsonPointers:
+          - /spec/replicas
+          kind: Deployment
+          name: omnivoice-trainer-gb10
+          namespace: comfyui
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          jsonPointers:
+          - /spec/replicas
+          kind: Deployment
+          name: dgx3-provision
+          namespace: comfyui
+  # INFRA-1922: app importada a GitOps desde el objeto vivo; el parche general reemplaza ignoreDifferences
+  # y estas entradas no-ESO (réplicas que mueve el panel) se reaplican como en shopify-label.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: document-intake
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          jsonPointers:
+          - /spec/replicas
+          kind: Deployment
+          name: synapse-document-intake-consumer
+          namespace: document-intake
+  # INFRA-1922: app importada a GitOps desde el objeto vivo; el parche general reemplaza ignoreDifferences
+  # y estas entradas no-ESO (réplicas que mueve el panel) se reaplican como en shopify-label.
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Application
+      name: aurora
+    patch: |-
+      - op: add
+        path: /spec/ignoreDifferences/-
+        value:
+          group: apps
+          kind: StatefulSet
+          jsonPointers:
+          - /spec/persistentVolumeClaimRetentionPolicy
+          - /spec/podManagementPolicy
+          - /spec/updateStrategy
+          - /spec/revisionHistoryLimit
+          - /spec/volumeClaimTemplates
   # SC-7120 (antes, customización global de argocd/values.yaml, INFRA-511): apps sin RespectIgnoreDifferences que aún
   # declaran ExternalSecrets del store SDK (secretStoreRef.name: onepassword, key: <ítem>/<campo>). Kyverno los admite
   # en forma Connect (externalsecret-onepassword-to-connect, k8s-infra-pocharlies platform/kyverno/policies.yaml) y sin

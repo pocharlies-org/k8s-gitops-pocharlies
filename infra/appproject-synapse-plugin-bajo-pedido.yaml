@@ -1,0 +1,29 @@
+# INFRA-1922: synapse-plugin-bajo-pedido sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: synapse-plugin-bajo-pedido
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: synapse-plugin-bajo-pedido, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/synapse-plugin-bajo-pedido
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: synapse
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret

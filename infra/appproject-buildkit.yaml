@@ -1,0 +1,34 @@
+# INFRA-1922: buildkit sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: buildkit
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: buildkit, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-infra-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: buildkit
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: buildkit
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret

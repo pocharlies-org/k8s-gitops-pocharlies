@@ -1,0 +1,35 @@
+# INFRA-1922: backup-logical-dumps sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: backup-logical-dumps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: backup-logical-dumps, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/dgx-infra
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: backup-hub
+  - server: https://kubernetes.default.svc
+    namespace: databases
+  - server: https://kubernetes.default.svc
+    namespace: keycloak
+  - server: https://kubernetes.default.svc
+    namespace: libreplay
+  - server: https://kubernetes.default.svc
+    namespace: photos-mcp
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: networking.k8s.io
+    kind: NetworkPolicy

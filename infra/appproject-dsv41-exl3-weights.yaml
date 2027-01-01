@@ -1,0 +1,27 @@
+# INFRA-1922: dsv41-exl3-weights sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dsv41-exl3-weights
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: dsv41-exl3-weights, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-ai-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: llm
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: Job

@@ -15,7 +15,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: skirmshop-control-panel
   source:
     repoURL: https://github.com/pocharlies-org/k8s-skirmshop-control-panel-pocharlies
     targetRevision: main

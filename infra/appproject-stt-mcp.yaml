@@ -1,0 +1,30 @@
+# INFRA-1922: stt-mcp sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: stt-mcp
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: stt-mcp, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-stt-mcp-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: stt-mcp
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: stt-mcp
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: external-secrets.io
+    kind: ExternalSecret

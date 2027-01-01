@@ -18,7 +18,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: langfuse
   sources:
     - repoURL: https://langfuse.github.io/langfuse-k8s
       chart: langfuse

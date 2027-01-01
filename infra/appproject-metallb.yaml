@@ -1,0 +1,83 @@
+# INFRA-1922: metallb sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: metallb
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: metallb, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://metallb.github.io/metallb
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: metallb-system
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: metallb:controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: metallb:speaker
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: metallb:controller
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: metallb:speaker
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: bfdprofiles.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: bgpadvertisements.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: bgppeers.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: communities.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: configurationstates.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: ipaddresspools.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: l2advertisements.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: servicebgpstatuses.metallb.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: servicel2statuses.metallb.io
+  - group: ''
+    kind: Namespace
+    name: metallb-system
+  - group: admissionregistration.k8s.io
+    kind: ValidatingWebhookConfiguration
+    name: metallb-webhook-configuration
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

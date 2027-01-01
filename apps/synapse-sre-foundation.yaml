@@ -11,7 +11,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: synapse-sre-foundation
   source:
     repoURL: https://github.com/pocharlies-org/k8s-synapse-pocharlies
     targetRevision: deploy/prod

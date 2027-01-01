@@ -11,7 +11,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: sugiere
   source:
     repoURL: https://github.com/pocharlies-org/k8s-sugiere-pocharlies
     targetRevision: main

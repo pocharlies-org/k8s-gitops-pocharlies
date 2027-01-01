@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: dsv41-exl3-weights
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # Rama, no SHA, como `jev-cdm`. Pesos del modo `creative` (DGX-2548): se bajan al disco de sauvage.

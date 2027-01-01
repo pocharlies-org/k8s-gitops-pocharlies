@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: control-nexus
+  namespace: argocd
+  annotations:
+    control-nexus.k8s/forzar-salud: /home/dibanez/k8s/dgx-infra
+spec:
+  destination:
+    namespace: control-nexus
+    server: https://kubernetes.default.svc
+  project: control-nexus
+  source:
+    path: k8s/control-nexus
+    repoURL: https://github.com/pocharlies-org/dgx-infra
+    targetRevision: master
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true

@@ -29,7 +29,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: metallb
   sources:
     - repoURL: https://metallb.github.io/metallb
       chart: metallb

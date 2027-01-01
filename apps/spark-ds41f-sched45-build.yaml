@@ -8,7 +8,7 @@ metadata:
   labels:
     e-dani.com/tier: app
 spec:
-  project: default
+  project: spark-ds41f-sched45-build
   source:
     repoURL: https://github.com/pocharlies-org/k8s-ai-pocharlies
     # Compila la imagen de `llm-ds` en sauvage con su propio BuildKit, fuera de `buildkitd-amd64` (INFRA-2147).

@@ -1,0 +1,112 @@
+# INFRA-1922: traefik-lan sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: traefik-lan
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: traefik-lan, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://traefik.github.io/charts
+  - https://github.com/pocharlies-org/k8s-infra-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: traefik-lan
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: traefik-lan-traefik-lan
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: traefik-lan-traefik-lan
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: accesscontrolpolicies.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: aiservices.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiauths.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apibundles.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apicatalogitems.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiplans.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiportalauths.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiportals.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiratelimits.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apis.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: apiversions.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: contentitems.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: ingressroutes.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: ingressroutetcps.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: ingressrouteudps.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: managedapplications.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: managedsubscriptions.hub.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: middlewares.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: middlewaretcps.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: serverstransports.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: serverstransporttcps.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: tlsoptions.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: tlsstores.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: traefikservices.traefik.io
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: uplinks.hub.traefik.io
+  - group: networking.k8s.io
+    kind: IngressClass
+    name: traefik-lan
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

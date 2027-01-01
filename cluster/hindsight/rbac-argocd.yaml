@@ -1,0 +1,16 @@
+# INFRA-1922/C6: movidos de k8s-hindsight-pocharlies (k8s/platform/codigo-cronjob.yaml) para que el
+# AppProject `hindsight` no tenga destino en argocd. SA propio para listar Applications (SC-6996).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: hindsight-codigo-lector, namespace: argocd }
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: hindsight-codigo-lector, namespace: argocd }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: hindsight-codigo-lector }
+subjects:
+  - { kind: ServiceAccount, name: hindsight-codigo, namespace: hindsight }

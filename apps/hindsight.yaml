@@ -15,7 +15,7 @@ metadata:
     e-dani.com/tier: app
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: hindsight
   sources:
     - repoURL: ghcr.io/vectorize-io/charts
       chart: hindsight

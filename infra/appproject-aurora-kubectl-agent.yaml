@@ -1,0 +1,36 @@
+# INFRA-1922: aurora-kubectl-agent sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: aurora-kubectl-agent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: aurora-kubectl-agent, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/Arvo-AI/aurora
+  - https://github.com/pocharlies-org/k8s-observability-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: aurora
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: aurora-kubectl-agent
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: aurora-kubectl-agent
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: ReplicaSet

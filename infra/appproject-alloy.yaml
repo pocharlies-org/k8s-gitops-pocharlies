@@ -1,0 +1,42 @@
+# INFRA-1922: alloy sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: alloy, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://grafana.github.io/helm-charts
+  - https://github.com/pocharlies-org/k8s-observability-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: monitoring
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: alloy
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: alloy
+  - group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+    name: podlogs.monitoring.grafana.com
+  - group: ''
+    kind: Namespace
+    name: monitoring
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: DaemonSet
+  - group: apps
+    kind: ReplicaSet

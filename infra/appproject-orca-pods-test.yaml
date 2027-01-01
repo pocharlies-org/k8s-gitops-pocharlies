@@ -1,0 +1,53 @@
+# INFRA-1922: orca-pods-test sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: orca-pods-test
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: orca-pods-test, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/orca-pods
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: control-nexus
+  - server: https://kubernetes.default.svc
+    namespace: orca-pods-test
+  clusterResourceWhitelist:
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: orca-pods-test-local-nodes-reader
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: orca-pods-test-local-nodes-reader
+  - group: ''
+    kind: Namespace
+    name: control-nexus
+  - group: ''
+    kind: Namespace
+    name: orca-pods-test
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: ''
+    kind: Pod
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: ReplicaSet
+  - group: apps
+    kind: StatefulSet
+  - group: external-secrets.io
+    kind: ExternalSecret
+  - group: generators.external-secrets.io
+    kind: GithubAccessToken
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

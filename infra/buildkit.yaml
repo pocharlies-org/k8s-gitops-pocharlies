@@ -13,7 +13,7 @@ metadata:
   labels:
     e-dani.com/tier: infra
 spec:
-  project: default
+  project: buildkit
   source:
     repoURL: https://github.com/pocharlies-org/k8s-infra-pocharlies
     targetRevision: main

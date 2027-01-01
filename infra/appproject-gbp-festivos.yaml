@@ -1,0 +1,28 @@
+# INFRA-1922: gbp-festivos sale de `default` a su propio AppProject, acotado a su repo y sus recursos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: gbp-festivos
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: gbp-festivos, acotado a su repo y sus recursos (INFRA-1922).
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-gbp-festivos-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: skirmshop
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: skirmshop
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: Pod
+  - group: apps
+    kind: ReplicaSet
+  - group: batch
+    kind: CronJob
+  - group: external-secrets.io
+    kind: ExternalSecret

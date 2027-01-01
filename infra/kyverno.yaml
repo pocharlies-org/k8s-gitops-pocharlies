@@ -29,7 +29,7 @@ metadata:
     e-dani.com/tier: infra
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: default
+  project: kyverno
   sources:
     - repoURL: https://kyverno.github.io/kyverno
       chart: kyverno
