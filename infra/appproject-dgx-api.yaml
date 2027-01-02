@@ -1,8 +1,8 @@
-# DGX-2739: AppProject propio de dgx-api (INFRA-1922: cada Application en el suyo).
+# DGX-2739/DGX-2741: AppProject propio de dgx-api (INFRA-1922: cada Application en el suyo).
 # Quien escribe en el `main` de dgx-api (sync automático) solo despliega en
-# control-nexus y en los dos namespaces donde el recolector tiene su Role/RoleBinding
-# de solo lectura (llm y comfyui). Namespaced, solo los tipos que usa hoy; un tipo
-# nuevo se añade aquí antes que en su repo.
+# control-nexus, llm, comfyui y paseo (Role de lectura del recolector para la lista
+# PICKER_CODEX de Codex), con los ClusterRole/ClusterRoleBinding propios del RBAC de
+# las rutas de mandos (k8s/rbac-api.yaml). Un tipo nuevo se añade aquí antes que en su repo.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -22,7 +22,13 @@ spec:
       namespace: llm
     - server: https://kubernetes.default.svc
       namespace: comfyui
-  clusterResourceWhitelist: []
+    - server: https://kubernetes.default.svc
+      namespace: paseo
+  clusterResourceWhitelist:
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
   namespaceResourceWhitelist:
     - group: ""
       kind: ServiceAccount
