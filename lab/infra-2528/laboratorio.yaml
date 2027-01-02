@@ -1,9 +1,12 @@
 # Un pod en sauvage con VM QEMU/KVM; las redes (Internet, LAN OVH, NAT de casa, otra LAN) viven dentro de
 # las VM y en sockets unix del pod. Sin hostNetwork, hostPID, hostPath ni token de ServiceAccount.
 #
-# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos). Corre como uid 1000 con el grupo
-# kvm de sauvage (gid 993): el proceso, y cualquier exec en él, no tiene capacidades efectivas.
-# `mando` no es privilegiado: prepara imágenes y conduce las VM por SSH y el monitor de QEMU.
+# Ningún contenedor corre como root y la imagen no tiene setuid, setgid ni capacidades de fichero.
+# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos); corre como uid 1000, gid 993 (kvm).
+# Riesgo residual de privileged: seccomp y AppArmor sin confinar, y los dispositivos del host presentes en el
+# contenedor (abribles según sus permisos para uid 1000 / gid 993). Un escape de QEMU caería ahí.
+#
+# RETIRADA: como muy tarde el 2027-01-05. Responsable: mesa plataforma.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,11 +34,16 @@ spec:
         nameservers: [1.1.1.1, 9.9.9.9]
       terminationGracePeriodSeconds: 10
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
+        supplementalGroupsPolicy: Strict
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: qemu
-          image: tianon/qemu:9.2@sha256:b38a1661893fd2e09dfb714481539aff10bc538375567c19d4ef64625b19ae3c
-          command: [/bin/sh, -c]
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          command: [/bin/bash, -c]
           args:
             - |
               # Lanzador: arranca cada /lab/run/*.cmd que no esté ya en marcha. El mando borra o crea los .cmd.
@@ -48,46 +56,40 @@ spec:
                   p=/tmp/$n.pid
                   if [ -e $p ] && kill -0 "$(cat $p)" 2>/dev/null; then continue; fi
                   mv "$f" "/lab/run/$n.started"
-                  sh "/lab/run/$n.started" >>"/lab/log/$n.qemu.log" 2>&1 &
+                  bash "/lab/run/$n.started" >>"/lab/log/$n.qemu.log" 2>&1 &
                   echo $! >$p
                 done
                 sleep 1
               done
           securityContext:
             privileged: true
-            runAsNonRoot: true
-            runAsUser: 1000
             runAsGroup: 993
             readOnlyRootFilesystem: true
           resources:
-            requests: {cpu: "4", memory: 14Gi, ephemeral-storage: 40Gi}
-            limits: {cpu: "16", memory: 24Gi, ephemeral-storage: 160Gi}
+            requests: {cpu: "4", memory: 15Gi, ephemeral-storage: 40Gi}
+            limits: {cpu: "10", memory: 19Gi, ephemeral-storage: 110Gi}
           volumeMounts:
             - {name: lab, mountPath: /lab}
-            - {name: tmp, mountPath: /tmp}
+            - {name: tmp-qemu, mountPath: /tmp}
         - name: mando
-          image: debian:12-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
-          command: [/bin/sh, -c]
-          args:
-            - |
-              set -e
-              apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-                ca-certificates curl genisoimage jq openssh-client python3 qemu-utils >/dev/null
-              mkdir -p /lab && touch /tmp/listo && echo "mando listo $(date -u +%FT%TZ)"
-              exec sleep infinity
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          command: [/bin/sleep, infinity]
+          env:
+            - {name: HOME, value: /tmp}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 1Gi}
-            limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 10Gi}
-          readinessProbe:
-            exec: {command: [test, -f, /tmp/listo]}
-            periodSeconds: 5
+            requests: {cpu: 250m, memory: 256Mi, ephemeral-storage: 100Mi}
+            limits: {cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi}
           volumeMounts:
             - {name: lab, mountPath: /lab}
+            - {name: tmp-mando, mountPath: /tmp}
       volumes:
         - name: lab
-          emptyDir: {sizeLimit: 150Gi}
-        - name: tmp
+          emptyDir: {sizeLimit: 100Gi}
+        - name: tmp-qemu
           emptyDir: {sizeLimit: 100Mi}
+        - name: tmp-mando
+          emptyDir: {sizeLimit: 500Mi}

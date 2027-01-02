@@ -1,6 +1,6 @@
 # Temporal: exec (y por tanto kubectl cp) solo en este namespace, para la mesa que opera el ensayo
-# (ServiceAccount paseo/orca-mesa-plataforma). RBAC no separa contenedores: por eso el contenedor privilegiado
-# corre como usuario sin privilegios (ver laboratorio.yaml).
+# (ServiceAccount paseo/orca-mesa-plataforma). RBAC no separa contenedores: el exec entra en los dos, así que
+# ninguno corre como root y la imagen no tiene setuid ni capacidades de fichero (ver laboratorio.yaml).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

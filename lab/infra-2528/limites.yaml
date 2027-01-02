@@ -8,10 +8,10 @@ metadata:
 spec:
   hard:
     pods: "2"
-    requests.cpu: "6"
+    requests.cpu: "5"
     requests.memory: 16Gi
-    limits.cpu: "20"
-    limits.memory: 28Gi
-    limits.ephemeral-storage: 170Gi
+    limits.cpu: "11"
+    limits.memory: 20Gi
+    limits.ephemeral-storage: 112Gi
     persistentvolumeclaims: "0"
     services: "0"

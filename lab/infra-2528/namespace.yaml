@@ -3,5 +3,11 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: infra-2528-lab
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/audit: baseline
   annotations:
+    e-dani.com/retirar-antes-de: '2027-01-05'
+    e-dani.com/responsable: mesa-plataforma
     argocd.argoproj.io/sync-wave: '-2'
