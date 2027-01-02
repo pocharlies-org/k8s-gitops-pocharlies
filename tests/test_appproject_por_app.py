@@ -12,7 +12,8 @@ BASE = {"Service", "apps/Deployment", "batch/Job", "external-secrets.io/External
         "networking.k8s.io/NetworkPolicy",
         "apps/ReplicaSet", "Pod"}  # hijos: sin ellos no salen en el árbol de ArgoCD
 KINDS = {
-    "dgx-messages": BASE | {"ConfigMap", "ServiceAccount", "traefik.io/IngressRoute"},
+    "dgx-messages": BASE | {"ConfigMap", "ServiceAccount", "traefik.io/IngressRoute",
+                            "policy/PodDisruptionBudget"},  # MSG-99: dos copias
     "company-crm": BASE,
 }
 
