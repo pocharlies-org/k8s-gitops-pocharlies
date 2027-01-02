@@ -2,9 +2,9 @@
 # las VM y en sockets unix del pod. Sin hostNetwork, hostPID, hostPath ni token de ServiceAccount.
 #
 # Ningún contenedor corre como root y la imagen no tiene setuid, setgid ni capacidades de fichero.
-# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos); corre como uid 1000, gid 993 (kvm).
+# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos); corre como uid 62528 (no existe en el nodo), gid 993 (kvm).
 # Riesgo residual de privileged: seccomp y AppArmor sin confinar, y los dispositivos del host presentes en el
-# contenedor (abribles según sus permisos para uid 1000 / gid 993). Un escape de QEMU caería ahí.
+# contenedor (abribles según sus permisos para uid 62528 / gid 993). Un escape de QEMU caería ahí.
 #
 # RETIRADA: como muy tarde el 2027-01-05. Responsable: mesa plataforma.
 apiVersion: apps/v1
@@ -35,9 +35,9 @@ spec:
       terminationGracePeriodSeconds: 10
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 62528
+        runAsGroup: 62528
+        fsGroup: 62528
         supplementalGroupsPolicy: Strict
         seccompProfile: {type: RuntimeDefault}
       containers:
