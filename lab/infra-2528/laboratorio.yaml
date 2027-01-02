@@ -6,6 +6,10 @@
 # Riesgo residual de privileged: seccomp y AppArmor sin confinar, y los dispositivos del host presentes en el
 # contenedor (abribles según sus permisos para uid 62528 / gid 993). Un escape de QEMU caería ahí.
 #
+# TODO en memoria (/lab y /tmp son tmpfs): el primer montaje, con discos en el HDD de sauvage, saturó su E/S
+# (2027-01-02 15:00-15:12Z). Nada del laboratorio escribe en el disco del nodo. El mando lleva un guardián que
+# pausa las VM si el nodo sufre. preemptible: si alguien necesita el sitio, cae el laboratorio.
+#
 # RETIRADA: como muy tarde el 2027-01-05. Responsable: mesa plataforma.
 apiVersion: apps/v1
 kind: Deployment
@@ -66,8 +70,8 @@ spec:
             runAsGroup: 993
             readOnlyRootFilesystem: true
           resources:
-            requests: {cpu: "4", memory: 15Gi, ephemeral-storage: 40Gi}
-            limits: {cpu: "10", memory: 19Gi, ephemeral-storage: 110Gi}
+            requests: {cpu: "2", memory: 28Gi, ephemeral-storage: 100Mi}
+            limits: {cpu: "8", memory: 29Gi, ephemeral-storage: 500Mi}
           volumeMounts:
             - {name: lab, mountPath: /lab}
             - {name: tmp-qemu, mountPath: /tmp}
@@ -81,15 +85,15 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 250m, memory: 256Mi, ephemeral-storage: 100Mi}
-            limits: {cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi}
+            requests: {cpu: 250m, memory: 2Gi, ephemeral-storage: 100Mi}
+            limits: {cpu: "1", memory: 3Gi, ephemeral-storage: 500Mi}
           volumeMounts:
             - {name: lab, mountPath: /lab}
             - {name: tmp-mando, mountPath: /tmp}
       volumes:
         - name: lab
-          emptyDir: {sizeLimit: 100Gi}
+          emptyDir: {medium: Memory, sizeLimit: 18Gi}
         - name: tmp-qemu
-          emptyDir: {sizeLimit: 100Mi}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
         - name: tmp-mando
-          emptyDir: {sizeLimit: 500Mi}
+          emptyDir: {medium: Memory, sizeLimit: 128Mi}

@@ -9,9 +9,9 @@ spec:
   hard:
     pods: "2"
     requests.cpu: "5"
-    requests.memory: 16Gi
-    limits.cpu: "11"
-    limits.memory: 20Gi
-    limits.ephemeral-storage: 112Gi
+    requests.memory: 30Gi
+    limits.cpu: "9"
+    limits.memory: 32Gi
+    limits.ephemeral-storage: 1Gi
     persistentvolumeclaims: "0"
     services: "0"
