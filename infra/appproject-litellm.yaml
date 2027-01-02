@@ -22,6 +22,9 @@ spec:
     kind: ConfigMap
   - group: ''
     kind: Pod
+  # DGX-2757: el Secret `claude-cuentas`, declarado vacío; su contenido lo escribe paseo/cuentas-login, no git.
+  - group: ''
+    kind: Secret
   - group: ''
     kind: Service
   - group: ''
