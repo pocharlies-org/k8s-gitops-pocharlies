@@ -2246,7 +2246,7 @@ spec:
     # que vive en la RTX. Sync manual el mismo día, pedida por Dani (reinicia el residente).
     # ROLLBACK de esto: targetRevision 97174082fc4a7967844211cb134360249d822885.
     # 01-01-2027: 44294e78 = k8s-ai #538: fuera el PVC bge-hf-cache, vacío y ya borrado. Nada más cambia; no hace falta sync.
-    targetRevision: 44294e78f994caf63726e08f68c24b5121eed8bd
+    targetRevision: c9f91ac2bfe6d2aec5424a4ebf3e5d0ba3fb4cb3
     path: overlays/tres-modos-20261216
   destination:
     server: https://kubernetes.default.svc
