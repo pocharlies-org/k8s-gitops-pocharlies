@@ -42,7 +42,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: qemu
-          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:6c3919357ea8d03c43d4ee97e5d75f14a29420058cbccc6454fe59d7adc7ee60
           command: [/bin/bash, -c]
           args:
             - |
@@ -72,7 +72,7 @@ spec:
             - {name: lab, mountPath: /lab}
             - {name: tmp-qemu, mountPath: /tmp}
         - name: mando
-          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:6c3919357ea8d03c43d4ee97e5d75f14a29420058cbccc6454fe59d7adc7ee60
           command: [/bin/sleep, infinity]
           env:
             - {name: HOME, value: /tmp}
