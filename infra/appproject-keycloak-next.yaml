@@ -32,6 +32,9 @@ spec:
     kind: ReplicaSet
   - group: batch
     kind: CronJob
+  # INFRA-2530: sin batch/Job el sync entero fallaba (47 hooks PostSync) y no se aplicaba nada.
+  - group: batch
+    kind: Job
   - group: external-secrets.io
     kind: ExternalSecret
   - group: networking.k8s.io
