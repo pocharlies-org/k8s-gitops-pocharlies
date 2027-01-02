@@ -162,9 +162,12 @@ controller:
       # en ks5-cp-3: moverlo desplazaría 843m de uso real a un cp-1 que ya
       # pinó 5934m reales.
       cpu: 800m
-      memory: 256Mi
+      # INFRA-2528 (02-01-2027): 10 OOM del cgroup con 2Gi entre el 21-12 y el 02-01
+      # (149 apps, ~4700 recursos; mediana ~1,3 GiB, picos >1,8 GiB). Sin crecimiento
+      # sostenido en los 3 días de métricas: límite corto, no fuga.
+      memory: 1536Mi
     limits:
-      memory: 2Gi
+      memory: 3Gi
 
 # 29-09-2026 (Dani): ArgoCD entra a Keep, como Alertmanager — no directo al agente. La cadena es
 # ArgoCD/Alertmanager -> Keep -> Aurora (RCA) -> perfil sre-devops de Hermes. Keep las correla
