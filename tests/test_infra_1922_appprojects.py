@@ -69,7 +69,8 @@ class AppProjectPorAplicacion(unittest.TestCase):
         self.assertEqual(spec["destinations"], [{"server": "https://kubernetes.default.svc", "namespace": "litellm-canary"}])
         self.assertEqual(spec["clusterResourceWhitelist"], [])
         self.assertEqual({(r["group"], r["kind"]) for r in spec["namespaceResourceWhitelist"]},
-                         {("", "ConfigMap"), ("", "Service"), ("apps", "Deployment")})
+                         {("", "ConfigMap"), ("", "Service"), ("apps", "Deployment"),
+                          ("networking.k8s.io", "NetworkPolicy")})  # DGX-2741: egress del canario
 
     def test_litellm_sin_priorityclass_ni_rbac_fuera_de_su_namespace(self):
         spec = _projects()["litellm"][1]["spec"]

@@ -21,3 +21,6 @@ spec:
     kind: Service
   - group: apps
     kind: Deployment
+  # DGX-2741: el canario necesita su NetworkPolicy de egress para aislar el panel (C2/C4).
+  - group: networking.k8s.io
+    kind: NetworkPolicy
