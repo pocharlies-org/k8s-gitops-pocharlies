@@ -1,0 +1,30 @@
+# INFRA-2528: proyecto acotado al laboratorio temporal del ensayo de red.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: infra-2528-lab
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  description: Laboratorio temporal de INFRA-2528, acotado a su namespace.
+  sourceRepos:
+  - https://github.com/pocharlies-org/k8s-gitops-pocharlies
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: infra-2528-lab
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+    name: infra-2528-lab
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ResourceQuota
+  - group: apps
+    kind: Deployment
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding

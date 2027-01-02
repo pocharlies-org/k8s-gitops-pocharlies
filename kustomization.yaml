@@ -100,6 +100,7 @@ resources:
   - apps/teslamate.yaml
   - apps/tomorrowland.yaml
   - apps/company-crm.yaml
+  - apps/infra-2528-lab.yaml
   - apps/canal.yaml
   - apps/oficinas.yaml
   - apps/cv.yaml
@@ -270,6 +271,7 @@ resources:
   - infra/appproject-socialmedia.yaml
   - infra/appproject-spark-ds41f-sched45-build.yaml
   - infra/appproject-stt-mcp.yaml
+  - infra/appproject-infra-2528-lab.yaml
   - infra/appproject-sugiere.yaml
   - infra/appproject-syn150-prueba.yaml
   - infra/appproject-synapse.yaml

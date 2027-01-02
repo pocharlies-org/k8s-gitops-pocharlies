@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infra-2528-lab
+  namespace: argocd
+  labels:
+    e-dani.com/tier: app
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  # INFRA-2528: laboratorio temporal del ensayo de red. Retirada: primero vaciar lab/infra-2528/kustomization.yaml
+  # (prune con allowEmpty borra el namespace y lo que hay dentro), después quitar esta Application y su AppProject.
+  project: infra-2528-lab
+  source:
+    repoURL: https://github.com/pocharlies-org/k8s-gitops-pocharlies
+    targetRevision: deploy/prod
+    path: lab/infra-2528
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infra-2528-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: true

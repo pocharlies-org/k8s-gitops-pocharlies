@@ -1,0 +1,19 @@
+# INFRA-2528 (temporal, se retira con el laboratorio): construye la imagen de herramientas del ensayo.
+# Va a `homelab` de Harbor; sauvage ya la descarga con la credencial de su containerd, sin Secret en el namespace.
+name: INFRA-2528 imagen del laboratorio
+
+on:
+  push:
+    branches: ["pocharlies/INFRA-2528-ensayo-red"]
+    paths: ["lab/infra-2528/imagen/**", ".github/workflows/infra-2528-imagen.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  imagen:
+    uses: ./.github/workflows/reusable-release.yml
+    with:
+      images: '[{"name":"infra-2528-lab","context":"lab/infra-2528/imagen","dockerfile":"lab/infra-2528/imagen/Dockerfile"}]'
+      version: infra-2528
+    secrets: inherit
