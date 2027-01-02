@@ -1,0 +1,7 @@
+# INFRA-2528: laboratorio temporal (ensayo de red sin Tailscale). Se retira al acabar el ensayo.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra-2528-lab
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'

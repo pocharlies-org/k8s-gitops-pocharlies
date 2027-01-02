@@ -1,0 +1,93 @@
+# Un pod en sauvage con VM QEMU/KVM; las redes (Internet, LAN OVH, NAT de casa, otra LAN) viven dentro de
+# las VM y en sockets unix del pod. Sin hostNetwork, hostPID, hostPath ni token de ServiceAccount.
+#
+# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos). Corre como uid 1000 con el grupo
+# kvm de sauvage (gid 993): el proceso, y cualquier exec en él, no tiene capacidades efectivas.
+# `mando` no es privilegiado: prepara imágenes y conduce las VM por SSH y el monitor de QEMU.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab
+  namespace: infra-2528-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: infra-2528-lab}
+  template:
+    metadata:
+      labels: {app: infra-2528-lab}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: sauvage
+      tolerations:
+        - {key: role, operator: Equal, value: edge, effect: NoSchedule}
+      priorityClassName: preemptible
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: [1.1.1.1, 9.9.9.9]
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: qemu
+          image: tianon/qemu:9.2@sha256:b38a1661893fd2e09dfb714481539aff10bc538375567c19d4ef64625b19ae3c
+          command: [/bin/sh, -c]
+          args:
+            - |
+              # Lanzador: arranca cada /lab/run/*.cmd que no esté ya en marcha. El mando borra o crea los .cmd.
+              mkdir -p /lab/run /lab/log /lab/disk
+              umask 002
+              while true; do
+                for f in /lab/run/*.cmd; do
+                  [ -e "$f" ] || continue
+                  n=$(basename "$f" .cmd)
+                  p=/tmp/$n.pid
+                  if [ -e $p ] && kill -0 "$(cat $p)" 2>/dev/null; then continue; fi
+                  mv "$f" "/lab/run/$n.started"
+                  sh "/lab/run/$n.started" >>"/lab/log/$n.qemu.log" 2>&1 &
+                  echo $! >$p
+                done
+                sleep 1
+              done
+          securityContext:
+            privileged: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 993
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: "4", memory: 14Gi, ephemeral-storage: 40Gi}
+            limits: {cpu: "16", memory: 24Gi, ephemeral-storage: 160Gi}
+          volumeMounts:
+            - {name: lab, mountPath: /lab}
+            - {name: tmp, mountPath: /tmp}
+        - name: mando
+          image: debian:12-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+          command: [/bin/sh, -c]
+          args:
+            - |
+              set -e
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                ca-certificates curl genisoimage jq openssh-client python3 qemu-utils >/dev/null
+              mkdir -p /lab && touch /tmp/listo && echo "mando listo $(date -u +%FT%TZ)"
+              exec sleep infinity
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 1Gi}
+            limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 10Gi}
+          readinessProbe:
+            exec: {command: [test, -f, /tmp/listo]}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: lab, mountPath: /lab}
+      volumes:
+        - name: lab
+          emptyDir: {sizeLimit: 150Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 100Mi}
