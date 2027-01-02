@@ -37,6 +37,8 @@ spec:
       kind: ExternalSecret
     - group: networking.k8s.io
       kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
     - group: traefik.io
       kind: IngressRoute
     # Hijos de Deployment y Job: sin ellos ArgoCD no los pinta en el árbol (no dan más poder que el padre).
