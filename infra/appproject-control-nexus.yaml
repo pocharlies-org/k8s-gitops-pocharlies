@@ -55,6 +55,10 @@ spec:
   - group: rbac.authorization.k8s.io
     kind: ClusterRole
     name: mac-worker-agent-mac-cb
+  # DGX-2757: paseo/cuentas-login pregunta a Kubernetes quién le llama (TokenReview).
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+    name: cuentas-login-auth-delegator
   - group: rbac.authorization.k8s.io
     kind: ClusterRoleBinding
     name: dgx-dashboard
