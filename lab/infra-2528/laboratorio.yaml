@@ -2,9 +2,9 @@
 # las VM y en sockets unix del pod. Sin hostNetwork, hostPID, hostPath ni token de ServiceAccount.
 #
 # Ningún contenedor corre como root y la imagen no tiene setuid, setgid ni capacidades de fichero.
-# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos); corre como uid 1000, gid 993 (kvm).
+# `qemu` es privileged SOLO para abrir /dev/kvm (cgroup de dispositivos); corre como uid 62528 (no existe en el nodo), gid 993 (kvm).
 # Riesgo residual de privileged: seccomp y AppArmor sin confinar, y los dispositivos del host presentes en el
-# contenedor (abribles según sus permisos para uid 1000 / gid 993). Un escape de QEMU caería ahí.
+# contenedor (abribles según sus permisos para uid 62528 / gid 993). Un escape de QEMU caería ahí.
 #
 # RETIRADA: como muy tarde el 2027-01-05. Responsable: mesa plataforma.
 apiVersion: apps/v1
@@ -35,14 +35,14 @@ spec:
       terminationGracePeriodSeconds: 10
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 62528
+        runAsGroup: 62528
+        fsGroup: 62528
         supplementalGroupsPolicy: Strict
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: qemu
-          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:6c3919357ea8d03c43d4ee97e5d75f14a29420058cbccc6454fe59d7adc7ee60
           command: [/bin/bash, -c]
           args:
             - |
@@ -72,7 +72,7 @@ spec:
             - {name: lab, mountPath: /lab}
             - {name: tmp-qemu, mountPath: /tmp}
         - name: mando
-          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:9e0d42981b514878ff63fde7f0b5556c0b557580e894ee1f710a6542a6f185eb
+          image: harbor.lan.e-dani.com/homelab/infra-2528-lab:infra-2528@sha256:6c3919357ea8d03c43d4ee97e5d75f14a29420058cbccc6454fe59d7adc7ee60
           command: [/bin/sleep, infinity]
           env:
             - {name: HOME, value: /tmp}
